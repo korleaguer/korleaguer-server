@@ -23,6 +23,17 @@ class MyPlayersPeriodTest {
     }
 
     @Test
+    @DisplayName("구단 마지막 경기가 최근 기간 첫날이면 최근 기간을 쓰고, 그 전날이면 본인 마지막 출전까지로 당긴다")
+    void teamLastGameBoundary() {
+        // when // then
+        // 최근 기간은 11월 4일 ~ 10일이다. 본인 마지막 출전은 10월 27일이다.
+        assertThat(MyPlayersService.periodOf(RECENT, 7, LocalDate.of(2026, 11, 4), LocalDate.of(2026, 10, 27)))
+                .isEqualTo(RECENT);
+        assertThat(MyPlayersService.periodOf(RECENT, 7, LocalDate.of(2026, 11, 3), LocalDate.of(2026, 10, 27)))
+                .isEqualTo(new Period(LocalDate.of(2026, 10, 21), LocalDate.of(2026, 10, 27), true));
+    }
+
+    @Test
     @DisplayName("시즌이 끝난 선수는 본인이 마지막으로 뛴 날까지의 7일을 보인다")
     void seasonOverUsesOwnLastGame() {
         // when
