@@ -164,6 +164,9 @@ public class MyPlayersService {
     /**
      * 선수 한 명의 카드(없는 선수면 빈 목록). 선수·기간마다 캐시한다(ResponseCaches.CARD_CACHE).
      * 데이터·날짜가 바뀌면 다른 응답 캐시와 함께 비우고(ResponseCaches), CacheWarmer가 명단 전원을 미리 채운다.
+     * <p>
+     * {@code @Cacheable} 대신 CacheManager를 직접 쓴다. find가 같은 클래스 안에서 이 메서드를 부르면 스프링 프록시를 거치지
+     * 않아 {@code @Cacheable}이 걸리지 않는다.
      */
     public List<MyPlayersResponse.MyPlayer> card(long playerId, int days) {
         checkDays(days);
