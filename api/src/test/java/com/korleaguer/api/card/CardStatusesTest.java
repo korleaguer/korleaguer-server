@@ -85,6 +85,30 @@ class CardStatusesTest {
     }
 
     @Test
+    @DisplayName("메이저 단계 선수가 마이너 팀 부상자 명단에 올랐는데 마이너 팀 이름을 모르면 메이저 팀 이름을 붙이지 않고 비운다")
+    void majorLevelPlayerOnTheMinorListDoesNotBorrowTheMajorTeamName() {
+        // given
+        // 선수 정보의 팀은 메이저 팀(San Francisco Giants)이고, 이번 시즌 마이너 경기가 없어 마이너 팀을 모른다.
+        // 마이너 단계 선수는 선수 정보의 팀이 곧 마이너 팀이라 대신 채운다(unknownMinorTeamFallsBackToThePlayersTeam)
+        Player lee = player(Level.MLB, "San Francisco Giants", false);
+        List<PlayerMove> moves = newestFirst(
+                move(lee, "2026-08-25", "SC", "Sacramento River Cats placed CF Jung Hoo Lee on the 7-day injured list.",
+                        Level.MINORS));
+        String unknownTeam = null;
+
+        // when
+        CardStatuses.Resolved noSpot = CardStatuses.resolve(lee, null, moves, null, null, on(TODAY));
+        CardStatuses.Resolved noTeamName = CardStatuses.resolve(lee, null, moves, null,
+                new CardStatuses.MinorSpot("AAA", unknownTeam), on(TODAY));
+
+        // then
+        assertThat(noSpot.status()).extracting(CardStatus::kind, CardStatus::teamName, CardStatus::level)
+                .containsExactly(CardStatus.Kind.MINORS_IL, null, null);
+        assertThat(noTeamName.status()).extracting(CardStatus::kind, CardStatus::teamName, CardStatus::level)
+                .containsExactly(CardStatus.Kind.MINORS_IL, null, "AAA");
+    }
+
+    @Test
     @DisplayName("강등된 마이너 선수도 팀 이름을 모르면 선수 정보의 지금 팀 이름을 보인다")
     void sentDownBadgeFallsBackToThePlayersTeam() {
         // given
