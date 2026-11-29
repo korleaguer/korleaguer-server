@@ -40,7 +40,8 @@ import java.util.stream.Collectors;
  *       리그 기록에 없어도 남겨 '오늘 받았음' 표시로 쓴다.</li>
  *   <li>리그 전체: 그 실행에서 묶음(타격·투구)마다 한 번씩 시즌 합계와 sabermetrics를 받아(묶음마다 2번) 우리 선수의 값과
  *       위치를 계산한다(LeaguePositions). 우리 선수에 투수가 없으면 투구는 묻지 않는다.</li>
- *   <li>시즌별 기록: 선수마다 yearByYear 1번(player_career_season). 지금 시즌 지표(wRC+·ERA-·WAR)는 리그 전체 값을 쓰고,
+ *   <li>시즌별 기록: 선수마다 yearByYear 1번(player_career_season. 같은 날 다른 갱신이 이미 받았으면 그 응답,
+ *       DailyYearByYear). 지금 시즌 지표(wRC+·ERA-·WAR)는 리그 전체 값을 쓰고,
  *       지난 시즌 지표는 선수별 sabermetrics로 시즌마다 한 번만 묻는다(시즌이 끝나 지난 시즌이 되면 그때 한 번).</li>
  *   <li>403/429면 그대로 던져 그 실행을 멈춘다. 리그 전체가 실패하면 그 묶음 선수를 모두 건너뛰고 다음 수집 때 다시 묻는다.
  *       시즌별 기록만 실패하면 위치는 저장하고(오늘 받았음) 시즌별 기록은 다음 날 다시 묻는다
@@ -53,6 +54,7 @@ public class LeaguePositionRefresher {
     private static final Logger log = LoggerFactory.getLogger(LeaguePositionRefresher.class);
 
     private final MlbClient client;
+    private final DailyYearByYear yearByYear;
     private final PlayerRepository players;
     private final PlayerLeaguePositionRepository positions;
     private final PlayerCareerSeasonRepository careerSeasons;
@@ -60,10 +62,11 @@ public class LeaguePositionRefresher {
     private final CurrentSeason currentSeason;
     private final Clock clock;
 
-    public LeaguePositionRefresher(MlbClient client, PlayerRepository players, PlayerLeaguePositionRepository positions,
-                                   PlayerCareerSeasonRepository careerSeasons, SeasonStatWriter writer,
-                                   CurrentSeason currentSeason, Clock clock) {
+    public LeaguePositionRefresher(MlbClient client, DailyYearByYear yearByYear, PlayerRepository players,
+                                   PlayerLeaguePositionRepository positions, PlayerCareerSeasonRepository careerSeasons,
+                                   SeasonStatWriter writer, CurrentSeason currentSeason, Clock clock) {
         this.client = client;
+        this.yearByYear = yearByYear;
         this.players = players;
         this.positions = positions;
         this.careerSeasons = careerSeasons;
@@ -154,7 +157,7 @@ public class LeaguePositionRefresher {
     private void refreshCareer(Player player, MlbClient.Group group, PlayerSeasonMetric.Group rowGroup, int season,
                                SeasonStatWriter.SeasonMetrics currentMetrics, Instant now) {
         long mlbId = player.getMlbId();
-        Map<Integer, PlayerCareerSeason.Totals> totals = careerTotals(client.getYearByYear(mlbId, group), player.role());
+        Map<Integer, PlayerCareerSeason.Totals> totals = careerTotals(yearByYear.get(mlbId, group), player.role());
         Map<Integer, PlayerCareerSeason> saved = careerSeasons.findNewestFirst(player.getId(), rowGroup).stream()
                 .collect(Collectors.toMap(PlayerCareerSeason::getSeason, Function.identity(), (a, b) -> a));
         Map<Integer, SeasonStatWriter.SeasonMetrics> metrics = new HashMap<>();

@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>지금 시즌의 정규시즌이 끝난 뒤에만 받는다(시즌 날짜를 모르면 기다린다. 샘플·고정 시즌이면 바로 받는다).</li>
  *   <li>선수마다 하루(UTC 날짜)에 한 번. 지금 시즌 줄은 메이저 기록이 없어도 남겨 '오늘 받았음' 표시로 쓴다.</li>
- *   <li>선수마다 yearByYear 1번으로 지금 시즌과 앞 3시즌의 메이저 타석(투수는 이닝·선발)을 받고,
+ *   <li>선수마다 yearByYear 1번(같은 날 다른 갱신이 이미 받았으면 그 응답, DailyYearByYear)으로 지금 시즌과 앞 3시즌의
+ *       메이저 타석(투수는 이닝·선발)을 받고,
  *       sabermetrics(wRC+·ERA-·WAR)는 지금 시즌(메이저 기록이 있을 때)과, 지난 시즌 중 아직 WAR가 없는 시즌만 묻는다.</li>
  *   <li>한 시즌에 여러 팀에서 뛰었으면 합친 줄을 쓰고, 합친 줄이 없으면 팀별 줄을 더한다(WAR만. wRC+·ERA-는 모름).</li>
  *   <li>403/429면 그대로 던져 그 실행을 멈춘다. 다른 오류는 그 선수만 건너뛰고 다음 수집 때 다시 묻는다.</li>
@@ -48,6 +49,7 @@ public class SeasonMetricRefresher {
     static final int PREVIOUS_SEASONS = 3;
 
     private final MlbClient client;
+    private final DailyYearByYear yearByYear;
     private final PlayerRepository players;
     private final PlayerSeasonMetricRepository metrics;
     private final SeasonDatesRepository seasonDates;
@@ -55,10 +57,11 @@ public class SeasonMetricRefresher {
     private final CurrentSeason currentSeason;
     private final Clock clock;
 
-    public SeasonMetricRefresher(MlbClient client, PlayerRepository players, PlayerSeasonMetricRepository metrics,
-                                 SeasonDatesRepository seasonDates, SeasonStatWriter writer, CurrentSeason currentSeason,
-                                 Clock clock) {
+    public SeasonMetricRefresher(MlbClient client, DailyYearByYear yearByYear, PlayerRepository players,
+                                 PlayerSeasonMetricRepository metrics, SeasonDatesRepository seasonDates,
+                                 SeasonStatWriter writer, CurrentSeason currentSeason, Clock clock) {
         this.client = client;
+        this.yearByYear = yearByYear;
         this.players = players;
         this.metrics = metrics;
         this.seasonDates = seasonDates;
@@ -116,7 +119,7 @@ public class SeasonMetricRefresher {
         Role role = player.role();
         MlbClient.Group group = role == Role.PITCHER ? MlbClient.Group.PITCHING : MlbClient.Group.HITTING;
         PlayerSeasonMetric.Group metricGroup = PlayerSeasonMetric.Group.of(role);
-        Map<Integer, Totals> totals = totals(client.getYearByYear(player.getMlbId(), group), role);
+        Map<Integer, Totals> totals = totals(yearByYear.get(player.getMlbId(), group), role);
         Map<Integer, PlayerSeasonMetric> saved = metrics.findSeasons(List.of(player.getId()),
                         season - PREVIOUS_SEASONS, season).stream()
                 .filter(m -> m.getStatGroup() == metricGroup)
