@@ -29,7 +29,7 @@ class PlayerTimelinesTest {
     @DisplayName("이정후는 메이저 시즌 중에 두 번 다쳐 부상 구간이 둘이다")
     void leeJungHooIsInjuredTwiceAroundAMajorSeason() {
         // given
-        List<MoveEntry> moves = List.of(
+        List<PlayerTimelines.BandMove> moves = List.of(
                 move("2026-05-22", "SC", "부상자 명단 등재", "샌프란시스코", Level.MLB),
                 move("2026-05-29", "SC", "부상자 명단 해제", "샌프란시스코", Level.MLB),
                 move("2026-09-21", "SC", "부상자 명단 등재", "샌프란시스코", Level.MLB),
@@ -53,7 +53,7 @@ class PlayerTimelinesTest {
     @DisplayName("종류 코드가 빈 이동이 있어도 띠를 만들고 그 이동은 상태를 바꾸지 않는다")
     void aMoveWithoutTypeCodeDoesNotBreakTheBand() {
         // given
-        List<MoveEntry> moves = List.of(
+        List<PlayerTimelines.BandMove> moves = List.of(
                 move("2026-04-10", null, "계약", "샌프란시스코", Level.MLB),
                 move("2026-05-22", "SC", "부상자 명단 등재", "샌프란시스코", Level.MLB),
                 move("2026-05-29", "SC", "부상자 명단 해제", "샌프란시스코", Level.MLB));
@@ -73,10 +73,10 @@ class PlayerTimelinesTest {
     @DisplayName("김혜성은 두 번 내려갔다 올라와 마이너와 메이저 구간이 번갈아 나온다")
     void kimHyeSeongGoesDownAndUpTwice() {
         // given
-        List<MoveEntry> moves = List.of(
-                move("2026-03-22", "OPT", "마이너 강등(옵션)", "오클라호마시티(트리플A)", Level.MINORS),
+        List<PlayerTimelines.BandMove> moves = List.of(
+                move("2026-03-22", "OPT", "마이너 강등(옵션)", "오클라호마시티", "트리플A", Level.MINORS),
                 move("2026-04-05", "CU", "메이저 콜업", "LA 다저스", Level.MLB),
-                move("2026-05-29", "OPT", "마이너 강등(옵션)", "오클라호마시티(트리플A)", Level.MINORS),
+                move("2026-05-29", "OPT", "마이너 강등(옵션)", "오클라호마시티", "트리플A", Level.MINORS),
                 move("2026-09-28", "CU", "메이저 콜업", "LA 다저스", Level.MLB));
 
         // when
@@ -89,7 +89,7 @@ class PlayerTimelinesTest {
                 tuple(MLB, "2026-04-05", "2026-05-28"),
                 tuple(MINORS, "2026-05-29", "2026-09-27"),
                 tuple(MLB, "2026-09-28", "2026-11-19"));
-        // 마이너 구간은 이동 기록의 팀 이름에서 지명과 단계를 나눈다
+        // 마이너 구간은 이동 기록의 도착 팀 이름과 단계를 따로 쓴다
         assertThat(segments.getFirst()).extracting(TimelineSegment::teamKo, TimelineSegment::levelKo)
                 .containsExactly("오클라호마시티", "트리플A");
         assertThat(segments.get(1)).extracting(TimelineSegment::teamKo, TimelineSegment::levelKo).containsExactly("LA 다저스", null);
@@ -99,15 +99,15 @@ class PlayerTimelinesTest {
     @DisplayName("김하성은 재활 경기를 뛰어도 해제 전날까지 부상 구간이다")
     void kimHaSeongStartsInjuredAndRehabAssignmentsKeepTheInjury() {
         // given
-        List<MoveEntry> moves = List.of(
+        List<PlayerTimelines.BandMove> moves = List.of(
                 move("2025-12-15", "SFA", "계약", "애틀랜타", Level.MLB), // 기간 밖
                 move("2026-03-25", "SC", "부상자 명단 등재", "애틀랜타", Level.MLB),
-                move("2026-04-28", "ASG", "재활 경기 배정", "콜럼버스(더블A)", Level.MINORS),
-                move("2026-05-05", "ASG", "재활 경기 배정", "귀넷(트리플A)", Level.MINORS),
+                move("2026-04-28", "ASG", "재활 경기 배정", "콜럼버스", "더블A", Level.MINORS),
+                move("2026-05-05", "ASG", "재활 경기 배정", "귀넷", "트리플A", Level.MINORS),
                 move("2026-05-11", "SC", "부상자 명단 해제", "애틀랜타", Level.MLB),
                 move("2026-07-04", "SC", "부상자 명단 등재", "애틀랜타", Level.MLB),
-                move("2026-07-13", "ASG", "재활 경기 배정", "FCL 브레이브스(루키)", Level.MINORS),
-                move("2026-07-17", "ASG", "재활 경기 배정", "귀넷(트리플A)", Level.MINORS),
+                move("2026-07-13", "ASG", "재활 경기 배정", "FCL 브레이브스", "루키", Level.MINORS),
+                move("2026-07-17", "ASG", "재활 경기 배정", "귀넷", "트리플A", Level.MINORS),
                 move("2026-08-03", "SC", "부상자 명단 해제", "애틀랜타", Level.MLB),
                 move("2026-10-29", "DFA", "FA 선언", "애틀랜타", Level.MLB));
 
@@ -130,17 +130,17 @@ class PlayerTimelinesTest {
     @DisplayName("송성문은 부상자 명단에서 해제된 날 바로 마이너 구간으로 넘어간다")
     void songSeongMunLeavesTheInjuredListStraightIntoTheMinors() {
         // given
-        List<MoveEntry> moves = List.of(
+        List<PlayerTimelines.BandMove> moves = List.of(
                 move("2025-12-22", "SFA", "계약", "샌디에이고", Level.MLB),
                 move("2026-03-25", "SC", "부상자 명단 등재", "샌디에이고", Level.MLB),
-                move("2026-03-27", "ASG", "재활 경기 배정", "엘패소(트리플A)", Level.MINORS),
+                move("2026-03-27", "ASG", "재활 경기 배정", "엘패소", "트리플A", Level.MINORS),
                 // 같은 날 강등이 해제보다 먼저 적혀 있어도 해제를 먼저 본다
-                move("2026-04-16", "OPT", "마이너 강등(옵션)", "엘패소(트리플A)", Level.MINORS),
+                move("2026-04-16", "OPT", "마이너 강등(옵션)", "엘패소", "트리플A", Level.MINORS),
                 move("2026-04-16", "SC", "부상자 명단 해제", "샌디에이고", Level.MLB),
                 move("2026-04-25", "CU", "메이저 콜업", "샌디에이고", Level.MLB),
-                move("2026-04-27", "OPT", "마이너 강등(옵션)", "엘패소(트리플A)", Level.MINORS),
+                move("2026-04-27", "OPT", "마이너 강등(옵션)", "엘패소", "트리플A", Level.MINORS),
                 move("2026-05-05", "CU", "메이저 콜업", "샌디에이고", Level.MLB),
-                move("2026-08-24", "OPT", "마이너 강등(옵션)", "엘패소(트리플A)", Level.MINORS),
+                move("2026-08-24", "OPT", "마이너 강등(옵션)", "엘패소", "트리플A", Level.MINORS),
                 move("2026-08-30", "CU", "메이저 콜업", "샌디에이고", Level.MLB));
 
         // when
@@ -162,17 +162,17 @@ class PlayerTimelinesTest {
     @DisplayName("고우석은 마이너 팀을 옮겨도 한 구간이고 FA 선언 뒤 팀이 없다")
     void goWooSeokMergesMinorStopsAndEndsWithoutATeam() {
         // given
-        List<MoveEntry> moves = List.of(
-                move("2026-04-08", "ASG", "팀 배정", "이리(더블A)", Level.MINORS),
-                move("2026-05-08", "ASG", "팀 배정", "톨레도(트리플A)", Level.MINORS),
+        List<PlayerTimelines.BandMove> moves = List.of(
+                move("2026-04-08", "ASG", "팀 배정", "이리", "더블A", Level.MINORS),
+                move("2026-05-08", "ASG", "팀 배정", "톨레도", "트리플A", Level.MINORS),
                 move("2026-07-05", "TR", "트레이드", "미네소타", Level.MLB), // 상태는 그대로
-                move("2026-07-06", "ASG", "팀 배정", "세인트폴(트리플A)", Level.MINORS),
+                move("2026-07-06", "ASG", "팀 배정", "세인트폴", "트리플A", Level.MINORS),
                 move("2026-07-07", "SE", "메이저 콜업", "미네소타", Level.MLB),
-                move("2026-07-21", "OPT", "마이너 강등(옵션)", "세인트폴(트리플A)", Level.MINORS),
-                move("2026-07-25", "SU", "출장 정지", "세인트폴(트리플A)", Level.MINORS),
+                move("2026-07-21", "OPT", "마이너 강등(옵션)", "세인트폴", "트리플A", Level.MINORS),
+                move("2026-07-25", "SU", "출장 정지", "세인트폴", "트리플A", Level.MINORS),
                 move("2026-08-28", "DES", "지명 할당(DFA)", "미네소타", Level.MLB),
-                move("2026-08-30", "DFA", "FA 선언", "세인트폴(트리플A)", Level.MINORS),
-                move("2026-08-30", "OUT", "마이너 이관(아웃라이트)", "세인트폴(트리플A)", Level.MINORS));
+                move("2026-08-30", "DFA", "FA 선언", "세인트폴", "트리플A", Level.MINORS),
+                move("2026-08-30", "OUT", "마이너 이관(아웃라이트)", "세인트폴", "트리플A", Level.MINORS));
 
         // when
         List<TimelineSegment> segments = PlayerTimelines.segments(moves, FROM, TO,
@@ -194,16 +194,16 @@ class PlayerTimelinesTest {
     @DisplayName("배지환은 방출 뒤 메이저에 갔다가 마이너로 내려가 다치고 FA가 된다")
     void baeJiHwanReturnsAfterBeingReleasedAndEndsInjuredThenFreeAgent() {
         // given
-        List<MoveEntry> moves = List.of(
-                move("2026-01-08", "OUT", "마이너 이관(아웃라이트)", "시러큐스(트리플A)", Level.MINORS), // 기간 밖
-                move("2026-08-04", "REL", "방출", "시러큐스(트리플A)", Level.MINORS),
+        List<PlayerTimelines.BandMove> moves = List.of(
+                move("2026-01-08", "OUT", "마이너 이관(아웃라이트)", "시러큐스", "트리플A", Level.MINORS), // 기간 밖
+                move("2026-08-04", "REL", "방출", "시러큐스", "트리플A", Level.MINORS),
                 move("2026-08-09", "SFA", "계약", "밀워키", Level.MLB),
                 move("2026-08-09", "SE", "메이저 콜업", "밀워키", Level.MLB),
                 move("2026-08-15", "DES", "지명 할당(DFA)", "밀워키", Level.MLB),
-                move("2026-08-19", "OUT", "마이너 이관(아웃라이트)", "내슈빌(트리플A)", Level.MINORS),
-                move("2026-08-25", "SC", "부상자 명단 등재", "내슈빌(트리플A)", Level.MINORS),
-                move("2026-09-01", "SC", "부상자 명단 이동", "내슈빌(트리플A)", Level.MINORS),
-                move("2026-11-02", "DFA", "FA 선언", "내슈빌(트리플A)", Level.MINORS));
+                move("2026-08-19", "OUT", "마이너 이관(아웃라이트)", "내슈빌", "트리플A", Level.MINORS),
+                move("2026-08-25", "SC", "부상자 명단 등재", "내슈빌", "트리플A", Level.MINORS),
+                move("2026-09-01", "SC", "부상자 명단 이동", "내슈빌", "트리플A", Level.MINORS),
+                move("2026-11-02", "DFA", "FA 선언", "내슈빌", "트리플A", Level.MINORS));
 
         // when
         List<TimelineSegment> segments = PlayerTimelines.segments(moves, FROM, TO,
@@ -226,7 +226,7 @@ class PlayerTimelinesTest {
     @DisplayName("띠 구간은 시작부터 끝까지 빈 날 없이 이어진다")
     void segmentsCoverTheWholeBandWithoutGaps() {
         // given
-        List<MoveEntry> moves = List.of(
+        List<PlayerTimelines.BandMove> moves = List.of(
                 move("2026-05-22", "SC", "부상자 명단 등재", "샌프란시스코", Level.MLB),
                 move("2026-05-29", "SC", "부상자 명단 해제", "샌프란시스코", Level.MLB));
 
@@ -261,7 +261,7 @@ class PlayerTimelinesTest {
     void aGameBeforeTheFirstMoveSetsTheStartingStateOtherwiseTheMoveDoes() {
         // given
         // 마이너 경기가 첫 이동(콜업)보다 먼저면 마이너에서 시작, 첫 이동이 먼저면 그 이동 직전 상태를 거슬러 둔다
-        List<MoveEntry> upMove = List.of(move("2026-06-10", "CU", "메이저 콜업", "시애틀", Level.MLB));
+        List<PlayerTimelines.BandMove> upMove = List.of(move("2026-06-10", "CU", "메이저 콜업", "시애틀", Level.MLB));
 
         // when // then
         assertThat(spans(PlayerTimelines.segments(upMove, FROM, TO, firstGames(null, null, "2026-04-01", "더블A"))))
@@ -270,8 +270,54 @@ class PlayerTimelinesTest {
                 .containsExactly(tuple(MLB, "2026-03-01", "2026-11-19"));
     }
 
-    private static MoveEntry move(String date, String typeCode, String label, String toTeam, Level toLevel) {
-        return new MoveEntry(LocalDate.parse(date), typeCode, label, null, toTeam, toLevel);
+    /** MLB 구단이나 단계를 모르는 팀으로 옮긴 이동 */
+    private static PlayerTimelines.BandMove move(String date, String typeCode, String label, String toTeam,
+                                                 Level toLevel) {
+        return move(date, typeCode, label, toTeam, null, toLevel);
+    }
+
+    /** 마이너 팀으로 옮긴 이동. 이동 목록에 보이는 팀 이름은 운영처럼 "오클라호마시티(트리플A)"다 */
+    private static PlayerTimelines.BandMove move(String date, String typeCode, String label, String toTeam,
+                                                 String toLevelKo, Level toLevel) {
+        String shown = toTeam == null || toLevelKo == null ? toTeam : toTeam + "(" + toLevelKo + ")";
+        return new PlayerTimelines.BandMove(new MoveEntry(LocalDate.parse(date), typeCode, label, null, shown, toLevel),
+                toTeam, toLevelKo);
+    }
+
+    @Test
+    @DisplayName("이동 목록에 보이는 팀 이름의 모양이 달라도 마이너 구간의 팀과 단계는 따로 받은 값 그대로다")
+    void minorBandUsesTheArrivedTeamNotTheShownLabel() {
+        // given
+        // 이동 목록의 표시를 "트리플A 오클라호마시티"처럼 바꿔도 띠는 따로 받은 팀(오클라호마시티)과 단계(트리플A)를 쓴다
+        List<PlayerTimelines.BandMove> moves = List.of(new PlayerTimelines.BandMove(
+                new MoveEntry(LocalDate.parse("2026-05-29"), "OPT", "마이너 강등(옵션)", null, "트리플A 오클라호마시티",
+                        Level.MINORS),
+                "오클라호마시티", "트리플A"));
+
+        // when
+        List<TimelineSegment> segments = PlayerTimelines.segments(moves, FROM, TO,
+                firstGames("2026-04-05", "LA 다저스", null, null));
+
+        // then
+        assertThat(segments.getLast()).extracting(TimelineSegment::kind, TimelineSegment::teamKo, TimelineSegment::levelKo)
+                .containsExactly(MINORS, "오클라호마시티", "트리플A");
+    }
+
+    @Test
+    @DisplayName("메이저로 옮기는 이동의 도착 팀이 마이너 팀이어도 메이저 구간의 팀 이름에는 단계를 붙이지 않는다")
+    void majorBandDropsTheMinorLevelOfTheArrivedTeam() {
+        // given
+        // 정상 기록에서는 나오지 않는 모양: 콜업인데 도착 팀이 귀넷(트리플A). 예전에는 팀 칸에 "귀넷(트리플A)"가 그대로 들어갔다
+        List<PlayerTimelines.BandMove> moves = List.of(
+                move("2026-06-10", "CU", "메이저 콜업", "귀넷", "트리플A", Level.MLB));
+
+        // when
+        List<TimelineSegment> segments = PlayerTimelines.segments(moves, FROM, TO,
+                firstGames(null, null, "2026-04-01", "트리플A"));
+
+        // then
+        assertThat(segments.getLast()).extracting(TimelineSegment::kind, TimelineSegment::teamKo, TimelineSegment::levelKo)
+                .containsExactly(MLB, "귀넷", null);
     }
 
     private static PlayerTimelines.FirstGames firstGames(String majorDay, String majorTeam, String minorDay,

@@ -31,20 +31,37 @@ public record MoveEntry(
      * 트리플A·더블A 팀은 "귀넷(트리플A)")이다.
      */
     public static List<MoveEntry> fanMoves(List<PlayerMove> newestFirst, MinorTeamNames minorTeams) {
+        return fanRows(newestFirst).stream().map(move -> of(move, minorTeams)).toList();
+    }
+
+    /** fanMoves가 고르는 이동 기록 줄(원래 값 그대로, 같은 순서). 팀 번호 같은 원래 값이 더 필요한 곳(연표 띠)이 쓴다 */
+    public static List<PlayerMove> fanRows(List<PlayerMove> newestFirst) {
         record Key(LocalDate date, String typeCode, String description) {
         }
         Set<Key> seen = new HashSet<>();
-        List<MoveEntry> result = new ArrayList<>();
+        List<PlayerMove> result = new ArrayList<>();
         for (PlayerMove move : newestFirst) {
             String label = MoveLabels.korean(move.getTypeCode(), move.getTypeDesc(), move.getDescription());
             if (label == null || !seen.add(new Key(move.getMoveDate(), move.getTypeCode(), move.getDescription()))) {
                 continue;
             }
-            result.add(new MoveEntry(move.getMoveDate(), move.getTypeCode(), label,
-                    TeamLabels.moveTeam(move.getFromTeamId(), move.getFromTeamName(), minorTeams),
-                    TeamLabels.moveTeam(move.getToTeamId(), move.getToTeamName(), minorTeams),
-                    move.getToLevel()));
+            result.add(move);
         }
         return result;
+    }
+
+    /**
+     * fanRows가 고른 이동 기록 한 줄을 화면 값으로. 팬에게 보일 이름(labelKo)이 없는 줄은 fanRows가 빼므로, 그런 줄을 받으면
+     * 응답에 이름 없는 이동이 실리지 않게 바로 실패한다
+     */
+    public static MoveEntry of(PlayerMove move, MinorTeamNames minorTeams) {
+        String label = MoveLabels.korean(move.getTypeCode(), move.getTypeDesc(), move.getDescription());
+        if (label == null) {
+            throw new IllegalArgumentException("not a fan move (no label): " + move.getTypeCode());
+        }
+        return new MoveEntry(move.getMoveDate(), move.getTypeCode(), label,
+                TeamLabels.moveTeam(move.getFromTeamId(), move.getFromTeamName(), minorTeams),
+                TeamLabels.moveTeam(move.getToTeamId(), move.getToTeamName(), minorTeams),
+                move.getToLevel());
     }
 }

@@ -8,6 +8,7 @@ import com.korleaguer.api.season.SeasonReports;
 
 import com.korleaguer.api.offseason.OffSeasonFinder;
 import com.korleaguer.api.player.MinorTeamNames;
+import com.korleaguer.api.player.TeamLabels;
 import com.korleaguer.api.season.MinorRecords;
 import com.korleaguer.api.season.SeasonReport;
 import com.korleaguer.api.season.SeasonReportFinder;
@@ -51,7 +52,8 @@ import java.util.stream.Collectors;
  * GET /api/players/timeline(선수별 시즌 이동 연표). 등록 선수 전원의 띠 구간·이동·시즌 숫자를 한 번에 준다.
  * <ul>
  *   <li>띠는 그 시즌 3월 1일부터 오늘(한국 날짜)까지, 지난 시즌이면 다음 해 2월 말일까지(PlayerTimelines).</li>
- *   <li>이동은 선수 화면과 같은 규칙(MoveEntry.fanMoves)으로 팬에게 보일 것만 고른다.</li>
+ *   <li>이동은 선수 화면과 같은 규칙(MoveEntry.fanRows·fanMoves)으로 팬에게 보일 것만 고른다. 띠에 쓰는 팀 이름과 단계는
+ *       이동 기록의 도착 팀 번호와 이름으로 따로 찾는다(TeamLabels.movePlace).</li>
  *   <li>시즌 숫자는 홈 비시즌 성적표와 같은 계산(SeasonReportFinder → SeasonReports.build → SeasonRates)이다.
  *       그래서 시즌 중에도 나오고, 같은 선수·시즌이면 같은 값이다. 기사·'MLB 안 위치'는 읽지 않는다.</li>
  *   <li>응답은 시즌마다 캐시한다(ResponseCaches.TIMELINE_CACHE). 데이터나 날짜가 바뀔 때 비우고(ResponseCaches),
@@ -115,15 +117,16 @@ public class PlayerTimelineService {
 
         // /api/players와 같은 순서(id 순)
         List<Player> roster = players.findAll(Sort.by("id"));
-        Map<Long, List<MoveEntry>> movesByPlayer = movesOf(roster, from, to);
+        Map<Long, List<PlayerTimelines.BandMove>> movesByPlayer = movesOf(roster, from, to);
         SeasonReportFinder.TimelineMaterials materials = seasonReports.timelineMaterials(roster, season);
 
         List<PlayerTimeline> result = new ArrayList<>();
         for (Player player : roster) {
             SeasonReports.Input input = materials.inputs().get(player.getId());
-            List<MoveEntry> playerMoves = movesByPlayer.getOrDefault(player.getId(), List.of());
+            List<PlayerTimelines.BandMove> bandMoves = movesByPlayer.getOrDefault(player.getId(), List.of());
+            List<MoveEntry> playerMoves = bandMoves.stream().map(PlayerTimelines.BandMove::entry).toList();
             result.add(new PlayerTimeline(player.getId(),
-                    PlayerTimelines.segments(playerMoves, from, to, firstGames(input)), playerMoves,
+                    PlayerTimelines.segments(bandMoves, from, to, firstGames(input)), playerMoves,
                     playerMoves.isEmpty() ? null : playerMoves.getLast().date(), stat(player, input, materials)));
         }
         return new PlayerTimelineResponse(season, seasons(), from, to, today, inSeason, result);
@@ -141,8 +144,8 @@ public class PlayerTimelineService {
         return all.stream().filter(season -> season <= current).toList();
     }
 
-    /** 선수마다 from~to의 이동(날짜 오름차순, 팬에게 보일 것만) */
-    private Map<Long, List<MoveEntry>> movesOf(List<Player> roster, LocalDate from, LocalDate to) {
+    /** 선수마다 from~to의 이동(날짜 오름차순, 팬에게 보일 것만)과 옮겨 간 팀의 이름·단계 */
+    private Map<Long, List<PlayerTimelines.BandMove>> movesOf(List<Player> roster, LocalDate from, LocalDate to) {
         if (roster.isEmpty()) {
             return Map.of();
         }
@@ -150,12 +153,18 @@ public class PlayerTimelineService {
         Map<Long, List<PlayerMove>> byPlayer = moves.findSinceOldestFirst(ids, from).stream()
                 .filter(m -> !m.getMoveDate().isAfter(to))
                 .collect(Collectors.groupingBy(m -> m.getPlayer().getId()));
-        Map<Long, List<MoveEntry>> result = new HashMap<>();
+        Map<Long, List<PlayerTimelines.BandMove>> result = new HashMap<>();
         byPlayer.forEach((id, oldestFirst) -> {
-            // fanMoves는 최신순을 받는다(같은 이동이 두 번 오면 나중 것을 남기는 쪽이 같도록 선수 화면과 같은 순서로)
+            // fanRows는 최신순을 받는다(같은 이동이 두 번 오면 나중 것을 남기는 쪽이 같도록 선수 화면과 같은 순서로)
             List<PlayerMove> newestFirst = new ArrayList<>(oldestFirst);
             Collections.reverse(newestFirst);
-            List<MoveEntry> fan = new ArrayList<>(MoveEntry.fanMoves(newestFirst, minorTeamNames));
+            List<PlayerTimelines.BandMove> fan = new ArrayList<>();
+            for (PlayerMove move : MoveEntry.fanRows(newestFirst)) {
+                TeamLabels.MovePlace arrived = TeamLabels.movePlace(move.getToTeamId(), move.getToTeamName(),
+                        minorTeamNames);
+                fan.add(new PlayerTimelines.BandMove(MoveEntry.of(move, minorTeamNames), arrived.teamKo(),
+                        arrived.levelKo()));
+            }
             Collections.reverse(fan);
             result.put(id, fan);
         });
