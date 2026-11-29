@@ -80,6 +80,12 @@ public final class FormFacts {
         return null;
     }
 
+    /** 역할로 고른 소식: 투수면 pitcher, 타자면 hitter. 앞 인자는 hitter와 같다 */
+    static CardFact fact(List<GameStat> season, List<GameStat> stint, String prefix, CardStatuses.Start start,
+                         boolean pitcher) {
+        return pitcher ? pitcher(season, stint, prefix, start) : hitter(season, stint, prefix, start);
+    }
+
     /** 투수 소식. 인자는 hitter와 같다. */
     static CardFact pitcher(List<GameStat> season, List<GameStat> stint, String prefix,
                                           CardStatuses.Start start) {

@@ -393,9 +393,8 @@ public class MyPlayersService {
             // 이름표 단계는 숫자와 같은 범위로: 소식·최근 경기는 지금 기간 경기라 그 기간의 단계(섞였으면 "마이너 ").
             // 지금 기간을 모르거나 그 뒤 경기가 없으면 시즌 전체로 정한다.
             String prefix = MinorRecords.levelKo(stintGames.isEmpty() ? minor : stintGames) + " ";
-            CardFact fact = joinedNoGames ? null : pitcher
-                    ? FormFacts.pitcher(minorStats, stint, prefix, card.resolved().start())
-                    : FormFacts.hitter(minorStats, stint, prefix, card.resolved().start());
+            CardFact fact = joinedNoGames ? null
+                    : FormFacts.fact(minorStats, stint, prefix, card.resolved().start(), pitcher);
             MinorWindow window = joinedNoGames ? null : minorWindow(minor, today, days);
             if (window == null) {
                 return new MyPlayersResponse.MyPlayer(summary, range.fromKst(), range.toKst(), range.fallback(), null,
@@ -413,9 +412,7 @@ public class MyPlayersService {
 
         // 메이저(부상자 명단 포함)
         List<GameStat> stint = since(majorStats, card.resolved().stintStart());
-        CardFact fact = pitcher
-                ? FormFacts.pitcher(majorStats, stint, "", card.resolved().start())
-                : FormFacts.hitter(majorStats, stint, "", card.resolved().start());
+        CardFact fact = FormFacts.fact(majorStats, stint, "", card.resolved().start(), pitcher);
         boolean injured = kind == CardStatus.Kind.IL;
         // 부상자 명단에 오른 뒤 마이너 재활 경기를 뛰었으면 재활 경기를 보여 준다(기획 4-1). 팀·단계는 마지막 재활 경기다.
         MinorWindow rehab = injured ? rehabWindow(card.minorSeason(), status.since(), today, days) : null;
