@@ -1,6 +1,6 @@
 package com.korleaguer.domain;
 
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
@@ -14,7 +14,7 @@ import java.time.ZoneOffset;
 
 /**
  * 메이저 경기 한 개. MLB gamePk가 기본키다.
- * statusState는 support.GameStatuses가 MLB 상태를 바꾼 값(scheduled, in_progress, final 등)이다.
+ * statusState는 support.GameStatus.fromMlb가 MLB 상태를 바꾼 글자(scheduled, in_progress, final 등)이고, 비교는 status()로 한다.
  * 끝난 경기는 끝난 뒤 SETTLE_AFTER(3일) 동안 하루 한 번 박스스코어로 다시 확인하고(기록 정정 대비),
  * 그 뒤에는 settled로 두어 다시 받지 않는다.
  */
@@ -93,7 +93,7 @@ public class Game {
         if (settled) {
             return false;
         }
-        if (GameStatuses.IN_PROGRESS.equals(statusState)) {
+        if (status() == GameStatus.IN_PROGRESS) {
             return true;
         }
         if (!isFinal()) {
@@ -130,7 +130,7 @@ public class Game {
     }
 
     public boolean isFinal() {
-        return GameStatuses.FINAL.equals(statusState);
+        return status() == GameStatus.FINAL;
     }
 
     public boolean involves(Team team) {
@@ -176,6 +176,11 @@ public class Game {
 
     public String getStatusState() {
         return statusState;
+    }
+
+    /** 저장된 상태 글자를 읽은 값(null이면 UNKNOWN) */
+    public GameStatus status() {
+        return GameStatus.of(statusState);
     }
 
     public Instant getFinalAt() {

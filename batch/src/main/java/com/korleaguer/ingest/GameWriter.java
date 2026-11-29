@@ -17,7 +17,7 @@ import com.korleaguer.domain.PlayerSeasonRepository;
 import com.korleaguer.domain.SeasonType;
 import com.korleaguer.domain.Team;
 import com.korleaguer.domain.TeamRepository;
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 import com.korleaguer.support.KoreanTime;
 import com.korleaguer.support.MlbTeams;
 import org.slf4j.Logger;
@@ -283,7 +283,7 @@ public class GameWriter {
     }
 
     private static boolean postponed(MlbScheduleGame game) {
-        return GameStatuses.POSTPONED.equals(gameState(game));
+        return GameStatus.of(gameState(game)) == GameStatus.POSTPONED;
     }
 
     private static Map<Long, MlbGameLogSplit> byGamePk(List<MlbGameLogSplit> splits) {

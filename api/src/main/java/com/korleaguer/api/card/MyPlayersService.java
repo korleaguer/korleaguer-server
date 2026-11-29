@@ -41,7 +41,7 @@ import com.korleaguer.domain.SeasonDates;
 import com.korleaguer.domain.SeasonDatesRepository;
 import com.korleaguer.domain.SeasonType;
 import com.korleaguer.domain.Team;
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 import com.korleaguer.support.KoreanTime;
 import com.korleaguer.support.MlbTime;
 import org.springframework.cache.Cache;
@@ -511,7 +511,7 @@ public class MyPlayersService {
         return games.findTeamGamesBetween(List.of(teamId),
                         now.minus(CardStatuses.SEASON_OVER_AFTER_DAYS, ChronoUnit.DAYS), now.plus(14, ChronoUnit.DAYS))
                 .stream()
-                .anyMatch(game -> !"canceled".equals(game.getStatusState()));
+                .anyMatch(game -> game.status() != GameStatus.CANCELED);
     }
 
     /** 부상자 명단에 오른 날(since, 미국 날짜)부터 뛴 마이너 재활 경기의 기간. 재활 경기가 없으면 null */
@@ -552,7 +552,7 @@ public class MyPlayersService {
             lines = gameLines.lines(List.of(member), from, now);
         }
         List<GameLine> finals = lines.stream()
-                .filter(line -> GameStatuses.FINAL.equals(line.gameStatus()))
+                .filter(line -> GameStatus.of(line.gameStatus()) == GameStatus.FINAL)
                 .toList();
         return finals.subList(0, Math.min(FormFacts.RECENT_GAMES, finals.size())).reversed();
     }

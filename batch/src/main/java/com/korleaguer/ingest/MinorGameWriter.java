@@ -12,7 +12,7 @@ import com.korleaguer.domain.MinorSeason;
 import com.korleaguer.domain.MinorSeasonRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 import com.korleaguer.support.KoreanTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -162,7 +162,7 @@ public class MinorGameWriter {
     }
 
     private static boolean isFinal(MlbScheduleGame game) {
-        return GameStatuses.FINAL.equals(gameState(game));
+        return GameStatus.of(gameState(game)) == GameStatus.FINAL;
     }
 
     private static String place(MlbTeam team) {
