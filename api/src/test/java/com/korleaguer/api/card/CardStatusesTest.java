@@ -400,7 +400,6 @@ class CardStatusesTest {
         assertThat(CardStatuses.resolve(bae, null, moves, null, null, on(LocalDate.of(2026, 9, 10))).status()).isNull();
     }
 
-    /** 시즌 중 그날(2026 정규시즌, 개막 3월 26일) */
     @Test
     @DisplayName("국내 리그로 돌아간 선수는 MLB 기록상 FA이고 시즌이 끝났어도 KBO 복귀로 보인다")
     void returnedHomeComesBeforeFreeAgentAndSeasonOver() {
@@ -428,6 +427,7 @@ class CardStatusesTest {
         assertThat(notReturned.status().kind()).isEqualTo(CardStatus.Kind.FA);
     }
 
+    /** 시즌 중 그날(2026 정규시즌, 개막 3월 26일) */
     private static CardStatuses.Today on(LocalDate date) {
         return new CardStatuses.Today(date, SEASON_START, false, false);
     }
