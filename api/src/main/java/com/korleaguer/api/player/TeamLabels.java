@@ -3,6 +3,7 @@ package com.korleaguer.api.player;
 import com.korleaguer.domain.Team;
 import com.korleaguer.support.MlbTeams;
 import com.korleaguer.support.TeamNames;
+import org.jspecify.annotations.Nullable;
 
 /** 응답에 넣을 팀 표시값. 팀이 없으면(소속 없음, 받기 전) null */
 public final class TeamLabels {
@@ -37,5 +38,21 @@ public final class TeamLabels {
     public static String moveTeam(Long mlbTeamId, String name, MinorTeamNames minorTeams) {
         return MlbTeams.abbreviation(mlbTeamId) != null ? mlbTeam(mlbTeamId, name)
                 : minorTeams.moveName(mlbTeamId, name);
+    }
+
+    /**
+     * moveTeam의 팀 이름과 단계 이름을 따로 준다: 귀넷(트리플A)이면 "귀넷"과 "트리플A", MLB 구단과 단계를 모르는 팀은 단계가
+     * null이다. 팀과 단계를 따로 쓰는 곳(연표 띠)이 moveTeam이 만든 글자를 다시 쪼개지 않게 한다
+     */
+    public static MovePlace movePlace(Long mlbTeamId, String name, MinorTeamNames minorTeams) {
+        if (MlbTeams.abbreviation(mlbTeamId) != null) {
+            return new MovePlace(mlbTeam(mlbTeamId, name), null);
+        }
+        String teamKo = minorTeams.name(mlbTeamId, null, name);
+        return new MovePlace(teamKo, teamKo == null ? null : minorTeams.levelKo(mlbTeamId));
+    }
+
+    /** 이동 기록 팀의 이름과 단계 이름. 모르면 각각 null */
+    public record MovePlace(@Nullable String teamKo, @Nullable String levelKo) {
     }
 }
