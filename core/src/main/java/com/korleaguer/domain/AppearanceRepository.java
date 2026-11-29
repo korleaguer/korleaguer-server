@@ -28,10 +28,12 @@ public interface AppearanceRepository extends JpaRepository<Appearance, Long> {
             """)
     List<Appearance> findWithGameBetween(Collection<Long> playerIds, Instant from, Instant to);
 
-    /** 주어진 선수들의 한 시즌 기록 중 seasonTypes(regular, postseason 등) 경기 것 */
+    /** 주어진 선수들의 한 시즌 기록 중 seasonTypes(regular, postseason 등) 경기 것. 상대 팀 이름을 쓰므로 두 팀도 함께 읽는다 */
     @Query("""
             select a from Appearance a
             join fetch a.game g
+            join fetch g.homeTeam
+            join fetch g.awayTeam
             join fetch a.team
             where a.player.id in :playerIds
               and g.season = :season and g.seasonType in :seasonTypes
