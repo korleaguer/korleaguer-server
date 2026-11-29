@@ -57,7 +57,7 @@ final class CardStatuses {
     record LastGame(LocalDate usDate, LocalDate kstDate, String level) {
     }
 
-    /** 지금 마이너 팀(마지막 마이너 경기의 단계 약어와 팀 이름). 모르면 각각 null이고 팀 이름은 resolve가 대신 채운다 */
+    /** 지금 마이너 팀(마지막 마이너 경기의 단계 약어와 팀 이름). 모르면 각각 null이고 팀 이름은 선수 단계가 마이너면 resolve가 대신 채운다 */
     record MinorSpot(String level, String teamName) {
     }
 
@@ -91,7 +91,8 @@ final class CardStatuses {
      * @param returnedKo          돌아간 국내 팀 이름(명단의 returned-ko, 돌아가지 않았으면 null)
      * @param allMovesNewestFirst 이동 기록(최신부터)
      * @param lastGame            본인 마지막 경기(메이저·마이너 중 늦게 시작한 것, 없으면 null)
-     * @param minor               지금 마이너 팀. 넘기지 않거나(null) 팀 이름이 null이면 선수 정보의 지금 팀 이름으로 대신한다
+     * @param minor               지금 마이너 팀. 넘기지 않거나(null) 팀 이름이 null이면, 선수 단계가 마이너일 때만 선수 정보의
+     *                            지금 팀 이름으로 대신한다(메이저 단계면 비운다)
      */
     static Resolved resolve(Player player, String returnedKo, List<PlayerMove> allMovesNewestFirst, LastGame lastGame,
                             MinorSpot minor, Today today) {
@@ -120,8 +121,10 @@ final class CardStatuses {
 
         Decision decision = decide(movesNewestFirst);
         String minorLevel = minor == null ? null : minor.level();
-        // 마이너 팀 이름을 모르면 선수 정보의 지금 팀 이름으로 대신한다. 이 대신하기는 여기 한 곳에서만 한다
-        String minorTeam = minor != null && minor.teamName() != null ? minor.teamName() : player.getLevelTeamName();
+        // 마이너 팀 이름을 모르면 선수 정보의 지금 팀 이름으로 대신한다. 이 대신하기는 여기 한 곳에서만 한다.
+        // 선수 단계가 마이너일 때만 대신한다: 메이저 단계면 그 팀 이름은 메이저 팀이라 마이너 팀 자리에 맞지 않아 비운다
+        String minorTeam = minor != null && minor.teamName() != null ? minor.teamName()
+                : player.getLevel() == Level.MINORS ? player.getLevelTeamName() : null;
         switch (decision.kind()) {
             case INJURED -> {
                 boolean inMinors = decision.minors() || player.getLevel() == Level.MINORS;
