@@ -3,7 +3,6 @@ package com.korleaguer.ingest;
 import com.korleaguer.client.MlbTransaction;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -66,10 +65,6 @@ final class FreeAgency {
     }
 
     private static LocalDate date(MlbTransaction move) {
-        try {
-            return move.date() == null ? null : LocalDate.parse(move.date());
-        } catch (DateTimeParseException e) {
-            return null;
-        }
+        return MlbValues.date(move.date());
     }
 }
