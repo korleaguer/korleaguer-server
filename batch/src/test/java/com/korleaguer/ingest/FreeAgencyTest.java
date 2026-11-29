@@ -108,6 +108,21 @@ class FreeAgencyTest {
         assertThat(FreeAgency.isFreeAgent(List.of(move("?", "DFA", "Declared Free Agency")))).isFalse();
     }
 
+    @Test
+    @DisplayName("날짜 앞뒤에 공백이 있어도 FA 선언과 계약 날짜를 읽는다")
+    void datesWithSurroundingSpacesAreRead() {
+        // when // then
+        // 공백이 붙은 FA 선언도 FA 선언으로 센다
+        assertThat(FreeAgency.isFreeAgent(List.of(
+                move(" 2026-11-02 ", "DFA", "Declared Free Agency")))).isTrue();
+        // 공백이 붙은 뒤 날짜의 계약도 새 팀으로 본다
+        assertThat(FreeAgency.isFreeAgent(List.of(
+                move("2026-11-02", "DFA", "Declared Free Agency"),
+                move("2026-12-10 ", "SFA", "Signed as Free Agent")))).isFalse();
+        // 공백만 있으면 날짜가 없는 것으로 보고 세지 않는다
+        assertThat(FreeAgency.isFreeAgent(List.of(move("  ", "DFA", "Declared Free Agency")))).isFalse();
+    }
+
     private static MlbTransaction move(String date, String typeCode, String typeDesc) {
         return new MlbTransaction(1L, null, date, date, typeCode, typeDesc, null, null, null);
     }
