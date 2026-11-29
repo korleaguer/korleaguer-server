@@ -125,16 +125,14 @@ public class GameWriter {
      * 박스스코어에서 우리 선수(그 경기에 뛴 선수만)의 기록과 선발·교체를 저장하고, 경기 점수와 확인 시각을 고친다.
      *
      * @param playerIdByMlbId 우리 선수의 MLB 번호 → 선수 id
-     * @return 저장한 선수 기록 수
      */
-    public int saveBoxscore(long gamePk, MlbBoxscore box, Map<Long, Long> playerIdByMlbId, Instant now) {
+    public void saveBoxscore(long gamePk, MlbBoxscore box, Map<Long, Long> playerIdByMlbId, Instant now) {
         Optional<Game> found = games.findById(gamePk);
         if (found.isEmpty()) {
             log.debug("skip boxscore of unknown game {}", gamePk);
-            return 0;
+            return;
         }
         Game game = found.get();
-        int saved = 0;
         if (box != null) {
             for (MlbBoxscore.Side side : box.sides()) {
                 if (side.team() == null || side.team().id() == null) {
@@ -152,7 +150,6 @@ public class GameWriter {
                     appearance.update(team, toBatting(line.batting()), toPitching(line.pitching()));
                     appearance.updateLineup(LineupRule.of(box, ours.getKey()));
                     appearances.save(appearance);
-                    saved++;
                 }
             }
             MlbBoxscore.Teams sides = box.teams();
@@ -165,7 +162,6 @@ public class GameWriter {
         if (box != null) {
             game.markLineupsChecked();
         }
-        return saved;
     }
 
     /**

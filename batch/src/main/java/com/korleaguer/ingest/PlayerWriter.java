@@ -85,10 +85,9 @@ public class PlayerWriter {
      * 이동 기록은 MLB 이동 기록 번호로 upsert하므로 같은 줄을 다시 받아도 늘지 않는다.
      *
      * @param teamLevels 팀 번호 → 단계. 모르는 팀은 넣지 않는다.
-     * @return 저장한 이동 기록 수
      */
-    public int savePlayer(long playerId, MlbPerson person, Level level, Instant checkedAt,
-                          List<MlbTransaction> transactions, Map<Long, Level> teamLevels, LocalDate today) {
+    public void savePlayer(long playerId, MlbPerson person, Level level, Instant checkedAt,
+                           List<MlbTransaction> transactions, Map<Long, Level> teamLevels, LocalDate today) {
         Player player = players.findById(playerId).orElseThrow();
         player.update(person.fullName(),
                 person.primaryPosition() == null ? null
@@ -105,7 +104,6 @@ public class PlayerWriter {
         player.updateFreeAgent(freeAgent);
         saveAffiliation(player, current, today);
 
-        int saved = 0;
         for (MlbTransaction source : transactions) {
             LocalDate date = date(source.date());
             if (source.id() == null || date == null) {
@@ -119,9 +117,7 @@ public class PlayerWriter {
                     fromId, teamName(source.fromTeam()), fromId == null ? null : teamLevels.get(fromId),
                     toId, teamName(source.toTeam()), toId == null ? null : teamLevels.get(toId));
             moves.save(move);
-            saved++;
         }
-        return saved;
     }
 
     /**
