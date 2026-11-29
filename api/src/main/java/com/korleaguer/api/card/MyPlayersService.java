@@ -450,12 +450,14 @@ public class MyPlayersService {
     private CardStatuses.Resolved resolveStatus(Player player, List<Appearance> majorSeason,
                                                 List<MinorGameLog> minorSeason, CardStatuses.Today today) {
         CardStatuses.LastGame lastGame = lastGame(majorSeason, minorSeason);
+        MinorGameLog lastLog = minorSeason.isEmpty() ? null : minorSeason.getLast();
         // 마이너 팀 이름은 선수 정보의 지금 팀(마이너면)을 먼저 믿는다(새 팀으로 옮긴 뒤 아직 경기가 없을 수 있다).
+        // 아니면 마지막 마이너 경기의 팀이다. 둘 다 없을 때 선수 정보의 팀 이름으로 대신하는 것은 CardStatuses.resolve 한 곳에서 한다
         String teamName = player.getLevel() == Level.MINORS && player.getLevelTeamName() != null
                 ? player.getLevelTeamName()
-                : minorSeason.isEmpty() ? player.getLevelTeamName() : minorSeason.getLast().getTeamName();
+                : lastLog == null ? null : lastLog.getTeamName();
         // 단계는 지금 팀에서 뛴 마지막 경기로 정한다. 새 팀에서 아직 안 뛰었으면 단계를 모른다(배지는 '마이너'만).
-        MinorGameLog lastLog = minorSeason.isEmpty() ? null : minorSeason.getLast();
+        // 대신하기 전 팀 이름과 견준다(마이너 경기가 없으면 lastLog가 없어 어차피 단계를 모른다)
         String level = lastLog != null && Objects.equals(lastLog.getTeamName(), teamName) ? lastLog.getLevel() : null;
         return CardStatuses.resolve(player, profiles.returnedKo(player), moves.findNewestFirst(player.getId()), lastGame,
                 new CardStatuses.MinorSpot(level, teamName), today);

@@ -57,7 +57,7 @@ final class CardStatuses {
     record LastGame(LocalDate usDate, LocalDate kstDate, String level) {
     }
 
-    /** 지금 마이너 팀(마지막 마이너 경기의 단계 약어와 팀 이름) */
+    /** 지금 마이너 팀(마지막 마이너 경기의 단계 약어와 팀 이름). 모르면 각각 null이고 팀 이름은 resolve가 대신 채운다 */
     record MinorSpot(String level, String teamName) {
     }
 
@@ -120,6 +120,7 @@ final class CardStatuses {
 
         Decision decision = decide(movesNewestFirst);
         String minorLevel = minor == null ? null : minor.level();
+        // 마이너 팀 이름을 모르면 선수 정보의 지금 팀 이름으로 대신한다. 이 대신하기는 여기 한 곳에서만 한다
         String minorTeam = minor != null && minor.teamName() != null ? minor.teamName() : player.getLevelTeamName();
         switch (decision.kind()) {
             case INJURED -> {

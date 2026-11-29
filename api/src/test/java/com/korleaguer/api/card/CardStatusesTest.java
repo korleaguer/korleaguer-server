@@ -64,6 +64,27 @@ class CardStatusesTest {
     }
 
     @Test
+    @DisplayName("마이너 팀 이름을 모르면 선수 정보의 지금 팀 이름으로 대신하고, 단계는 넘겨받은 값을 그대로 쓴다")
+    void unknownMinorTeamFallsBackToThePlayersTeam() {
+        // given
+        Player bae = player(Level.MINORS, "Nashville Sounds", false);
+        List<PlayerMove> moves = newestFirst(
+                move(bae, "2026-08-25", "SC", "Nashville Sounds placed CF Jihwan Bae on the 7-day injured list.", Level.MINORS));
+        String unknownTeam = null;
+
+        // when
+        CardStatuses.Resolved noTeamName = CardStatuses.resolve(bae, null, moves, null,
+                new CardStatuses.MinorSpot("AAA", unknownTeam), on(TODAY));
+        CardStatuses.Resolved noSpot = CardStatuses.resolve(bae, null, moves, null, null, on(TODAY));
+
+        // then
+        assertThat(noTeamName.status()).extracting(CardStatus::teamName, CardStatus::level)
+                .containsExactly("Nashville Sounds", "AAA");
+        assertThat(noSpot.status()).extracting(CardStatus::teamName, CardStatus::level)
+                .containsExactly("Nashville Sounds", null);
+    }
+
+    @Test
     @DisplayName("복귀 표시는 7일째까지 보이고 그 뒤에는 복귀한 날만 남는다")
     void activationShowsReturnedForSevenDaysThenOnlyKeepsTheStintStart() {
         // given
