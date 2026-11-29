@@ -235,6 +235,7 @@ public class PhotoStore implements PhotoLoader {
         try {
             result = photos.save(photo);
         } catch (DataIntegrityViolationException e) {
+            // 같은 사진을 동시에 처음 저장했다. 바깥 트랜잭션이 없어야 잡고 끝난다(DuplicateKeyOutsideTransactionTest)
             result = photos.findById(key).orElse(photo);
         }
         sources.remember(key, result.getSha256());
