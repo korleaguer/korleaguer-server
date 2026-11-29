@@ -188,24 +188,27 @@ public class LeaguePositionRefresher {
     }
 
     private static PlayerCareerSeason.Totals totals(MlbSeasonSplit.Stat stat, Role role, List<Long> teamIds) {
-        if (role == Role.PITCHER) {
-            return new PlayerCareerSeason.Totals(teamIds, stat.gamesPlayed(), null, null, null, null,
-                    BaseballMath.outsFromInnings(stat.inningsPitched()), BaseballMath.decimal(stat.era()),
-                    stat.strikeOuts());
-        }
-        return new PlayerCareerSeason.Totals(teamIds, stat.gamesPlayed(), stat.plateAppearances(),
-                BaseballMath.decimal(stat.avg()), stat.homeRuns(), BaseballMath.decimal(stat.ops()), null, null, null);
+        return keepFor(role, new PlayerCareerSeason.Totals(teamIds, stat.gamesPlayed(), stat.plateAppearances(),
+                BaseballMath.decimal(stat.avg()), stat.homeRuns(), BaseballMath.decimal(stat.ops()),
+                BaseballMath.outsFromInnings(stat.inningsPitched()), BaseballMath.decimal(stat.era()),
+                stat.strikeOuts()));
     }
 
+    /** 여러 줄을 더하면 비율(타율·OPS·평균자책점)은 모른다 */
     private static PlayerCareerSeason.Totals summed(List<MlbSeasonSplit> lines, Role role, List<Long> teamIds) {
-        Integer games = sum(lines, MlbSeasonSplit.Stat::gamesPlayed);
-        if (role == Role.PITCHER) {
-            Integer outs = sum(lines, s -> BaseballMath.outsFromInnings(s.inningsPitched()));
-            return new PlayerCareerSeason.Totals(teamIds, games, null, null, null, null, outs, null,
-                    sum(lines, MlbSeasonSplit.Stat::strikeOuts));
-        }
-        return new PlayerCareerSeason.Totals(teamIds, games, sum(lines, MlbSeasonSplit.Stat::plateAppearances), null,
-                sum(lines, MlbSeasonSplit.Stat::homeRuns), null, null, null, null);
+        return keepFor(role, new PlayerCareerSeason.Totals(teamIds, sum(lines, MlbSeasonSplit.Stat::gamesPlayed),
+                sum(lines, MlbSeasonSplit.Stat::plateAppearances), null, sum(lines, MlbSeasonSplit.Stat::homeRuns), null,
+                sum(lines, s -> BaseballMath.outsFromInnings(s.inningsPitched())), null,
+                sum(lines, MlbSeasonSplit.Stat::strikeOuts)));
+    }
+
+    /** 역할에 맞는 칸만 남긴다: 투수는 이닝·평균자책점·탈삼진, 타자는 타석·타율·홈런·OPS. 경기 수와 팀은 둘 다 둔다 */
+    private static PlayerCareerSeason.Totals keepFor(Role role, PlayerCareerSeason.Totals all) {
+        return role == Role.PITCHER
+                ? new PlayerCareerSeason.Totals(all.teamIds(), all.games(), null, null, null, null, all.inningsOuts(),
+                        all.era(), all.strikeouts())
+                : new PlayerCareerSeason.Totals(all.teamIds(), all.games(), all.plateAppearances(), all.battingAvg(),
+                        all.homeRuns(), all.ops(), null, null, null);
     }
 
     /**
