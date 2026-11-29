@@ -203,8 +203,8 @@ class SeasonReportsTest {
             minors.add(minorPitching(LocalDate.of(2026, 5, 1).plusDays(i * 4L), "AAA", outs, i < 21 ? 1 : 0));
         }
         minors.add(minorPitching(LocalDate.of(2026, 9, 1), "AAA", 0, 2));
-        minors.add(new GameDay(LocalDate.of(2026, 9, 5), "AAA", null, null, null,
-                new Pitching(null, 4, 3, 3, 1, 0, 0, 30, 0, 0, 0), false, null));
+        Integer unknownOuts = null;
+        minors.add(minorPitching(LocalDate.of(2026, 9, 5), "AAA", unknownOuts, 3));
 
         // when
         SeasonReport report = build(new Input(808970, Role.PITCHER, 2026, OPENING, LAST_DAY, false,
@@ -746,12 +746,12 @@ class SeasonReportsTest {
                 outs >= 15, win);
     }
 
-    private static GameDay minorPitching(LocalDate date, String level, int outs, int earnedRuns) {
+    private static GameDay minorPitching(LocalDate date, String level, Integer outs, int earnedRuns) {
         return new GameDay(date, level, null, null, null, pitchingLine(outs, earnedRuns, earnedRuns, 1, false), false,
                 null);
     }
 
-    private static Pitching pitchingLine(int outs, int runs, int earnedRuns, int strikeouts, boolean win) {
+    private static Pitching pitchingLine(Integer outs, int runs, int earnedRuns, int strikeouts, boolean win) {
         return new Pitching(outs, 0, runs, earnedRuns, 0, strikeouts, 0, 80, win ? 1 : 0, 0, 0);
     }
 
