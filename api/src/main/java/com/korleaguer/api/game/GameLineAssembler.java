@@ -13,7 +13,7 @@ import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerMoveRepository;
 import com.korleaguer.domain.SeasonType;
 import com.korleaguer.domain.Team;
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 import com.korleaguer.support.KoreanTime;
 import org.springframework.stereotype.Component;
 
@@ -199,7 +199,7 @@ public class GameLineAssembler {
     private GameLine line(Player player, Team team, Game game, Appearance appearance) {
         boolean home = game.isHome(team);
         Team opponent = home ? game.getAwayTeam() : game.getHomeTeam();
-        boolean notStarted = GameStatuses.NOT_STARTED.contains(game.getStatusState());
+        boolean notStarted = game.status().notStarted();
         Integer teamScore = notStarted ? null : (home ? game.getHomeScore() : game.getAwayScore());
         Integer opponentScore = notStarted ? null : (home ? game.getAwayScore() : game.getHomeScore());
         boolean played = appearance != null;
@@ -237,7 +237,7 @@ public class GameLineAssembler {
 
     /** 끝난 경기만 W/L/T, 경기 전·중이면 null */
     private static String result(Game game, Integer teamScore, Integer opponentScore) {
-        if (!GameStatuses.FINAL.equals(game.getStatusState()) || teamScore == null || opponentScore == null) {
+        if (game.status() != GameStatus.FINAL || teamScore == null || opponentScore == null) {
             return null;
         }
         int compared = Integer.compare(teamScore, opponentScore);

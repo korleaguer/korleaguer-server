@@ -160,8 +160,7 @@ public class SeasonMetricRefresher {
                 outs += lineOuts == null ? 0 : lineOuts;
                 started += orZero(line.stat().gamesStarted());
             }
-            result.put(year, role == Role.PITCHER ? new Totals(null, outs, started)
-                    : new Totals(plateAppearances, null, null));
+            result.put(year, Totals.of(role, plateAppearances, outs, started));
         });
         return result;
     }
@@ -189,8 +188,15 @@ public class SeasonMetricRefresher {
     /** 한 시즌 메이저 합계. 타자는 타석만, 투수는 아웃 수·선발만 있다. */
     record Totals(Integer plateAppearances, Integer inningsOuts, Integer gamesStarted) {
 
+        /** 역할에 맞는 칸만 남긴다: 투수는 아웃 수·선발, 타자는 타석 */
+        static Totals of(Role role, int plateAppearances, int inningsOuts, int gamesStarted) {
+            return role == Role.PITCHER ? new Totals(null, inningsOuts, gamesStarted)
+                    : new Totals(plateAppearances, null, null);
+        }
+
+        /** 메이저 기록이 없는 시즌 */
         static Totals none(Role role) {
-            return role == Role.PITCHER ? new Totals(null, 0, 0) : new Totals(0, null, null);
+            return of(role, 0, 0, 0);
         }
 
         boolean played() {

@@ -11,7 +11,7 @@ import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.SeasonType;
 import com.korleaguer.domain.Team;
 import com.korleaguer.domain.TeamRepository;
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -142,7 +142,7 @@ class MyPlayersInSeasonTest {
         Team rockies = teams.findById(115L).orElseThrow();
         Game live = new Game(99_305L);
         live.update(2026, SeasonType.REGULAR.stored(), Instant.parse("2026-09-27T11:00:00Z"), giants, rockies,
-                0, 0, GameStatuses.IN_PROGRESS, null);
+                0, 0, GameStatus.IN_PROGRESS.value(), null);
         games.save(live);
         Appearance hitlessSoFar = new Appearance(lee, live);
         hitlessSoFar.update(giants, hitless(2), null);

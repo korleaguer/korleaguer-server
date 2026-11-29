@@ -17,7 +17,7 @@ import com.korleaguer.domain.Player;
 import com.korleaguer.domain.Role;
 import com.korleaguer.domain.SeasonType;
 import com.korleaguer.support.BaseballMath;
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 import com.korleaguer.support.KoreanTime;
 import com.korleaguer.support.MlbTime;
 
@@ -26,6 +26,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -43,8 +44,8 @@ public final class MinorRecords {
     // 마이너 경기의 한국 시각을 어림할 때 쓰는 시각(미국 저녁 경기 = 한국 다음 날 아침)
     private static final LocalTime ASSUMED_KST_TIME = LocalTime.of(8, 0);
     // 승패가 아직 나지 않은 상태(경기 전·연기·취소·경기 중·지연·중단). 이때는 경기별 기록의 승패도 쓰지 않는다
-    private static final Set<String> UNDECIDED = Set.of(GameStatuses.SCHEDULED, GameStatuses.POSTPONED,
-            GameStatuses.CANCELED, GameStatuses.IN_PROGRESS, GameStatuses.DELAYED, GameStatuses.SUSPENDED);
+    private static final Set<GameStatus> UNDECIDED = EnumSet.of(GameStatus.SCHEDULED, GameStatus.POSTPONED,
+            GameStatus.CANCELED, GameStatus.IN_PROGRESS, GameStatus.DELAYED, GameStatus.SUSPENDED);
     // 마이너 경기 줄의 순서(최신 경기부터): 공식 날짜, 같은 날(더블헤더)이면 시작 시각, 그다음 경기 번호
     private static final Comparator<MinorGameLog> NEWEST_FIRST = Comparator.comparing(MinorGameLog::getGameDate)
             .thenComparing(MinorRecords::startTimeKst)
@@ -161,7 +162,7 @@ public final class MinorRecords {
                 .map(game -> new GameLine(player.getId(), player.getNameKo(), photoUrl, role, game.getGamePk(),
                         startTimeKst(game), game.getTeamName(), null,
                         game.getOpponentName(), null, Boolean.TRUE.equals(game.getHome()), null, null,
-                        game.getWin() == null ? null : game.getWin() ? "W" : "L", GameStatuses.FINAL, true,
+                        game.getWin() == null ? null : game.getWin() ? "W" : "L", GameStatus.FINAL.value(), true,
                         GameSummary.played(role, game.getBatting(), game.getPitching()),
                         GameBatting.of(game.getBatting()), GamePitching.of(game.getPitching()), null,
                         MINOR_SEASON_TYPE, photoTeamAbbr))
@@ -179,7 +180,7 @@ public final class MinorRecords {
     private static MinorGameLine gameLine(Role role, MinorGameLog game, MinorTeamNames names) {
         MinorGameSchedule schedule = game.getSchedule();
         boolean scored = schedule != null && schedule.statusState() != null
-                && !GameStatuses.NOT_STARTED.contains(schedule.statusState());
+                && !schedule.status().notStarted();
         Integer teamScore = scored ? schedule.teamScore() : null;
         Integer opponentScore = scored ? schedule.opponentScore() : null;
         return new MinorGameLine(game.getGamePk(), startTimeKst(game), game.getLevel(), levelKo(game.getLevel()),
@@ -213,11 +214,11 @@ public final class MinorRecords {
      */
     private static String result(MinorGameLog game, MinorGameSchedule schedule, Integer teamScore,
                                  Integer opponentScore) {
-        String state = schedule == null ? null : schedule.statusState();
-        if (state != null && UNDECIDED.contains(state)) {
+        GameStatus state = schedule == null ? GameStatus.UNKNOWN : schedule.status();
+        if (UNDECIDED.contains(state)) {
             return null;
         }
-        if (GameStatuses.FINAL.equals(state) && teamScore != null && opponentScore != null) {
+        if (state == GameStatus.FINAL && teamScore != null && opponentScore != null) {
             int compared = Integer.compare(teamScore, opponentScore);
             return compared > 0 ? "W" : compared < 0 ? "L" : "T";
         }
