@@ -26,7 +26,6 @@ import com.korleaguer.api.season.SeasonStats;
 import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.config.DataMode;
 import com.korleaguer.config.ResponseCaches;
-import com.korleaguer.domain.Affiliation;
 import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.AppearanceRepository;
@@ -35,7 +34,6 @@ import com.korleaguer.domain.Level;
 import com.korleaguer.domain.MinorGameLog;
 import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.Player;
-import com.korleaguer.domain.PlayerLastStart;
 import com.korleaguer.domain.PlayerMoveRepository;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.Role;
@@ -58,16 +56,11 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * GET /api/my(내 선수). 고른 선수마다 기간 합계, 시즌 타율·평균자책점, 연속 기록, 경기 한 줄 기록을 모은다.
@@ -145,7 +138,6 @@ public class MyPlayersService {
     @Cacheable(cacheNames = ResponseCaches.MY_CACHE, key = "#ids + '|' + #days")
     public MyPlayersResponse find(String ids, int days) {
         List<Long> requested = parseIds(ids);
-        checkDays(days);
 
         Instant now = clock.instant();
         LocalDate today = KoreanTime.kstDate(now);
@@ -171,16 +163,15 @@ public class MyPlayersService {
 
     /**
      * 선수 한 명의 카드(없는 선수면 빈 목록). 선수·기간마다 캐시한다(ResponseCaches.CARD_CACHE).
-     * 카드는 선수마다 따로 정해지므로(기간·상태·출전 줄·소식) 여럿을 함께 계산한 것과 같다.
      * 데이터·날짜가 바뀌면 다른 응답 캐시와 함께 비우고(ResponseCaches), CacheWarmer가 명단 전원을 미리 채운다.
      */
     public List<MyPlayersResponse.MyPlayer> card(long playerId, int days) {
         checkDays(days);
         Cache cache = cacheManager.getCache(ResponseCaches.CARD_CACHE);
         if (cache == null) {
-            return cards(List.of(playerId), days);
+            return compute(playerId, days);
         }
-        return cache.get(playerId + "|" + days, () -> cards(List.of(playerId), days));
+        return cache.get(playerId + "|" + days, () -> compute(playerId, days));
     }
 
     private static void checkDays(int days) {
@@ -194,87 +185,58 @@ public class MyPlayersService {
         return !appearance.getGame().getStartTimeUtc().isAfter(now) && appearance.getGame().isFinal();
     }
 
-    /** 고른 선수들의 카드를 계산한다(캐시 없이). 같은 기간인 선수끼리 묶어 DB를 한 번에 읽는다 */
-    private List<MyPlayersResponse.MyPlayer> cards(List<Long> requested, int days) {
+    /** 선수 한 명의 카드를 계산한다(캐시 없이). 없는 선수면 빈 목록 */
+    private List<MyPlayersResponse.MyPlayer> compute(long playerId, int days) {
+        Optional<RosterMember> found = member(playerId);
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        RosterMember member = found.get();
+        List<Long> ids = List.of(playerId);
         Instant now = clock.instant();
         LocalDate today = KoreanTime.kstDate(now);
         LocalDate usToday = LocalDate.ofInstant(now, MlbTime.US_EASTERN);
         int season = currentSeason.current();
-        List<RosterMember> members = members(requested);
-        boolean anyMembers = !members.isEmpty();
 
         // 최근 폼 요약 재료: 이번 시즌 메이저 출전(정규+포스트, 오래된 것부터)·마이너 경기·이동 기록으로 상태를 정한다.
         // 끝난 경기만 본다(진행 중 경기의 중간 기록으로 연속 기록 소식이 사라지거나 미리 붙지 않게, 출전 줄과 같은 기준).
-        Map<Long, List<Appearance>> majorSeason = anyMembers ? oldestFirst(byPlayer(
-                appearances.findSeason(ids(members), season, STREAK_SEASON_TYPES).stream()
-                        .filter(a -> finished(a, now))
-                        .toList())) : Map.of();
-        Map<Long, List<MinorGameLog>> minorSeason = anyMembers ? minorGameLogs.findSeason(ids(members), season).stream()
+        List<Appearance> majorSeason = oldestFirst(appearances.findSeason(ids, season, STREAK_SEASON_TYPES).stream()
+                .filter(a -> finished(a, now))
+                .toList());
+        List<MinorGameLog> minorSeason = minorGameLogs.findSeason(ids, season).stream()
                 .filter(g -> !g.getGameDate().isAfter(usToday))
-                .collect(Collectors.groupingBy(g -> g.getPlayer().getId())) : Map.of();
+                .toList();
         SeasonSpan span = seasonSpan(season);
         boolean seasonEnded = usToday.isAfter(span.end());
-        Map<Long, Boolean> teamPlaying = new HashMap<>();
-        Map<Long, CardStatuses.Resolved> statuses = new HashMap<>();
-        for (RosterMember member : members) {
-            long id = member.player().getId();
-            Team major = member.majorTeam();
-            // 정규시즌이 끝난 뒤에만 본다: 메이저 팀이 아직 경기하면(포스트시즌) 본인 경기가 며칠 없어도 시즌 끝이 아니다.
-            boolean playing = seasonEnded && major != null
-                    && teamPlaying.computeIfAbsent(major.getMlbTeamId(), teamId -> teamStillPlaying(teamId, now));
-            CardStatuses.Today day = new CardStatuses.Today(usToday, span.start(), seasonEnded, playing);
-            statuses.put(id, resolveStatus(member.player(), majorSeason.getOrDefault(id, List.of()),
-                    minorSeason.getOrDefault(id, List.of()), day));
-        }
+        Team major = member.majorTeam();
+        // 정규시즌이 끝난 뒤에만 본다: 메이저 팀이 아직 경기하면(포스트시즌) 본인 경기가 며칠 없어도 시즌 끝이 아니다.
+        boolean playing = seasonEnded && major != null && teamStillPlaying(major.getMlbTeamId(), now);
+        CardStatuses.Resolved resolved = resolveStatus(member.player(), majorSeason, minorSeason,
+                new CardStatuses.Today(usToday, span.start(), seasonEnded, playing));
 
-        // 기간은 선수마다 정하고, 같은 기간인 선수끼리 묶어 한 번에 읽는다.
         // 메이저 부상자 명단이면 이번 시즌 마지막 출전까지로 당긴다(다치기 전 기록).
-        Period recent = new Period(today.minusDays(days - 1), today, false);
-        Map<Long, Period> periods = new HashMap<>(periods(members, recent, days, now));
-        for (RosterMember member : members) {
-            long id = member.player().getId();
-            List<Appearance> played = majorSeason.getOrDefault(id, List.of());
-            if (kindOf(statuses.get(id)) == CardStatus.Kind.IL && !played.isEmpty()) {
-                LocalDate end = KoreanTime.kstDate(played.getLast().getGame().getStartTimeUtc());
-                periods.put(id, new Period(end.minusDays(days - 1), end, true));
-            }
+        Period range;
+        if (kindOf(resolved) == CardStatus.Kind.IL && !majorSeason.isEmpty()) {
+            LocalDate end = KoreanTime.kstDate(majorSeason.getLast().getGame().getStartTimeUtc());
+            range = new Period(end.minusDays(days - 1), end, true);
+        } else {
+            range = period(member, new Period(today.minusDays(days - 1), today, false), days, now);
         }
-        Map<Period, List<RosterMember>> groups = members.stream()
-                .collect(Collectors.groupingBy(m -> periods.get(m.player().getId()), LinkedHashMap::new,
-                        Collectors.toList()));
 
-        Map<Long, List<GameLine>> linesByPlayer = new HashMap<>();
-        Map<Long, List<Appearance>> periodByPlayer = new HashMap<>();
-        groups.forEach((period, group) -> {
-            // 선수 순, 같은 선수는 최신 경기부터 정렬돼 온다. 선수별로 나눠도 순서는 그대로다.
-            gameLines.lines(group, period.from(), period.to())
-                    .forEach(line -> linesByPlayer.computeIfAbsent(line.playerId(), id -> new ArrayList<>()).add(line));
-            // 기간 합계는 경기 한 줄과 같은 기록(기간 안에 뛴 경기)으로 센다.
-            // 시범경기는 빼고 센다(시즌 비교 값과 기준을 맞춘다).
-            appearances.findWithGameBetween(ids(group), period.from(), period.to()).stream()
-                    .filter(a -> STREAK_SEASON_TYPES.contains(a.getGame().getSeasonType()))
-                    .forEach(a -> periodByPlayer.computeIfAbsent(a.getPlayer().getId(), id -> new ArrayList<>())
-                            .add(a));
-        });
-
+        // 최신 경기부터 정렬돼 온다.
+        List<GameLine> lines = gameLines.lines(List.of(member), range.from(), range.to());
+        // 기간 합계는 경기 한 줄과 같은 기록(기간 안에 뛴 경기)으로 센다.
+        // 시범경기는 빼고 센다(시즌 비교 값과 기준을 맞춘다).
+        List<Appearance> periodGames = appearances.findWithGameBetween(ids, range.from(), range.to()).stream()
+                .filter(a -> STREAK_SEASON_TYPES.contains(a.getGame().getSeasonType()))
+                .toList();
         // 연속 기록·시즌 비교는 카드 기간이 속한 시즌 기록으로 센다.
         // 개막 직후 지난 시즌 끝으로 당긴 카드는 지난 시즌과 비교한다(새 시즌은 아직 기록이 없다).
-        Map<Long, List<Appearance>> seasonByPlayer = new HashMap<>();
-        Map<Integer, List<RosterMember>> bySeason = groups.entrySet().stream()
-                .collect(Collectors.groupingBy(e -> currentSeason.seasonAt(e.getKey().to().minusMillis(1)),
-                        Collectors.flatMapping(e -> e.getValue().stream(), Collectors.toList())));
-        bySeason.forEach((cardSeason, group) -> seasonByPlayer.putAll(
-                oldestFirst(byPlayer(appearances.findSeason(ids(group), cardSeason, STREAK_SEASON_TYPES)))));
+        List<Appearance> cardSeason = oldestFirst(appearances.findSeason(ids,
+                currentSeason.seasonAt(range.to().minusMillis(1)), STREAK_SEASON_TYPES));
 
-        return members.stream()
-                .map(m -> {
-                    long id = m.player().getId();
-                    Card card = new Card(m, periods.get(id), statuses.get(id), majorSeason.getOrDefault(id, List.of()),
-                            minorSeason.getOrDefault(id, List.of()), linesByPlayer.getOrDefault(id, List.of()),
-                            periodByPlayer.getOrDefault(id, List.of()), seasonByPlayer.getOrDefault(id, List.of()));
-                    return myPlayer(card, today, usToday, days, season, now);
-                })
-                .toList();
+        Card card = new Card(member, range, resolved, majorSeason, minorSeason, lines, periodGames, cardSeason);
+        return List.of(myPlayer(card, today, usToday, days, season, now));
     }
 
     /** 카드 한 장의 기간(한국 날짜 [fromKst, toKst]). fallback: 최근 기간에 경기가 없어 마지막으로 뛴 날까지로 당겼다 */
@@ -289,22 +251,16 @@ public class MyPlayersService {
         }
     }
 
-    /** 선수마다 기간. 구단 마지막 경기일은 구단마다 한 번만 읽는다. */
-    private Map<Long, Period> periods(List<RosterMember> members, Period recent, int days, Instant now) {
-        if (members.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, LocalDate> ownLast = appearances.findLastStartTimes(ids(members), now).stream()
-                .collect(Collectors.toMap(PlayerLastStart::playerId, s -> KoreanTime.kstDate(s.startTimeUtc())));
-        Map<Long, Optional<LocalDate>> teamLast = new HashMap<>();
-        Map<Long, Period> result = new HashMap<>();
-        for (RosterMember member : members) {
-            Team major = member.majorTeam();
-            LocalDate team = major == null ? null : teamLast.computeIfAbsent(major.getMlbTeamId(),
-                    teamId -> games.findLastFinalStartTime(List.of(teamId), now).map(KoreanTime::kstDate)).orElse(null);
-            result.put(member.player().getId(), periodOf(recent, days, team, ownLast.get(member.player().getId())));
-        }
-        return result;
+    /** 선수의 기간(periodOf). 본인 마지막 출전일과 메이저 구단의 마지막 끝난 경기일을 읽는다 */
+    private Period period(RosterMember member, Period recent, int days, Instant now) {
+        LocalDate ownLast = appearances.findLastStartTimes(List.of(member.player().getId()), now).stream()
+                .findFirst()
+                .map(s -> KoreanTime.kstDate(s.startTimeUtc()))
+                .orElse(null);
+        Team major = member.majorTeam();
+        LocalDate teamLast = major == null ? null
+                : games.findLastFinalStartTime(List.of(major.getMlbTeamId()), now).map(KoreanTime::kstDate).orElse(null);
+        return periodOf(recent, days, teamLast, ownLast);
     }
 
     /**
@@ -331,10 +287,6 @@ public class MyPlayersService {
         return date != null && !date.isBefore(from);
     }
 
-    private static List<Long> ids(List<RosterMember> members) {
-        return members.stream().map(m -> m.player().getId()).toList();
-    }
-
     /** "1, 2,5" → [1, 2, 5]. 빈 칸(끝의 쉼표 등)은 건너뛴다. */
     static List<Long> parseIds(String ids) {
         Set<Long> unique = new LinkedHashSet<>();
@@ -355,17 +307,10 @@ public class MyPlayersService {
         return List.copyOf(unique);
     }
 
-    /** 요청한 순서대로, 있는 선수만. 팀은 지금 소속(소속이 끝났으면 마지막 소속, 없으면 null)이다. */
-    private List<RosterMember> members(List<Long> requested) {
-        Map<Long, Player> found = players.findAllById(requested).stream()
-                .collect(Collectors.toMap(Player::getId, Function.identity()));
-        Map<Long, Affiliation> affiliationByPlayer = affiliations.findAllLatest().stream()
-                .filter(a -> found.containsKey(a.getPlayer().getId()))
-                .collect(Collectors.toMap(a -> a.getPlayer().getId(), Function.identity()));
-        return requested.stream()
-                .filter(found::containsKey)
-                .map(id -> RosterMember.of(found.get(id), affiliationByPlayer.get(id)))
-                .toList();
+    /** 선수와 소속(지금 소속, 소속이 끝났으면 마지막 소속, 없으면 null). 없는 선수면 빈 값 */
+    private Optional<RosterMember> member(long playerId) {
+        return players.findById(playerId)
+                .map(player -> RosterMember.of(player, affiliations.findByPlayer(player).orElse(null)));
     }
 
     /**
@@ -584,7 +529,7 @@ public class MyPlayersService {
 
     /** 상태 종류(평소대로 뛰고 있으면 null) */
     private static CardStatus.Kind kindOf(CardStatuses.Resolved resolved) {
-        return resolved == null || resolved.status() == null ? null : resolved.status().kind();
+        return resolved.status() == null ? null : resolved.status().kind();
     }
 
     /** since(미국 날짜) 뒤 경기만. since가 없으면 그대로 */
@@ -656,13 +601,11 @@ public class MyPlayersService {
         return new MyPlayersResponse.SeasonTotals(season, primary, majors, minors);
     }
 
-    /** 선수마다 경기 시작 순(오래된 것부터) */
-    private static Map<Long, List<Appearance>> oldestFirst(Map<Long, List<Appearance>> byPlayer) {
-        Map<Long, List<Appearance>> sorted = new HashMap<>();
-        byPlayer.forEach((id, list) -> sorted.put(id, list.stream()
+    /** 경기 시작 순(오래된 것부터) */
+    private static List<Appearance> oldestFirst(List<Appearance> appearances) {
+        return appearances.stream()
                 .sorted(Comparator.comparing(a -> a.getGame().getStartTimeUtc()))
-                .toList()));
-        return sorted;
+                .toList();
     }
 
     /** 마이너 기간의 단계 약어 → 그 시즌 그 단계 리그 평균(모르는 단계는 null). 시즌은 기간 경기의 공식 날짜 연도다 */
@@ -701,9 +644,5 @@ public class MyPlayersService {
         return new PeriodPitching(total.games(), total.outs(), total.inningsText(),
                 SeasonStats.earnedRuns(period), total.era(), total.strikeouts(), total.wins(), total.losses(),
                 total.saves(), seasonTotal.era(), eraPlus, plusLevel(eraPlus), false);
-    }
-
-    private static Map<Long, List<Appearance>> byPlayer(List<Appearance> list) {
-        return list.stream().collect(Collectors.groupingBy(a -> a.getPlayer().getId()));
     }
 }
