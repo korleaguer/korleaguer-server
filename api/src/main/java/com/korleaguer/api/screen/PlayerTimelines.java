@@ -102,7 +102,8 @@ final class PlayerTimelines {
     /**
      * 띠 구간.
      *
-     * @param moves 이 선수의 이동 기록(선수 화면의 moves와 같은 꼴). 순서·기간은 상관없다(기간 밖은 여기서 거른다)
+     * @param moves 이 선수의 이동 기록(선수 화면의 moves와 같은 줄에 도착 팀 이름·단계를 붙인 BandMove). 순서·기간은
+     *              상관없다(기간 밖은 여기서 거른다)
      * @param from  띠 시작
      * @param to    띠 끝(포함)
      */

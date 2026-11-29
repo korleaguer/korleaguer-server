@@ -303,6 +303,23 @@ class PlayerTimelinesTest {
                 .containsExactly(MINORS, "오클라호마시티", "트리플A");
     }
 
+    @Test
+    @DisplayName("메이저로 옮기는 이동의 도착 팀이 마이너 팀이어도 메이저 구간의 팀 이름에는 단계를 붙이지 않는다")
+    void majorBandDropsTheMinorLevelOfTheArrivedTeam() {
+        // given
+        // 정상 기록에서는 나오지 않는 모양: 콜업인데 도착 팀이 귀넷(트리플A). 예전에는 팀 칸에 "귀넷(트리플A)"가 그대로 들어갔다
+        List<PlayerTimelines.BandMove> moves = List.of(
+                move("2026-06-10", "CU", "메이저 콜업", "귀넷", "트리플A", Level.MLB));
+
+        // when
+        List<TimelineSegment> segments = PlayerTimelines.segments(moves, FROM, TO,
+                firstGames(null, null, "2026-04-01", "트리플A"));
+
+        // then
+        assertThat(segments.getLast()).extracting(TimelineSegment::kind, TimelineSegment::teamKo, TimelineSegment::levelKo)
+                .containsExactly(MLB, "귀넷", null);
+    }
+
     private static PlayerTimelines.FirstGames firstGames(String majorDay, String majorTeam, String minorDay,
                                                          String minorLevel) {
         return new PlayerTimelines.FirstGames(majorDay == null ? null : LocalDate.parse(majorDay), majorTeam,

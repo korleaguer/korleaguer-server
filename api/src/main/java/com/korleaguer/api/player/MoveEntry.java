@@ -50,10 +50,16 @@ public record MoveEntry(
         return result;
     }
 
-    /** 팬에게 보일 이동 기록 한 줄을 화면 값으로(fanRows가 고른 줄) */
+    /**
+     * fanRows가 고른 이동 기록 한 줄을 화면 값으로. 팬에게 보일 이름(labelKo)이 없는 줄은 fanRows가 빼므로, 그런 줄을 받으면
+     * 응답에 이름 없는 이동이 실리지 않게 바로 실패한다
+     */
     public static MoveEntry of(PlayerMove move, MinorTeamNames minorTeams) {
-        return new MoveEntry(move.getMoveDate(), move.getTypeCode(),
-                MoveLabels.korean(move.getTypeCode(), move.getTypeDesc(), move.getDescription()),
+        String label = MoveLabels.korean(move.getTypeCode(), move.getTypeDesc(), move.getDescription());
+        if (label == null) {
+            throw new IllegalArgumentException("not a fan move (no label): " + move.getTypeCode());
+        }
+        return new MoveEntry(move.getMoveDate(), move.getTypeCode(), label,
                 TeamLabels.moveTeam(move.getFromTeamId(), move.getFromTeamName(), minorTeams),
                 TeamLabels.moveTeam(move.getToTeamId(), move.getToTeamName(), minorTeams),
                 move.getToLevel());
