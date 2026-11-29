@@ -63,6 +63,7 @@ public class IngestService {
     private final GameIngest gameIngest;
     private final GameDetailIngest gameDetailIngest;
     private final HighlightTitleIngest highlightTitleIngest;
+    private final SharedYearByYear yearByYear;
     private final PlayerRepository players;
     private final PlayerSeasonRepository seasons;
     private final IngestLogRepository ingestLogs;
@@ -77,9 +78,9 @@ public class IngestService {
                          LeaguePositionRefresher leaguePositionRefresher, KoreanRecordsRefresher koreanRecordsRefresher,
                          LeagueAverageRefresher leagueAverageRefresher, GameIngest gameIngest,
                          GameDetailIngest gameDetailIngest, HighlightTitleIngest highlightTitleIngest,
-                         PlayerRepository players, PlayerSeasonRepository seasons, IngestLogRepository ingestLogs,
-                         RosterProperties roster, CurrentSeason currentSeason, ResponseCaches responseCaches,
-                         Clock clock) {
+                         SharedYearByYear yearByYear, PlayerRepository players, PlayerSeasonRepository seasons,
+                         IngestLogRepository ingestLogs, RosterProperties roster, CurrentSeason currentSeason,
+                         ResponseCaches responseCaches, Clock clock) {
         this.client = client;
         this.writer = writer;
         this.playerRefresher = playerRefresher;
@@ -91,6 +92,7 @@ public class IngestService {
         this.gameIngest = gameIngest;
         this.gameDetailIngest = gameDetailIngest;
         this.highlightTitleIngest = highlightTitleIngest;
+        this.yearByYear = yearByYear;
         this.players = players;
         this.seasons = seasons;
         this.ingestLogs = ingestLogs;
@@ -205,6 +207,7 @@ public class IngestService {
     /**
      * 수집 한 번. plan이 단계(Supplier: 남길 메시지)를 차례로 넣고, 여기서 하나씩 돌린다.
      * 403/429가 나면 남은 단계는 건너뛴다. 그 밖의 예외는 FAILED로 남긴다.
+     * 단계들이 함께 쓴 선수 시즌별 기록(SharedYearByYear)은 끝날 때 버린다.
      */
     private IngestLog run(IngestKind kind, Consumer<List<Supplier<String>>> plan) {
         if (!lock.tryLock()) {
@@ -247,6 +250,7 @@ public class IngestService {
             }
             return ingestLogs.save(entry);
         } finally {
+            yearByYear.clear();
             lock.unlock();
             // 이번 수집이 응답에 나오는 데이터를 바꿨으면 캐시를 비운다. 잠금을 푼 뒤에 해서 다음 수집을 붙잡지 않는다.
             responseCaches.clearIfDataChanged("수집 " + kind);

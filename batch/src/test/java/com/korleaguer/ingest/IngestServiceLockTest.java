@@ -54,7 +54,7 @@ class IngestServiceLockTest {
                 mock(PlayerWriter.class), blockingRefresher, mock(SeasonDatesRefresher.class),
                 mock(SeasonMetricRefresher.class), mock(LeaguePositionRefresher.class),
                 mock(KoreanRecordsRefresher.class), mock(LeagueAverageRefresher.class), mock(GameIngest.class),
-                mock(GameDetailIngest.class), mock(HighlightTitleIngest.class), players, mock(PlayerSeasonRepository.class), ingestLogs, roster, currentSeason,
+                mock(GameDetailIngest.class), mock(HighlightTitleIngest.class), mock(SharedYearByYear.class), players, mock(PlayerSeasonRepository.class), ingestLogs, roster, currentSeason,
                 mock(ResponseCaches.class), Clock.systemUTC());
 
         Thread first = new Thread(service::syncPlayers);
