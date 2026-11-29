@@ -189,6 +189,32 @@ class SeasonReportsTest {
     }
 
     @Test
+    @DisplayName("아웃 수를 모르는 마이너 등판의 자책점은 단계별 평균자책점에 넣지 않고, 아웃 0개로 적힌 등판은 넣는다")
+    void minorsHeadlineEraSkipsUnknownOuts() {
+        // given
+        // 고우석과 같은 더블A 8경기 13⅔이닝 1자책, 트리플A 28경기 37이닝 21자책에 트리플A 두 경기를 더한다:
+        // 아웃 0개 2자책(아웃 수를 안다) → 넣는다, 아웃 수 없음 3자책 → 뺀다. 트리플A는 37이닝 23자책(5.59)
+        List<GameDay> minors = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            minors.add(minorPitching(LocalDate.of(2026, 4, 5).plusDays(i * 3L), "AA", i == 0 ? 6 : 5, i == 0 ? 1 : 0));
+        }
+        for (int i = 0; i < 28; i++) {
+            int outs = i < 27 ? 4 : 3;
+            minors.add(minorPitching(LocalDate.of(2026, 5, 1).plusDays(i * 4L), "AAA", outs, i < 21 ? 1 : 0));
+        }
+        minors.add(minorPitching(LocalDate.of(2026, 9, 1), "AAA", 0, 2));
+        Integer unknownOuts = null;
+        minors.add(minorPitching(LocalDate.of(2026, 9, 5), "AAA", unknownOuts, 3));
+
+        // when
+        SeasonReport report = build(new Input(808970, Role.PITCHER, 2026, OPENING, LAST_DAY, false,
+                new Line(2026, 0, 0, null, null), List.of(), List.of(), minors, List.of()));
+
+        // then
+        assertThat(report.headline()).isEqualTo("더블A 평균자책점 0.66, 트리플A 5.59");
+    }
+
+    @Test
     @DisplayName("메이저 첫 시즌에 트리플A를 오간 타자는 그 이야기를 제목으로 쓴다")
     void songSungMun() {
         // given
@@ -720,12 +746,12 @@ class SeasonReportsTest {
                 outs >= 15, win);
     }
 
-    private static GameDay minorPitching(LocalDate date, String level, int outs, int earnedRuns) {
+    private static GameDay minorPitching(LocalDate date, String level, Integer outs, int earnedRuns) {
         return new GameDay(date, level, null, null, null, pitchingLine(outs, earnedRuns, earnedRuns, 1, false), false,
                 null);
     }
 
-    private static Pitching pitchingLine(int outs, int runs, int earnedRuns, int strikeouts, boolean win) {
+    private static Pitching pitchingLine(Integer outs, int runs, int earnedRuns, int strikeouts, boolean win) {
         return new Pitching(outs, 0, runs, earnedRuns, 0, strikeouts, 0, 80, win ? 1 : 0, 0, 0);
     }
 
