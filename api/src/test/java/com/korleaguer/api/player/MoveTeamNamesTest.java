@@ -8,6 +8,8 @@ import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerMove;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -150,6 +152,28 @@ class MoveTeamNamesTest {
 
         // when // then
         assertThat(names.moveName(GWINNETT, "Gwinnett Stripers")).isEqualTo("귀넷");
+    }
+
+    @ParameterizedTest(name = "{0} {1} → 팀 {2}, 단계 {3}")
+    @DisplayName("이동 기록 팀을 팀 이름과 단계 이름으로 따로 주고, 둘을 이으면 이동 목록에 보이는 이름과 같다")
+    @CsvSource(nullValues = "null", value = {
+            "431, Gwinnett Stripers, 귀넷, 트리플A",
+            "6325, Columbus Clingstones, 콜럼버스, 더블A",
+            // MLB 구단은 단계가 없다
+            "144, Atlanta Braves, 애틀랜타, null",
+            // 이름표에 없는 팀은 받은 영어 이름 그대로이고 단계를 모른다
+            "619, DSL Marlins, DSL Marlins, null",
+            "null, Korea, Korea, null"
+    })
+    void movePlaceSplitsTheShownTeamName(Long teamId, String teamName, String expectedTeam, String expectedLevel) {
+        // when
+        TeamLabels.MovePlace place = TeamLabels.movePlace(teamId, teamName, NAMES);
+
+        // then
+        assertThat(place).extracting(TeamLabels.MovePlace::teamKo, TeamLabels.MovePlace::levelKo)
+                .containsExactly(expectedTeam, expectedLevel);
+        String shown = expectedLevel == null ? expectedTeam : expectedTeam + "(" + expectedLevel + ")";
+        assertThat(TeamLabels.moveTeam(teamId, teamName, NAMES)).isEqualTo(shown);
     }
 
     private PlayerMove rehab(String date, long toTeamId, String toTeamName) {
