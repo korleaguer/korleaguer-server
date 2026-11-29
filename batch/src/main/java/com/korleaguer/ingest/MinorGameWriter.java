@@ -51,7 +51,7 @@ public class MinorGameWriter {
      * 끝나 점수를 받지 못한 마이너 경기의 일정을 다시 묻는 기간(공식 날짜부터 며칠). 경기 중에 받은 경기·하루 이틀 뒤 이어 한 중단
      * 경기는 이 안에 끝난다. 그 뒤에도 안 끝난 경기(이어 하지 않은 중단 경기·응답에 없던 경기)는 더 묻지 않는다
      */
-    static final int MINOR_RECHECK_DAYS = 7;
+    private static final int MINOR_RECHECK_DAYS = 7;
 
     private final PlayerRepository players;
     private final MinorSeasonRepository minorSeasons;
