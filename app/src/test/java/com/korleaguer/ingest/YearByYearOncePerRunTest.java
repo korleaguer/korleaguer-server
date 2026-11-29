@@ -30,14 +30,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 같은 날 선수·묶음(타격·투구)마다 MLB 시즌별 기록(yearByYear)을 한 번만 받는다(이슈 #345).
+ * 수집 한 번에 선수·묶음(타격·투구)마다 MLB 시즌별 기록(yearByYear)을 한 번만 받는다(이슈 #345).
  * MLB 안 위치, 한국인 역대 기록, 비시즌 시즌 지표가 모두 같은 응답을 쓴다.
+ * 앱이 뜰 때의 수집부터 요청을 세므로, 다른 테스트가 먼저 채운 공용 DB가 아니라 전용 H2를 쓴다.
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:year-by-year-once-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+        "spring.datasource.url=jdbc:h2:mem:year-by-year-once-per-run-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class YearByYearOncePerDayTest {
+class YearByYearOncePerRunTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
     /** (MLB 번호, 묶음) → yearByYear 요청 수 */
@@ -75,26 +76,19 @@ class YearByYearOncePerDayTest {
     }
 
     @Test
-    @DisplayName("앱이 뜰 때와 같은 날 비시즌 따라잡기에서 세 갱신이 돌아도 선수마다 한 번만 받는다")
+    @DisplayName("앱이 뜰 때의 수집에서 MLB 안 위치와 한국인 역대 기록이 선수마다 한 번만 받는다")
     @Order(1)
-    void threeRefreshersShareOneRequestPerPlayer() {
-        // given
-        // 앱이 뜰 때의 따라잡기가 MLB 안 위치와 한국인 역대 기록을 이미 받았다
-
-        // when
-        // 같은 날 비시즌 따라잡기: 시즌 지표까지 돈다
-        IngestLog log = ingestService.catchUp(false, true);
-
-        // then
-        assertThat(log.getMessage()).contains("시즌 지표 6명");
+    void startupAsksOncePerPlayer() {
+        // when // then
+        // 앱이 뜰 때의 수집이 두 갱신을 이미 돌렸다. 명단 밖 선수(korean-mlb.yml)도 한 번씩이다
         assertThat(rosterCalls()).hasSize(6).allSatisfy((key, count) -> assertThat(count).as(key).isEqualTo(1));
         assertThat(CALLS.values()).allSatisfy(count -> assertThat(count.get()).isEqualTo(1));
     }
 
     @Test
-    @DisplayName("다음 날에는 명단 선수마다 다시 한 번 받는다")
+    @DisplayName("다음 날 비시즌 수집에서 세 갱신이 모두 돌아도 명단 선수마다 한 번만 더 받는다")
     @Order(2)
-    void nextDayAsksOnceMore() {
+    void threeRefreshersShareOneRequestPerPlayer() {
         // given
         clock.set(START.plus(Duration.ofDays(1)));
 
@@ -102,7 +96,7 @@ class YearByYearOncePerDayTest {
         IngestLog log = ingestService.catchUp(false, true);
 
         // then
-        assertThat(log.getMessage()).contains("MLB 안 위치 6명", "한국인 역대 기록 6명", "시즌 지표 6명");
+        assertThat(log.getMessage()).contains("시즌 지표 6명", "MLB 안 위치 6명", "한국인 역대 기록 6명");
         assertThat(rosterCalls()).hasSize(6).allSatisfy((key, count) -> assertThat(count).as(key).isEqualTo(2));
     }
 

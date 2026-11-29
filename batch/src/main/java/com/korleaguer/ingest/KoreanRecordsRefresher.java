@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  *   <li>대상: 지금 명단(baseball.yml) 중 MLB 번호가 있는 선수 + korean-mlb.yml의 명단 밖 선수(은퇴·국내 복귀). 번호가 겹치면 한 번만.</li>
  *   <li>명단 선수는 하루(UTC 날짜)에 한 번 yearByYear 1번(지금 시즌 기록이 바뀐다). 명단 밖 선수는 저장한 줄이 없을 때만
- *       (처음 한 번. 지난 기록은 바뀌지 않는다). 같은 날 다른 갱신이 이미 받은 응답이 있으면 그것을 쓴다(DailyYearByYear).</li>
+ *       (처음 한 번. 지난 기록은 바뀌지 않는다). 같은 수집 실행에서 다른 갱신이 이미 받은 응답이 있으면 그것을 쓴다(SharedYearByYear).</li>
  *   <li>이미 물었던 선수는 결과(실패·빈 기록 포함)와 상관없이 다시 묻지 않는다: 명단 선수는 그날, 명단 밖 선수는 서버가 켜져 있는 동안
  *       (12분마다 같은 요청을 되풀이하지 않게. MLB에 기록이 없는 번호를 날마다 묻지도 않게).</li>
  *   <li>403/429면 그대로 던져 그 실행을 멈춘다. 그 밖의 실패는 그 선수만 건너뛴다(명단 선수는 다음 날, 명단 밖 선수는 서버를 다시 띄운 뒤 다시 묻는다).</li>
@@ -44,7 +44,7 @@ public class KoreanRecordsRefresher {
 
     private static final Logger log = LoggerFactory.getLogger(KoreanRecordsRefresher.class);
 
-    private final DailyYearByYear yearByYear;
+    private final SharedYearByYear yearByYear;
     private final PlayerRepository players;
     private final KoreanMlbSeasonRepository seasons;
     private final KoreanRecordsWriter writer;
@@ -53,7 +53,7 @@ public class KoreanRecordsRefresher {
     /** MLB 번호 → 마지막으로 물은 날(UTC). 서버를 다시 띄우면 비지만, 그때는 위 기준으로 한 번 더 묻기만 한다 */
     private final Map<Long, LocalDate> asked = new ConcurrentHashMap<>();
 
-    public KoreanRecordsRefresher(DailyYearByYear yearByYear, PlayerRepository players,
+    public KoreanRecordsRefresher(SharedYearByYear yearByYear, PlayerRepository players,
                                   KoreanMlbSeasonRepository seasons, KoreanRecordsWriter writer, KoreanMlbProperties past,
                                   Clock clock) {
         this.yearByYear = yearByYear;
