@@ -196,13 +196,11 @@ public class PlayerTimelineService {
         if (games.isEmpty() && report.wrcPlus() == null && report.eraPlus() == null) {
             return null;
         }
-        String levelKo = null;
-        if (minors) {
-            levelKo = games.stream().collect(Collectors.groupingBy(g -> g.level() == null ? "" : g.level(),
-                            Collectors.counting()))
-                    .entrySet().stream().max(Map.Entry.comparingByValue())
-                    .map(e -> MinorRecords.levelKo(e.getKey().isEmpty() ? null : e.getKey())).orElse(null);
-        }
+        // 마이너 숫자의 단계 이름은 성적표 숫자 칸(SeasonRates)·홈 마이너 줄과 같은 규칙: 한 단계면 그 이름, 섞였으면
+        // '마이너'. 성적표 숫자 칸과 같은 이름이 나오게 같은 경기 목록(그 시즌 마이너 경기 전부)으로 정한다
+        String levelKo = minors
+                ? MinorRecords.levelKo(MinorRecords.singleLevelOf(input.minors().stream().map(GameDay::level).toList()))
+                : null;
         if (pitcher) {
             int outs = games.stream().mapToInt(g -> SeasonReports.orZero(g.pitching().pitchingOuts())).sum();
             int earnedRuns = games.stream().mapToInt(g -> SeasonReports.orZero(g.pitching().earnedRuns())).sum();
