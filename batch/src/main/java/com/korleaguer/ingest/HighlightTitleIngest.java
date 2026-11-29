@@ -259,7 +259,7 @@ public class HighlightTitleIngest {
         try {
             titles.save(row);
         } catch (DataIntegrityViolationException e) {
-            // 배포 중 겹쳐 뜬 옛 서버가 같은 제목을 먼저 저장했다
+            // 배포 중 겹쳐 뜬 옛 서버가 같은 제목을 먼저 저장했다. 바깥 트랜잭션이 없어야 잡고 끝난다(DuplicateKeyOutsideTransactionTest)
             log.debug("highlight title '{}' saved by another server", title);
         }
     }

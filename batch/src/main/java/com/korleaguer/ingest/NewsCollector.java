@@ -231,7 +231,8 @@ public class NewsCollector {
             articles.save(article);
             return true;
         } catch (DataIntegrityViolationException e) {
-            return false; // 같은 기사를 동시에 저장한 경우
+            // 같은 기사를 동시에 저장한 경우. 바깥 트랜잭션이 없어야 잡고 끝난다(DuplicateKeyOutsideTransactionTest)
+            return false;
         }
     }
 
