@@ -85,6 +85,27 @@ class CardStatusesTest {
     }
 
     @Test
+    @DisplayName("강등된 마이너 선수도 팀 이름을 모르면 선수 정보의 지금 팀 이름을 보인다")
+    void sentDownBadgeFallsBackToThePlayersTeam() {
+        // given
+        // 김혜성: 옵션으로 내려갔고 새 팀 경기가 아직 없어 마이너 팀의 이름도 단계도 모른다
+        Player kim = player(Level.MINORS, "Oklahoma City Comets", false);
+        List<PlayerMove> moves = newestFirst(
+                move(kim, "2026-05-29", "OPT", "Los Angeles Dodgers optioned SS Hyeseong Kim to Oklahoma City Comets.",
+                        Level.MINORS));
+        String unknownLevel = null;
+        String unknownTeam = null;
+
+        // when
+        CardStatuses.Resolved resolved = CardStatuses.resolve(kim, null, moves, null,
+                new CardStatuses.MinorSpot(unknownLevel, unknownTeam), on(LocalDate.of(2026, 6, 10)));
+
+        // then
+        assertThat(resolved.status()).extracting(CardStatus::kind, CardStatus::teamName, CardStatus::level)
+                .containsExactly(CardStatus.Kind.MINORS, "Oklahoma City Comets", null);
+    }
+
+    @Test
     @DisplayName("복귀 표시는 7일째까지 보이고 그 뒤에는 복귀한 날만 남는다")
     void activationShowsReturnedForSevenDaysThenOnlyKeepsTheStintStart() {
         // given

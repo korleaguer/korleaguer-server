@@ -91,7 +91,7 @@ final class CardStatuses {
      * @param returnedKo          돌아간 국내 팀 이름(명단의 returned-ko, 돌아가지 않았으면 null)
      * @param allMovesNewestFirst 이동 기록(최신부터)
      * @param lastGame            본인 마지막 경기(메이저·마이너 중 늦게 시작한 것, 없으면 null)
-     * @param minor               지금 마이너 팀(마이너 경기가 없으면 null)
+     * @param minor               지금 마이너 팀. 넘기지 않거나(null) 팀 이름이 null이면 선수 정보의 지금 팀 이름으로 대신한다
      */
     static Resolved resolve(Player player, String returnedKo, List<PlayerMove> allMovesNewestFirst, LastGame lastGame,
                             MinorSpot minor, Today today) {
