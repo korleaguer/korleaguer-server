@@ -384,7 +384,7 @@ public final class SeasonReports {
             // 다 뛴 시즌은 전·후반 흐름이 가장 큰 이야기다(짧은 부상자 명단보다 먼저).
             // 두 반은 메이저 달 막대와 같이 MLB 리그 평균과 견주고 공식 시즌 wRC+에 맞춰 옮긴다
             LeagueEnv mlb = SeasonMonths.league(leagues, LeagueEnv.MLB);
-            Fact half = halfFact(majors, mlb, SeasonMonths.scale(in, false, mlb).wrcShift());
+            Fact half = halfFact(majors, mlb, SeasonMonths.scale(in, mlb).wrcShift());
             if (half != null) {
                 return half.text();
             }

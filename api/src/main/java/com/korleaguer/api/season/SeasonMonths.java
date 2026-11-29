@@ -91,7 +91,7 @@ final class SeasonMonths {
         }
         boolean pitcher = in.role() == Role.PITCHER;
         Map<LocalDate, DayState> days = dayStates(in);
-        Scale scale = scale(in, pitcher, league(leagues, MLB));
+        Scale scale = scale(in, league(leagues, MLB));
         List<Month> months = new ArrayList<>();
         for (Span span : spans(opening, last)) {
             months.add(month(span, pitcher, days, in.majors(), in.minors(), leagues, scale));
@@ -108,7 +108,8 @@ final class SeasonMonths {
      * 공식 시즌 지표(in.mlb().quality(): 타자 wRC+, 투수 ERA-)와 경기별 기록으로 낸 시즌 값의 차이.
      * 공식 값이 없거나 경기 기록이 비면 보정하지 않는다. 전·후반 이유(SeasonReports)도 이 보정으로 두 반을 잰다
      */
-    static Scale scale(SeasonReports.Input in, boolean pitcher, LeagueEnv mlb) {
+    static Scale scale(SeasonReports.Input in, LeagueEnv mlb) {
+        boolean pitcher = in.role() == Role.PITCHER;
         Double official = in.mlb() == null ? null : in.mlb().quality();
         if (official == null) {
             return Scale.NONE;
