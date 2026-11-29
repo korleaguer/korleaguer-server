@@ -10,7 +10,6 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,7 +17,8 @@ import java.util.regex.Pattern;
 /**
  * '내 선수' 카드의 상태 배지를 이동 기록과 선수 정보로 정한다(이슈 #33). 오늘(미국 날짜) 지금 상태만 본다.
  * <ol>
- *   <li>FA(선수 정보의 freeAgent, FreeAgency가 정함)가 가장 먼저다. since는 마지막 FA 선언·방출 날.</li>
+ *   <li>국내 리그로 돌아간 선수(명단의 returned-ko)는 'KBO 복귀'다. MLB 기록상 FA여도 이것이 가장 먼저다.</li>
+ *   <li>FA(선수 정보의 freeAgent, FreeAgency가 정함). since는 마지막 FA 선언·방출 날.</li>
  *   <li>정규시즌이 끝났고, 메이저 팀이 더 경기하지 않으며(포스트시즌이 아니며), 본인도 3일 넘게 경기가 없으면 시즌 끝.</li>
  *   <li>그 밖에는 이동 기록을 최신부터 보며, 지금 상태를 정하는 첫 기록으로 정한다(decide).
  *       등번호·트레이드·계약·클레임처럼 상태를 정하지 않는 기록은 건너뛴다.</li>
@@ -88,22 +88,25 @@ final class CardStatuses {
     }
 
     /**
+     * @param returnedKo          돌아간 국내 팀 이름(명단의 returned-ko, 돌아가지 않았으면 null)
      * @param allMovesNewestFirst 이동 기록(최신부터)
      * @param lastGame            본인 마지막 경기(메이저·마이너 중 늦게 시작한 것, 없으면 null)
      * @param minor               지금 마이너 팀(마이너 경기가 없으면 null)
      */
-    static Resolved resolve(Player player, List<PlayerMove> allMovesNewestFirst, LastGame lastGame, MinorSpot minor,
-                            Today today) {
+    static Resolved resolve(Player player, String returnedKo, List<PlayerMove> allMovesNewestFirst, LastGame lastGame,
+                            MinorSpot minor, Today today) {
         LocalDate usToday = today.usDate();
+        if (returnedKo != null) {
+            return new Resolved(status(CardStatus.Kind.KBO, null, usToday, null, returnedKo, lastGame), null, Start.OTHER);
+        }
         // 오늘 뒤 날짜로 잡힌 기록(예정된 이동)은 아직 일어나지 않은 일이라 보지 않는다.
         List<PlayerMove> movesNewestFirst = allMovesNewestFirst.stream()
-                .filter(m -> m.getMoveDate() == null || !m.getMoveDate().isAfter(usToday))
+                .filter(m -> !m.getMoveDate().isAfter(usToday))
                 .toList();
         if (player.isFreeAgent()) {
             LocalDate since = movesNewestFirst.stream()
                     .filter(m -> BECOMES_FREE_AGENT.contains(code(m)))
                     .map(PlayerMove::getMoveDate)
-                    .filter(Objects::nonNull)
                     .findFirst()
                     .orElse(null);
             return new Resolved(status(CardStatus.Kind.FA, since, usToday, null, null, lastGame), null, Start.OTHER);
@@ -137,11 +140,10 @@ final class CardStatuses {
 
         if (player.getLevel() == Level.MINORS) {
             // 마이너 팀의 '활성화'처럼 강등 뒤에 붙는 기록이 더 최신일 수 있어, 강등 기록을 따로 찾는다.
+            // 지금 상태를 정한 기록이 강등이면 그 기록이 곧 가장 최신 강등 기록이다.
             PlayerMove sentDown = sentDownMove(movesNewestFirst);
-            LocalDate since = decision.kind() == Kind.SENT_DOWN ? decision.date()
-                    : sentDown == null ? null : sentDown.getMoveDate();
-            boolean fromMajors = decision.kind() == Kind.SENT_DOWN ? decision.fromMajors()
-                    : sentDown != null && SENT_DOWN_FROM_MAJORS.contains(code(sentDown));
+            LocalDate since = sentDown == null ? null : sentDown.getMoveDate();
+            boolean fromMajors = sentDown != null && SENT_DOWN_FROM_MAJORS.contains(code(sentDown));
             CardStatus badge = status(CardStatus.Kind.MINORS, since, usToday, minorLevel, minorTeam, null);
             // 개막 전(지난 시즌·겨울)에 내려갔으면 이번 시즌 마이너 경기 전부가 한 기간이다.
             if (since == null || since.isBefore(today.seasonStart())) {
@@ -177,13 +179,13 @@ final class CardStatuses {
         NONE
     }
 
-    /** minors: 마이너 팀의 부상자 명단, fromMajors: 메이저에서 마이너로 내려간 강등(옵션·아웃라이트) */
-    private record Decision(Kind kind, LocalDate date, boolean minors, boolean fromMajors) {
+    /** minors: 마이너 팀의 부상자 명단 */
+    private record Decision(Kind kind, LocalDate date, boolean minors) {
 
-        static final Decision NONE = new Decision(Kind.NONE, null, false, false);
+        static final Decision NONE = new Decision(Kind.NONE, null, false);
 
         static Decision of(Kind kind, LocalDate date) {
-            return new Decision(kind, date, false, false);
+            return new Decision(kind, date, false);
         }
     }
 
@@ -210,9 +212,9 @@ final class CardStatuses {
                     if (text.contains("injured list")) {
                         boolean minors = move.getToLevel() == Level.MINORS;
                         if (reactivated(text)) {
-                            return new Decision(Kind.RETURNED, date, minors, false);
+                            return new Decision(Kind.RETURNED, date, minors);
                         }
-                        return new Decision(Kind.INJURED, placementDate(movesNewestFirst, i), minors, false);
+                        return new Decision(Kind.INJURED, placementDate(movesNewestFirst, i), minors);
                     }
                     if (reactivated(text) && move.getToLevel() != null) {
                         return Decision.of(calledUpOn(movesNewestFirst, date) ? Kind.CALLED_UP : Kind.ACTIVATED, date);
@@ -232,7 +234,7 @@ final class CardStatuses {
                 }
                 case "OPT", "OUT", "ASG" -> {
                     if (sentDown(move)) {
-                        return new Decision(Kind.SENT_DOWN, date, false, SENT_DOWN_FROM_MAJORS.contains(code(move)));
+                        return Decision.of(Kind.SENT_DOWN, date);
                     }
                 }
                 default -> {
@@ -248,7 +250,7 @@ final class CardStatuses {
 
     /** 그날 콜업(CU)·계약 선택(SE) 기록이 있나 */
     private static boolean calledUpOn(List<PlayerMove> movesNewestFirst, LocalDate date) {
-        return date != null && movesNewestFirst.stream()
+        return movesNewestFirst.stream()
                 .anyMatch(m -> date.equals(m.getMoveDate()) && CALL_UP.contains(code(m)));
     }
 
@@ -291,7 +293,6 @@ final class CardStatuses {
     /** 마이너로 내려간 마지막 기록(옵션·아웃라이트·재활 아닌 마이너 배정). 없으면 null */
     private static PlayerMove sentDownMove(List<PlayerMove> movesNewestFirst) {
         return movesNewestFirst.stream()
-                .filter(m -> m.getMoveDate() != null)
                 .filter(CardStatuses::sentDown)
                 .findFirst()
                 .orElse(null);

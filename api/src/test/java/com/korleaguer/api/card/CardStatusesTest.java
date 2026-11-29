@@ -32,7 +32,7 @@ class CardStatusesTest {
                         + "retroactive to September 20, 2026. Groin contusion.", Level.MLB));
 
         // when
-        CardStatuses.Resolved resolved = CardStatuses.resolve(lee, moves, null, null, on(TODAY));
+        CardStatuses.Resolved resolved = CardStatuses.resolve(lee, null, moves, null, null, on(TODAY));
 
         // then
         assertThat(resolved.status().kind()).isEqualTo(CardStatus.Kind.IL);
@@ -52,7 +52,7 @@ class CardStatusesTest {
                         + "to the 60-day injured list.", Level.MINORS));
 
         // when
-        CardStatuses.Resolved resolved = CardStatuses.resolve(bae, moves, null,
+        CardStatuses.Resolved resolved = CardStatuses.resolve(bae, null, moves, null,
                 new CardStatuses.MinorSpot("AAA", "Syracuse Mets"), on(TODAY));
 
         // then
@@ -76,7 +76,7 @@ class CardStatusesTest {
                         Level.MLB));
 
         // when
-        CardStatuses.Resolved day3 = CardStatuses.resolve(kim, moves, null, null, on(LocalDate.of(2026, 8, 5)));
+        CardStatuses.Resolved day3 = CardStatuses.resolve(kim, null, moves, null, null, on(LocalDate.of(2026, 8, 5)));
 
         // then
         assertThat(day3.status().kind()).isEqualTo(CardStatus.Kind.RETURNED);
@@ -85,12 +85,12 @@ class CardStatusesTest {
 
         // when // then
         // 그날 포함 7일째까지 보이고 8일째부터 사라진다
-        assertThat(CardStatuses.resolve(kim, moves, null, null, on(LocalDate.of(2026, 8, 9))).status().kind())
+        assertThat(CardStatuses.resolve(kim, null, moves, null, null, on(LocalDate.of(2026, 8, 9))).status().kind())
                 .isEqualTo(CardStatus.Kind.RETURNED);
-        assertThat(CardStatuses.resolve(kim, moves, null, null, on(LocalDate.of(2026, 8, 10))).status()).isNull();
+        assertThat(CardStatuses.resolve(kim, null, moves, null, null, on(LocalDate.of(2026, 8, 10))).status()).isNull();
 
         // when
-        CardStatuses.Resolved day18 = CardStatuses.resolve(kim, moves, null, null, on(LocalDate.of(2026, 8, 20)));
+        CardStatuses.Resolved day18 = CardStatuses.resolve(kim, null, moves, null, null, on(LocalDate.of(2026, 8, 20)));
 
         // then
         assertThat(day18.status()).isNull();
@@ -99,7 +99,7 @@ class CardStatusesTest {
 
         // when
         // 재활 경기 배정 중에는 아직 부상자 명단이다
-        CardStatuses.Resolved rehab = CardStatuses.resolve(kim, moves, null, null, on(LocalDate.of(2026, 7, 20)));
+        CardStatuses.Resolved rehab = CardStatuses.resolve(kim, null, moves, null, null, on(LocalDate.of(2026, 7, 20)));
 
         // then
         assertThat(rehab.status().kind()).isEqualTo(CardStatus.Kind.IL);
@@ -120,7 +120,7 @@ class CardStatusesTest {
                 move(kim, "2026-05-29", "SC", "Oklahoma City Comets activated SS Hyeseong Kim.", Level.MINORS));
 
         // when
-        CardStatuses.Resolved resolved = CardStatuses.resolve(kim, moves, null,
+        CardStatuses.Resolved resolved = CardStatuses.resolve(kim, null, moves, null,
                 new CardStatuses.MinorSpot("AAA", "Oklahoma City Comets"), on(LocalDate.of(2026, 6, 10)));
 
         // then
@@ -140,7 +140,7 @@ class CardStatusesTest {
                         Level.MLB));
 
         // when
-        CardStatuses.Resolved resolved = CardStatuses.resolve(go, moves, null, null, on(LocalDate.of(2026, 7, 10)));
+        CardStatuses.Resolved resolved = CardStatuses.resolve(go, null, moves, null, null, on(LocalDate.of(2026, 7, 10)));
 
         // then
         assertThat(resolved.status().kind()).isEqualTo(CardStatus.Kind.CALLED_UP);
@@ -149,9 +149,9 @@ class CardStatusesTest {
 
         // when // then
         // 그날 포함 7일째까지 보이고 8일째부터 사라진다
-        assertThat(CardStatuses.resolve(go, moves, null, null, on(LocalDate.of(2026, 7, 13))).status().kind())
+        assertThat(CardStatuses.resolve(go, null, moves, null, null, on(LocalDate.of(2026, 7, 13))).status().kind())
                 .isEqualTo(CardStatus.Kind.CALLED_UP);
-        assertThat(CardStatuses.resolve(go, moves, null, null, on(LocalDate.of(2026, 7, 14))).status()).isNull();
+        assertThat(CardStatuses.resolve(go, null, moves, null, null, on(LocalDate.of(2026, 7, 14))).status()).isNull();
     }
 
     @Test
@@ -165,8 +165,8 @@ class CardStatusesTest {
                 move(go, "2026-03-26", "SE", "Minnesota Twins selected the contract of RHP Woo-Suk Go.", Level.MLB));
 
         // when // then
-        assertThat(CardStatuses.resolve(go, dayBefore, null, null, on(LocalDate.of(2026, 3, 27))).status()).isNull();
-        assertThat(CardStatuses.resolve(go, openingDay, null, null, on(LocalDate.of(2026, 3, 27))).status().kind())
+        assertThat(CardStatuses.resolve(go, null, dayBefore, null, null, on(LocalDate.of(2026, 3, 27))).status()).isNull();
+        assertThat(CardStatuses.resolve(go, null, openingDay, null, null, on(LocalDate.of(2026, 3, 27))).status().kind())
                 .isEqualTo(CardStatus.Kind.CALLED_UP);
     }
 
@@ -181,9 +181,9 @@ class CardStatusesTest {
                 move(go, "2026-08-04", "SC", "St. Paul Saints activated RHP Woo-Suk Go.", Level.MINORS));
 
         // when // then
-        assertThat(CardStatuses.resolve(go, moves, null, null, on(LocalDate.of(2026, 7, 30))).status().kind())
+        assertThat(CardStatuses.resolve(go, null, moves, null, null, on(LocalDate.of(2026, 7, 30))).status().kind())
                 .isEqualTo(CardStatus.Kind.SUSPENDED);
-        assertThat(CardStatuses.resolve(go, moves, null, null, on(LocalDate.of(2026, 8, 10))).status().kind())
+        assertThat(CardStatuses.resolve(go, null, moves, null, null, on(LocalDate.of(2026, 8, 10))).status().kind())
                 .isEqualTo(CardStatus.Kind.MINORS);
     }
 
@@ -196,7 +196,7 @@ class CardStatusesTest {
                 move(bae, "2026-08-15", "DES", "Milwaukee Brewers designated CF Jihwan Bae for assignment.", Level.MLB));
 
         // when // then
-        assertThat(CardStatuses.resolve(bae, moves, null, null, on(LocalDate.of(2026, 8, 16))).status().kind())
+        assertThat(CardStatuses.resolve(bae, null, moves, null, null, on(LocalDate.of(2026, 8, 16))).status().kind())
                 .isEqualTo(CardStatus.Kind.DFA);
     }
 
@@ -212,7 +212,7 @@ class CardStatusesTest {
         CardStatuses.LastGame last = new CardStatuses.LastGame(LocalDate.of(2026, 8, 27), LocalDate.of(2026, 8, 28), "AAA");
 
         // when
-        CardStatuses.Resolved resolved = CardStatuses.resolve(go, moves, last, null, on(TODAY));
+        CardStatuses.Resolved resolved = CardStatuses.resolve(go, null, moves, last, null, on(TODAY));
 
         // then
         assertThat(resolved.status().kind()).isEqualTo(CardStatus.Kind.FA);
@@ -231,7 +231,7 @@ class CardStatusesTest {
         LocalDate today = LocalDate.of(2026, 10, 5);
 
         // when
-        CardStatuses.Resolved over = CardStatuses.resolve(lee, List.of(),
+        CardStatuses.Resolved over = CardStatuses.resolve(lee, null, List.of(),
                 new CardStatuses.LastGame(LocalDate.of(2026, 9, 27), LocalDate.of(2026, 9, 28), "MLB"), null,
                 afterSeason(today, false));
 
@@ -242,16 +242,16 @@ class CardStatusesTest {
 
         // when // then
         // 딱 3일 전 경기까지는 시즌 끝이 아니고 4일 전이면 시즌 끝이다
-        assertThat(CardStatuses.resolve(lee, List.of(),
+        assertThat(CardStatuses.resolve(lee, null, List.of(),
                 new CardStatuses.LastGame(LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 3), "MLB"), null,
                 afterSeason(today, false)).status()).isNull();
-        assertThat(CardStatuses.resolve(lee, List.of(),
+        assertThat(CardStatuses.resolve(lee, null, List.of(),
                 new CardStatuses.LastGame(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 2), "MLB"), null,
                 afterSeason(today, false)).status().kind()).isEqualTo(CardStatus.Kind.SEASON_OVER);
 
         // when
         // 포스트시즌을 뛰는 선수(이틀 전 경기)는 평소대로 둔다
-        CardStatuses.Resolved playoffs = CardStatuses.resolve(lee, List.of(),
+        CardStatuses.Resolved playoffs = CardStatuses.resolve(lee, null, List.of(),
                 new CardStatuses.LastGame(LocalDate.of(2026, 10, 3), LocalDate.of(2026, 10, 4), "MLB"), null,
                 afterSeason(today, false));
 
@@ -269,7 +269,7 @@ class CardStatusesTest {
         CardStatuses.LastGame last = new CardStatuses.LastGame(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 2), "MLB");
 
         // when
-        CardStatuses.Resolved over = CardStatuses.resolve(lee, List.of(), last, null,
+        CardStatuses.Resolved over = CardStatuses.resolve(lee, null, List.of(), last, null,
                 afterSeason(LocalDate.of(2026, 10, 5), false));
 
         // then
@@ -287,7 +287,7 @@ class CardStatusesTest {
                 move(go, "2026-07-21", "OPT", "Minnesota Twins optioned RHP Woo-Suk Go to St. Paul Saints.", Level.MINORS));
 
         // when // then
-        assertThat(CardStatuses.resolve(go, moves, null, null, on(LocalDate.of(2026, 7, 9))).status().kind())
+        assertThat(CardStatuses.resolve(go, null, moves, null, null, on(LocalDate.of(2026, 7, 9))).status().kind())
                 .isEqualTo(CardStatus.Kind.CALLED_UP);
     }
 
@@ -303,7 +303,7 @@ class CardStatusesTest {
                 move(lee, "2026-02-05", "SC", "Korea activated CF Jung Hoo Lee.", null));
 
         // when
-        CardStatuses.Resolved opening = CardStatuses.resolve(lee, moves, null, null, on(LocalDate.of(2026, 4, 5)));
+        CardStatuses.Resolved opening = CardStatuses.resolve(lee, null, moves, null, null, on(LocalDate.of(2026, 4, 5)));
 
         // then
         assertThat(opening.status()).isNull();
@@ -319,7 +319,7 @@ class CardStatusesTest {
                         Level.MLB));
 
         // when
-        CardStatuses.Resolved nextSpring = CardStatuses.resolve(lee, lastFall, null, null,
+        CardStatuses.Resolved nextSpring = CardStatuses.resolve(lee, null, lastFall, null, null,
                 new CardStatuses.Today(LocalDate.of(2027, 4, 2), LocalDate.of(2027, 3, 25), false, false));
 
         // then
@@ -339,7 +339,7 @@ class CardStatusesTest {
                 move(bae, "2025-09-07", "SC", "Pittsburgh Pirates activated CF Ji Hwan Bae.", Level.MLB));
 
         // when
-        CardStatuses.Resolved resolved = CardStatuses.resolve(bae, moves, null, null,
+        CardStatuses.Resolved resolved = CardStatuses.resolve(bae, null, moves, null, null,
                 new CardStatuses.Today(LocalDate.of(2025, 9, 10), LocalDate.of(2025, 3, 27), false, false));
 
         // then
@@ -358,7 +358,7 @@ class CardStatusesTest {
                         + "Concussion.", Level.MLB));
 
         // when // then
-        assertThat(CardStatuses.resolve(lee, moves, null, null, on(LocalDate.of(2026, 6, 4))).status().kind())
+        assertThat(CardStatuses.resolve(lee, null, moves, null, null, on(LocalDate.of(2026, 6, 4))).status().kind())
                 .isEqualTo(CardStatus.Kind.IL);
     }
 
@@ -375,14 +375,14 @@ class CardStatusesTest {
         LocalDate october2 = LocalDate.of(2026, 10, 2);
 
         // when
-        CardStatuses.Resolved playing = CardStatuses.resolve(kim, moves, last, null, afterSeason(october2, true));
+        CardStatuses.Resolved playing = CardStatuses.resolve(kim, null, moves, last, null, afterSeason(october2, true));
 
         // then
         assertThat(playing.status().kind()).isEqualTo(CardStatus.Kind.CALLED_UP);
         assertThat(playing.status().days()).isEqualTo(5);
 
         // when // then
-        assertThat(CardStatuses.resolve(kim, moves, last, null, afterSeason(october2, false)).status().kind())
+        assertThat(CardStatuses.resolve(kim, null, moves, last, null, afterSeason(october2, false)).status().kind())
                 .isEqualTo(CardStatus.Kind.SEASON_OVER);
     }
 
@@ -397,10 +397,37 @@ class CardStatusesTest {
                         Level.MLB));
 
         // when // then
-        assertThat(CardStatuses.resolve(bae, moves, null, null, on(LocalDate.of(2026, 9, 10))).status()).isNull();
+        assertThat(CardStatuses.resolve(bae, null, moves, null, null, on(LocalDate.of(2026, 9, 10))).status()).isNull();
     }
 
     /** 시즌 중 그날(2026 정규시즌, 개막 3월 26일) */
+    @Test
+    @DisplayName("국내 리그로 돌아간 선수는 MLB 기록상 FA이고 시즌이 끝났어도 KBO 복귀로 보인다")
+    void returnedHomeComesBeforeFreeAgentAndSeasonOver() {
+        // given
+        // 고우석: 10월 1일 FA 선언, 마지막 경기 9월 20일(미국 날짜). 정규시즌이 끝났고 팀도 경기하지 않는다.
+        Player go = player(null, null, true);
+        List<PlayerMove> moves = newestFirst(
+                move(go, "2026-10-01", "DFA", "RHP Woo-Suk Go elected free agency.", null));
+        CardStatuses.LastGame last = new CardStatuses.LastGame(LocalDate.of(2026, 9, 20), LocalDate.of(2026, 9, 21), "AAA");
+
+        // when
+        CardStatuses.Resolved returned = CardStatuses.resolve(go, "LG 트윈스", moves, last, null,
+                afterSeason(LocalDate.of(2026, 11, 10), false));
+        CardStatuses.Resolved notReturned = CardStatuses.resolve(go, null, moves, last, null,
+                afterSeason(LocalDate.of(2026, 11, 10), false));
+
+        // then
+        assertThat(returned.status().kind()).isEqualTo(CardStatus.Kind.KBO);
+        assertThat(returned.status().teamName()).isEqualTo("LG 트윈스");
+        assertThat(returned.status().since()).isNull();
+        assertThat(returned.status().days()).isNull();
+        assertThat(returned.status().lastGameDate()).isEqualTo(LocalDate.of(2026, 9, 21));
+        assertThat(returned.status().lastGameLevel()).isEqualTo("AAA");
+        assertThat(returned.stintStart()).isNull();
+        assertThat(notReturned.status().kind()).isEqualTo(CardStatus.Kind.FA);
+    }
+
     private static CardStatuses.Today on(LocalDate date) {
         return new CardStatuses.Today(date, SEASON_START, false, false);
     }

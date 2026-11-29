@@ -512,14 +512,7 @@ public class MyPlayersService {
         // 단계는 지금 팀에서 뛴 마지막 경기로 정한다. 새 팀에서 아직 안 뛰었으면 단계를 모른다(배지는 '마이너'만).
         MinorGameLog lastLog = minorSeason.isEmpty() ? null : minorSeason.getLast();
         String level = lastLog != null && Objects.equals(lastLog.getTeamName(), teamName) ? lastLog.getLevel() : null;
-        // 국내 리그로 돌아간 선수(명단의 returned-ko): MLB 기록상 FA여도 'KBO 복귀'다. 이동 기록·시즌 끝보다 먼저 본다.
-        String returnedKo = profiles.returnedKo(player);
-        if (returnedKo != null) {
-            return new CardStatuses.Resolved(new CardStatus(CardStatus.Kind.KBO, null, null, null, returnedKo,
-                    lastGame == null ? null : lastGame.kstDate(), lastGame == null ? null : lastGame.level()),
-                    null, CardStatuses.Start.OTHER);
-        }
-        return CardStatuses.resolve(player, moves.findNewestFirst(player.getId()), lastGame,
+        return CardStatuses.resolve(player, profiles.returnedKo(player), moves.findNewestFirst(player.getId()), lastGame,
                 new CardStatuses.MinorSpot(level, teamName), today);
     }
 
