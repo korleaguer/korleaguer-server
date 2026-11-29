@@ -69,7 +69,7 @@ class PlayerTimelineApiTest {
         JsonNode timeline = json.readTree(body);
 
         JsonNode list = json.readTree(mockMvc.perform(get("/api/players")).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8));
+                .getContentAsString(StandardCharsets.UTF_8)).get("players");
         assertThat(timeline.get("players")).hasSameSizeAs(list);
         for (int i = 0; i < list.size(); i++) {
             JsonNode player = timeline.get("players").get(i);

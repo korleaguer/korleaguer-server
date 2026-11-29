@@ -159,8 +159,8 @@ class FreeAgentTest {
                 .andExpect(jsonPath("$.recent.lines", hasSize(1)))
                 .andExpect(jsonPath("$.recent.lines[0].nameKo").value("이정후"));
         mockMvc.perform(get("/api/players"))
-                .andExpect(jsonPath("$[1].teamAbbr").value("ATL"))
-                .andExpect(jsonPath("$[1].level").doesNotExist());
+                .andExpect(jsonPath("$.players[1].teamAbbr").value("ATL"))
+                .andExpect(jsonPath("$.players[1].level").doesNotExist());
         mockMvc.perform(get("/api/players/2"))
                 .andExpect(jsonPath("$.player.teamAbbr").value("ATL"))
                 .andExpect(jsonPath("$.games", hasSize(1)))

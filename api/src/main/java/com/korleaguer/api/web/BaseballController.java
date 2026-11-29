@@ -3,7 +3,6 @@ package com.korleaguer.api.web;
 import com.korleaguer.api.card.MyPlayersResponse;
 import com.korleaguer.api.card.MyPlayersService;
 import com.korleaguer.api.game.GameDetailService;
-import com.korleaguer.api.player.PlayerSummary;
 import com.korleaguer.api.screen.BaseballQueryService;
 import com.korleaguer.api.screen.CompareResponse;
 import com.korleaguer.api.screen.CompareService;
@@ -11,6 +10,7 @@ import com.korleaguer.api.screen.HomeResponse;
 import com.korleaguer.api.screen.PlayerPageResponse;
 import com.korleaguer.api.screen.PlayerTimelineResponse;
 import com.korleaguer.api.screen.PlayerTimelineService;
+import com.korleaguer.api.screen.PlayersResponse;
 import com.korleaguer.api.screen.SameGamesResponse;
 import com.korleaguer.api.screen.SameGamesService;
 
@@ -24,8 +24,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api")
@@ -56,8 +54,8 @@ public class BaseballController {
     }
 
     @GetMapping("/players")
-    public List<PlayerSummary> players() {
-        return queryService.players();
+    public PlayersResponse players() {
+        return new PlayersResponse(queryService.players());
     }
 
     /**

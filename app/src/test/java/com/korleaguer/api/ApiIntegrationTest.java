@@ -174,23 +174,23 @@ class ApiIntegrationTest {
         // when // then
         mockMvc.perform(get("/api/players"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(6)))
-                .andExpect(jsonPath("$[0].nameKo").value("이정후"))
-                .andExpect(jsonPath("$[0].nameEn").value("Jung Hoo Lee"))
-                .andExpect(jsonPath("$[0].role").value("HITTER"))
-                .andExpect(jsonPath("$[0].position").value("Center Fielder"))
-                .andExpect(jsonPath("$[0].positionKo").value("중견수"))
-                .andExpect(jsonPath("$[0].teamKo").value("샌프란시스코"))
-                .andExpect(jsonPath("$[0].teamAbbr").value("SF"))
-                .andExpect(jsonPath("$[0].photoUrl").value(JUNG_HOO_PHOTO))
+                .andExpect(jsonPath("$.players", hasSize(6)))
+                .andExpect(jsonPath("$.players[0].nameKo").value("이정후"))
+                .andExpect(jsonPath("$.players[0].nameEn").value("Jung Hoo Lee"))
+                .andExpect(jsonPath("$.players[0].role").value("HITTER"))
+                .andExpect(jsonPath("$.players[0].position").value("Center Fielder"))
+                .andExpect(jsonPath("$.players[0].positionKo").value("중견수"))
+                .andExpect(jsonPath("$.players[0].teamKo").value("샌프란시스코"))
+                .andExpect(jsonPath("$.players[0].teamAbbr").value("SF"))
+                .andExpect(jsonPath("$.players[0].photoUrl").value(JUNG_HOO_PHOTO))
                 // 생년월일 1998-08-20, 한국 시간 2026-11-01 기준 만 28세
-                .andExpect(jsonPath("$[0].age").value(28))
-                .andExpect(jsonPath("$[0].jersey").value("51"))
-                .andExpect(jsonPath("$[4].nameKo").value("고우석"))
-                .andExpect(jsonPath("$[4].role").value("PITCHER"))
+                .andExpect(jsonPath("$.players[0].age").value(28))
+                .andExpect(jsonPath("$.players[0].jersey").value("51"))
+                .andExpect(jsonPath("$.players[4].nameKo").value("고우석"))
+                .andExpect(jsonPath("$.players[4].role").value("PITCHER"))
                 // MLB 주 포지션은 투수(P)만 알려 준다(선발·구원 구분 없음).
-                .andExpect(jsonPath("$[4].positionKo").value("투수"))
-                .andExpect(jsonPath("$[4].jersey").value(nullValue()));
+                .andExpect(jsonPath("$.players[4].positionKo").value("투수"))
+                .andExpect(jsonPath("$.players[4].jersey").value(nullValue()));
     }
 
     @Test
@@ -199,14 +199,14 @@ class ApiIntegrationTest {
         // when // then
         // 샘플 MLB 데이터(sample/mlb.json): 고우석만 마이너(St. Paul Saints, 트리플A), 나머지는 메이저
         mockMvc.perform(get("/api/players"))
-                .andExpect(jsonPath("$[0].level").value("MLB"))
-                .andExpect(jsonPath("$[0].levelTeam").value("San Francisco Giants"))
-                .andExpect(jsonPath("$[4].nameKo").value("고우석"))
-                .andExpect(jsonPath("$[4].level").value("MINORS"))
-                .andExpect(jsonPath("$[4].levelTeam").value("St. Paul Saints"))
+                .andExpect(jsonPath("$.players[0].level").value("MLB"))
+                .andExpect(jsonPath("$.players[0].levelTeam").value("San Francisco Giants"))
+                .andExpect(jsonPath("$.players[4].nameKo").value("고우석"))
+                .andExpect(jsonPath("$.players[4].level").value("MINORS"))
+                .andExpect(jsonPath("$.players[4].levelTeam").value("St. Paul Saints"))
                 // 마이너 팀에 있으면 소속(teamAbbr)은 그 팀의 MLB 구단이다.
-                .andExpect(jsonPath("$[4].teamAbbr").value("MIN"))
-                .andExpect(jsonPath("$[*].level").value(contains("MLB", "MLB", "MLB", "MLB", "MINORS", "MLB")));
+                .andExpect(jsonPath("$.players[4].teamAbbr").value("MIN"))
+                .andExpect(jsonPath("$.players[*].level").value(contains("MLB", "MLB", "MLB", "MLB", "MINORS", "MLB")));
     }
 
     @Test

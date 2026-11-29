@@ -93,7 +93,7 @@ KORLEAGUER_DATA_SOURCE=sample ./gradlew bootRun
 | 경로 | 설명 |
 |---|---|
 | `GET /api/home` | 최근 경기 한 줄 기록 + 시즌 성적(주로 메이저인 선수 먼저, 그 안에서 순위 기준을 채운 선수 먼저 타자 타율순, 투수 평균자책점순) + 순위 기준(`ranking`). 비시즌이면 `offseason`(다음 개막일, 선수별 시즌 성적표 `report`)과 `posting` |
-| `GET /api/players` | 선수 목록 |
+| `GET /api/players` | 선수 목록(`{ players: [...] }`, id 순) |
 | `GET /api/players/{id}` | 선수 정보 + 시즌 성적 + 경기 기록(최신순) + MLB 안 위치(`saber`)·시즌별 기록(`seasons`)·기사(`news`) + 이번 시즌 마이너 경기(`minorGames`) + 만든 시각(`generatedAt`). 없으면 404 |
 | `GET /api/players/{id}/games/{gamePk}` | 경기 상세(그 선수의 타석별 기록 `plays`, 그 선수가 나온 MLB 하이라이트 `highlights`). 수집이 미리 받아 둔 것만 읽고 요청 중에 MLB를 부르지 않는다. 하이라이트의 한국어 제목 `titleKo`도 수집이 미리 옮겨 둔 것만 붙인다(아직 없으면 null). 아직 못 받았거나, 우리 메이저 일정에 있는 경기인데 그 선수 기록이 없으면(진행 중인데 아직 안 나옴) 200에 `available: false`(빈 목록). 우리가 모르는 경기(메이저 일정에도 그 선수 마이너 기록에도 없음)나 없는 선수면 404. 진행 중 경기는 수집 주기(12분)로 갱신된다 |
 | `GET /api/players/{id}/games/{gamePk}/clips/{playId}` | 그 경기 상세에 나온 공 하나의 영상 주소(`mp4Url`, Baseball Savant). 저장된 상세에 있는 공 번호만 묻고 한 번 받으면 저장한다. 없으면 404 |

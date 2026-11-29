@@ -53,9 +53,9 @@ class UnmatchedPlayerTest {
     void listHasPhotoButNoAgeOrJersey() throws Exception {
         // when // then
         mockMvc.perform(get("/api/players"))
-                .andExpect(jsonPath("$[0].nameKo").value("모르는선수"))
-                .andExpect(jsonPath("$[0].photoUrl").exists())
-                .andExpect(jsonPath("$[0].age").value(nullValue()))
-                .andExpect(jsonPath("$[0].jersey").value(nullValue()));
+                .andExpect(jsonPath("$.players[0].nameKo").value("모르는선수"))
+                .andExpect(jsonPath("$.players[0].photoUrl").exists())
+                .andExpect(jsonPath("$.players[0].age").value(nullValue()))
+                .andExpect(jsonPath("$.players[0].jersey").value(nullValue()));
     }
 }
