@@ -116,6 +116,20 @@ class SeasonMonthsTest {
     }
 
     @Test
+    @DisplayName("메이저에서 한 달만 던지면 그 달 ERA+가 공식 시즌 ERA-로 낸 ERA+와 같다")
+    void majorMonthsFollowTheOfficialSeasonEraMinus() {
+        // given
+        // 공식 시즌 ERA- 80은 ERA+ 125다. 경기 기록만으로는 30이닝 15자책(평균자책점 4.50)이라 표준 리그 평균 대비 93이지만,
+        // 한 달만 던진 투수의 그 달 ERA+는 공식 값 125에 맞춘다
+        List<GameDay> majors = pitchGames(null, LocalDate.of(2026, 5, 1), 6, 90, 15);
+        Input input = new Input(1, Role.PITCHER, 2026, OPENING, LAST_DAY, false, new Line(2026, 30, 6, 80.0, 1.0),
+                List.of(), majors, List.of(), List.of());
+
+        // when // then
+        assertThat(SeasonMonths.build(input).get(1).eraPlus()).isEqualTo(125);
+    }
+
+    @Test
     @DisplayName("재활 경기는 달 기록에서 빠지고 부상으로 거의 못 뛴 달은 부상 칸이 된다")
     void rehabGamesAreLeftOutAndRehabMonthsAreInjured() {
         // given
