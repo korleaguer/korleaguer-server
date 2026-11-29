@@ -179,6 +179,22 @@ class FormFactsTest {
     }
 
     @Test
+    @DisplayName("투수 카드는 투수 소식을, 타자 카드는 타자 소식을 낸다")
+    void picksFactByRole() {
+        // given
+        List<GameStat> outings = pitcher(1, 0, 0, 0);
+        List<GameStat> games = hitter(new int[][]{{4, 1}, {3, 2}, {4, 1}, {5, 3}, {4, 1}});
+
+        // when
+        CardFact pitcherFact = FormFacts.fact(outings, outings, "", CardStatuses.Start.OTHER, true);
+        CardFact hitterFact = FormFacts.fact(games, games, "", CardStatuses.Start.OTHER, false);
+
+        // then
+        assertThat(pitcherFact.text()).isEqualTo("3번 연속 무실점 등판");
+        assertThat(hitterFact.text()).isEqualTo("5경기 연속 안타");
+    }
+
+    @Test
     @DisplayName("투수는 연속 무실점이나 최근 등판의 무실점, 실점 횟수를 알린다")
     void pitcherScorelessRunAndRecentAppearances() {
         // given

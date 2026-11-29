@@ -2,13 +2,24 @@ package com.korleaguer.api;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaParameterizedType;
+import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.springframework.data.repository.Repository;
+import org.springframework.http.HttpEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collection;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
@@ -96,6 +107,36 @@ class ApiArchitectureTest {
             .whereLayer("player").mayOnlyBeAccessedByLayers("web", "screen", "card", "records", "offseason", "season",
                     "article", "game")
             .as("api 주제는 아래 방향으로만 안다(web > screen > card·offseason > records > season > article > game > player)");
+
+    /**
+     * 목록 응답은 배열 그대로 내보내지 않고 객체로 감싼다({ "players": [...] }). 배열 그대로면 칸을 더할 자리가 없어,
+     * 더하는 순간 받는 쪽이 깨진다. ResponseEntity 안에 든 목록도 본다. 사진 같은 바이너리(byte[])는 JSON이 아니라 뺀다
+     */
+    @ArchTest
+    static final ArchRule controllersDoNotReturnBareLists = methods()
+            .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
+            .and().arePublic()
+            .should(new ArchCondition<>("return an object, not a bare list or array") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    if (isBareList(method.getReturnType())) {
+                        events.add(SimpleConditionEvent.violated(method, method.getFullName() + " 가 목록을 그대로 돌려준다"));
+                    }
+                }
+            })
+            .as("컨트롤러는 목록·배열을 그대로 돌려주지 않고 객체로 감싼다");
+
+    private static boolean isBareList(JavaType type) {
+        JavaClass raw = type.toErasure();
+        if (raw.isAssignableTo(HttpEntity.class) && type instanceof JavaParameterizedType parameterized
+                && !parameterized.getActualTypeArguments().isEmpty()) {
+            return isBareList(parameterized.getActualTypeArguments().get(0));
+        }
+        if (raw.isArray()) {
+            return !raw.getComponentType().isEquivalentTo(byte.class);
+        }
+        return raw.isAssignableTo(Collection.class);
+    }
 
     private static boolean inApi(JavaClass javaClass) {
         String name = javaClass.getPackageName();
