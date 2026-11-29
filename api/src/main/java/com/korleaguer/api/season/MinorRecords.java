@@ -65,7 +65,8 @@ public final class MinorRecords {
     /**
      * 여러 마이너 경기를 더한 기록의 단계 이름. 모두 한 단계면 그 단계(트리플A), 단계가 섞였으면 "마이너"
      * (더블A·트리플A를 더한 평균자책점에 '트리플A'를 붙이면 트리플A 기록으로 읽힌다, 이슈 #134).
-     * 홈 마이너 줄, 성적표 숫자 칸(SeasonRates), 카드 기간 기록이 이 한 규칙(singleLevelOf)을 쓴다.
+     * 홈 마이너 줄, 성적표 숫자 칸(SeasonRates), 카드 기간 기록, 연표 숫자(PlayerTimelineService)가
+     * 이 한 규칙(singleLevelOf)을 쓴다.
      */
     public static String levelKo(List<MinorGameLog> games) {
         return levelKo(singleLevel(games));
@@ -80,7 +81,7 @@ public final class MinorRecords {
      * 경기마다의 단계 약어 → 모두 한 단계면 그 약어, 섞였으면 null. 단계를 모르는 경기(null)도 한 단계로 센다:
      * 트리플A + 모름이면 null, 모두 모르면 null. 그래서 이름은 levelKo(null)인 "마이너"가 된다
      */
-    static String singleLevelOf(List<String> levels) {
+    public static String singleLevelOf(List<String> levels) {
         List<String> distinct = levels.stream().distinct().toList();
         return distinct.size() == 1 ? distinct.getFirst() : null;
     }
