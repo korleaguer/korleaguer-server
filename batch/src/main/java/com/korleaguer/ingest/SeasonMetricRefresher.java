@@ -117,7 +117,7 @@ public class SeasonMetricRefresher {
 
     private void refresh(Player player, int season, Instant now) {
         Role role = player.role();
-        MlbClient.Group group = role == Role.PITCHER ? MlbClient.Group.PITCHING : MlbClient.Group.HITTING;
+        MlbClient.Group group = MlbClient.Group.of(role);
         PlayerSeasonMetric.Group metricGroup = PlayerSeasonMetric.Group.of(role);
         Map<Integer, Totals> totals = totals(yearByYear.get(player.getMlbId(), group), role);
         Map<Integer, PlayerSeasonMetric> saved = metrics.findSeasons(List.of(player.getId()),

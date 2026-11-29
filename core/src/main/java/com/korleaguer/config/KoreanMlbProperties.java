@@ -1,5 +1,6 @@
 package com.korleaguer.config;
 
+import com.korleaguer.domain.Role;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.List;
@@ -24,9 +25,9 @@ public record KoreanMlbProperties(List<Entry> past) {
      */
     public record Entry(String nameKo, Long mlbId, String role) {
 
-        /** 투수 기록으로 순위에 넣는 선수인지 */
-        public boolean pitcher() {
-            return "pitcher".equalsIgnoreCase(role);
+        /** role 글자를 역할로 바꾼다. "pitcher"(대소문자 무시)면 투수, 그 밖은 모두 타자 기록으로 순위에 넣는다 */
+        public Role asRole() {
+            return "pitcher".equalsIgnoreCase(role) ? Role.PITCHER : Role.HITTER;
         }
     }
 }

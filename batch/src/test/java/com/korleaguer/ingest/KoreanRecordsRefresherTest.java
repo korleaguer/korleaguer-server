@@ -4,6 +4,7 @@ import com.korleaguer.client.MlbPerson;
 import com.korleaguer.client.MlbSeasonSplit;
 import com.korleaguer.client.MlbTeam;
 import com.korleaguer.domain.KoreanMlbSeason;
+import com.korleaguer.domain.Role;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,7 @@ class KoreanRecordsRefresherTest {
                 hitter("2019", null, team(139), 127, 107, 19, 63, 2));
 
         // when
-        Map<Integer, KoreanMlbSeason.Counts> counts = KoreanRecordsRefresher.seasonCounts(splits, false);
+        Map<Integer, KoreanMlbSeason.Counts> counts = KoreanRecordsRefresher.seasonCounts(splits, Role.HITTER);
 
         // then
         assertThat(counts).containsOnlyKeys(2018, 2019);
@@ -44,7 +45,7 @@ class KoreanRecordsRefresherTest {
                 hitter("2018", null, team(139), 49, 43, 8, 27, 2));
 
         // when // then
-        assertThat(KoreanRecordsRefresher.seasonCounts(splits, false).get(2018))
+        assertThat(KoreanRecordsRefresher.seasonCounts(splits, Role.HITTER).get(2018))
                 .isEqualTo(new KoreanMlbSeason.Counts(61, 50, 10, 32, 2, null, null, null));
     }
 
@@ -58,7 +59,7 @@ class KoreanRecordsRefresherTest {
 
         // when
         Map<Integer, KoreanMlbSeason.Counts> counts = KoreanRecordsRefresher.seasonCounts(
-                List.of(new MlbSeasonSplit("2016", null, team(138), null, null, stat)), true);
+                List.of(new MlbSeasonSplit("2016", null, team(138), null, null, stat)), Role.PITCHER);
 
         // then
         assertThat(counts.get(2016)).isEqualTo(new KoreanMlbSeason.Counts(76, null, null, null, null, 6, 19, 103));
