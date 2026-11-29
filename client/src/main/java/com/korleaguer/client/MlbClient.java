@@ -1,5 +1,7 @@
 package com.korleaguer.client;
 
+import com.korleaguer.domain.Role;
+
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -85,6 +87,11 @@ public interface MlbClient {
     enum Group {
         HITTING,
         PITCHING;
+
+        /** 역할로 고른다: 투수는 투구, 타자는 타격 */
+        public static Group of(Role role) {
+            return role == Role.PITCHER ? PITCHING : HITTING;
+        }
 
         /** API의 group 값(hitting / pitching) */
         public String value() {

@@ -82,7 +82,7 @@ public class RecordsService {
         for (KoreanMlbProperties.Entry entry : past.past()) {
             if (entry.mlbId() != null) {
                 people.putIfAbsent(entry.mlbId(), new KoreanRecords.Person(entry.mlbId(), null, entry.nameKo(), null,
-                        entry.pitcher() ? PlayerSeasonMetric.Group.PITCHING : PlayerSeasonMetric.Group.HITTING,
+                        PlayerSeasonMetric.Group.of(entry.asRole()),
                         false));
             }
         }

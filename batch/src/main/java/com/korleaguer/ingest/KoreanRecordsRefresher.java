@@ -65,7 +65,7 @@ public class KoreanRecordsRefresher {
     }
 
     /** 받을 선수 한 명(명단 선수면 current) */
-    record Target(long mlbId, String nameKo, boolean pitcher, boolean current) {
+    record Target(long mlbId, String nameKo, Role role, boolean current) {
     }
 
     /**
@@ -92,12 +92,10 @@ public class KoreanRecordsRefresher {
         int failed = 0;
         for (Target target : due) {
             asked.put(target.mlbId(), today);
-            MlbClient.Group group = target.pitcher() ? MlbClient.Group.PITCHING : MlbClient.Group.HITTING;
             try {
-                Map<Integer, KoreanMlbSeason.Counts> counts = seasonCounts(yearByYear.get(target.mlbId(), group),
-                        target.pitcher());
-                writer.save(target.mlbId(), target.pitcher() ? PlayerSeasonMetric.Group.PITCHING
-                        : PlayerSeasonMetric.Group.HITTING, counts, now);
+                Map<Integer, KoreanMlbSeason.Counts> counts = seasonCounts(
+                        yearByYear.get(target.mlbId(), MlbClient.Group.of(target.role())), target.role());
+                writer.save(target.mlbId(), PlayerSeasonMetric.Group.of(target.role()), counts, now);
                 done++;
             } catch (MlbBlockedException e) {
                 throw e;
@@ -113,23 +111,22 @@ public class KoreanRecordsRefresher {
     List<Target> targets() {
         Map<Long, Target> byId = new LinkedHashMap<>();
         for (Player player : players.findByMlbIdIsNotNull()) {
-            byId.put(player.getMlbId(), new Target(player.getMlbId(), player.getNameKo(),
-                    player.role() == Role.PITCHER, true));
+            byId.put(player.getMlbId(), new Target(player.getMlbId(), player.getNameKo(), player.role(), true));
         }
         for (KoreanMlbProperties.Entry entry : past.past()) {
             if (entry.mlbId() != null) {
-                byId.putIfAbsent(entry.mlbId(), new Target(entry.mlbId(), entry.nameKo(), entry.pitcher(), false));
+                byId.putIfAbsent(entry.mlbId(), new Target(entry.mlbId(), entry.nameKo(), entry.asRole(), false));
             }
         }
         return new ArrayList<>(byId.values());
     }
 
     /** yearByYear 줄들 → 시즌마다 개수 기록(여러 팀 시즌은 MlbSeasonSplit.pick으로 고른 줄을 더한다) */
-    static Map<Integer, KoreanMlbSeason.Counts> seasonCounts(List<MlbSeasonSplit> splits, boolean pitcher) {
+    static Map<Integer, KoreanMlbSeason.Counts> seasonCounts(List<MlbSeasonSplit> splits, Role role) {
         Map<Integer, KoreanMlbSeason.Counts> result = new TreeMap<>();
         MlbSeasonSplit.bySeason(splits).forEach((year, lines) -> {
             List<MlbSeasonSplit> use = MlbSeasonSplit.pick(lines);
-            result.put(year, pitcher
+            result.put(year, role == Role.PITCHER
                     ? new KoreanMlbSeason.Counts(sum(use, MlbSeasonSplit.Stat::gamesPlayed), null, null, null, null,
                             sum(use, MlbSeasonSplit.Stat::wins), sum(use, MlbSeasonSplit.Stat::saves),
                             sum(use, MlbSeasonSplit.Stat::strikeOuts))
