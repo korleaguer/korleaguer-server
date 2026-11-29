@@ -6,7 +6,7 @@ import com.korleaguer.client.MlbTeam;
 import com.korleaguer.domain.Batting;
 import com.korleaguer.domain.Pitching;
 import com.korleaguer.support.BaseballMath;
-import com.korleaguer.support.GameStatuses;
+import com.korleaguer.support.GameStatus;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -28,11 +28,11 @@ final class MlbValues {
         }
     }
 
-    /** 일정의 경기 상태(GameStatuses 값). 상태가 없으면 "unknown" */
+    /** 일정의 경기 상태(저장할 GameStatus 글자). 상태가 없으면 unknown */
     static String gameState(MlbScheduleGame game) {
         MlbScheduleGame.Status status = game.status();
-        return status == null ? "unknown"
-                : GameStatuses.of(status.abstractGameState(), status.codedGameState(), status.detailedState());
+        return status == null ? GameStatus.UNKNOWN.value()
+                : GameStatus.fromMlb(status.abstractGameState(), status.codedGameState(), status.detailedState());
     }
 
     static Long teamId(MlbTeam team) {
