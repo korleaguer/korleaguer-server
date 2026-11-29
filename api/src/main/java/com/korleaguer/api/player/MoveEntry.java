@@ -31,20 +31,31 @@ public record MoveEntry(
      * 트리플A·더블A 팀은 "귀넷(트리플A)")이다.
      */
     public static List<MoveEntry> fanMoves(List<PlayerMove> newestFirst, MinorTeamNames minorTeams) {
+        return fanRows(newestFirst).stream().map(move -> of(move, minorTeams)).toList();
+    }
+
+    /** fanMoves가 고르는 이동 기록 줄(원래 값 그대로, 같은 순서). 팀 번호 같은 원래 값이 더 필요한 곳(연표 띠)이 쓴다 */
+    public static List<PlayerMove> fanRows(List<PlayerMove> newestFirst) {
         record Key(LocalDate date, String typeCode, String description) {
         }
         Set<Key> seen = new HashSet<>();
-        List<MoveEntry> result = new ArrayList<>();
+        List<PlayerMove> result = new ArrayList<>();
         for (PlayerMove move : newestFirst) {
             String label = MoveLabels.korean(move.getTypeCode(), move.getTypeDesc(), move.getDescription());
             if (label == null || !seen.add(new Key(move.getMoveDate(), move.getTypeCode(), move.getDescription()))) {
                 continue;
             }
-            result.add(new MoveEntry(move.getMoveDate(), move.getTypeCode(), label,
-                    TeamLabels.moveTeam(move.getFromTeamId(), move.getFromTeamName(), minorTeams),
-                    TeamLabels.moveTeam(move.getToTeamId(), move.getToTeamName(), minorTeams),
-                    move.getToLevel()));
+            result.add(move);
         }
         return result;
+    }
+
+    /** 팬에게 보일 이동 기록 한 줄을 화면 값으로(fanRows가 고른 줄) */
+    public static MoveEntry of(PlayerMove move, MinorTeamNames minorTeams) {
+        return new MoveEntry(move.getMoveDate(), move.getTypeCode(),
+                MoveLabels.korean(move.getTypeCode(), move.getTypeDesc(), move.getDescription()),
+                TeamLabels.moveTeam(move.getFromTeamId(), move.getFromTeamName(), minorTeams),
+                TeamLabels.moveTeam(move.getToTeamId(), move.getToTeamName(), minorTeams),
+                move.getToLevel());
     }
 }

@@ -3,14 +3,13 @@ package com.korleaguer.api.screen;
 import com.korleaguer.api.player.MoveEntry;
 
 import com.korleaguer.domain.Level;
+import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 선수 이동 연표의 띠 구간(TimelineSegment)을 이동 기록과 첫 경기로 계산한다(순수 계산, DB를 읽지 않는다).
@@ -30,10 +29,30 @@ final class PlayerTimelines {
 
     /** 상태를 바꾸는 이동 종류 */
     private static final Set<String> STATE_TYPES = Set.of("CU", "SE", "OPT", "OUT", "SC", "ASG", "SFA", "REL", "DFA");
-    /** 이동 기록의 마이너 팀 이름: "오클라호마시티(트리플A)"(TeamLabels.moveTeam) */
-    private static final Pattern MINOR_TEAM = Pattern.compile("^(.*)\\((트리플A|더블A|하이싱글A|싱글A|루키)\\)$");
-
     private PlayerTimelines() {
+    }
+
+    /**
+     * 띠를 만드는 이동 한 줄: 선수 화면과 같은 이동(entry)과, 옮겨 간 팀의 이름·단계 이름(TeamLabels.movePlace).
+     * 팀과 단계는 이동 기록의 원래 값(도착 팀 번호와 이름)에서 따로 받는다. entry.toTeam()의 "오클라호마시티(트리플A)"를
+     * 다시 쪼개면 그 표시 형식이 바뀔 때 띠가 조용히 틀어진다
+     *
+     * @param toTeamKo  옮겨 간 팀 이름(단계 없이). 모르면 null
+     * @param toLevelKo 옮겨 간 마이너 팀의 단계 이름(트리플A 등). MLB 구단이거나 모르면 null
+     */
+    record BandMove(MoveEntry entry, @Nullable String toTeamKo, @Nullable String toLevelKo) {
+
+        LocalDate date() {
+            return entry.date();
+        }
+
+        String typeCode() {
+            return entry.typeCode();
+        }
+
+        String labelKo() {
+            return entry.labelKo();
+        }
     }
 
     /**
@@ -63,19 +82,12 @@ final class PlayerTimelines {
             return new State(minors, inj, value, teamKo, levelKo);
         }
 
-        /** 옮겨 간 곳. level이 null이면 단계는 그대로 두고 팀만(있으면) 바꾼다 */
-        State placed(Level level, String toTeam) {
+        /** 옮겨 간 곳(move). level이 null이면 메이저·마이너는 그대로 두고 팀만(있으면) 바꾼다 */
+        State placed(Level level, BandMove move) {
             boolean toMinors = level == null ? minors : level == Level.MINORS;
-            String team = toTeam;
-            String levelName = null;
-            if (toTeam != null && toMinors) {
-                Matcher m = MINOR_TEAM.matcher(toTeam);
-                if (m.matches()) {
-                    team = m.group(1);
-                    levelName = m.group(2);
-                }
-            }
-            if (toTeam == null && toMinors == minors) {
+            String team = move.toTeamKo();
+            String levelName = toMinors ? move.toLevelKo() : null;
+            if (team == null && toMinors == minors) {
                 team = teamKo;
                 levelName = levelKo;
             }
@@ -94,15 +106,15 @@ final class PlayerTimelines {
      * @param from  띠 시작
      * @param to    띠 끝(포함)
      */
-    static List<TimelineSegment> segments(List<MoveEntry> moves, LocalDate from, LocalDate to, FirstGames first) {
+    static List<TimelineSegment> segments(List<BandMove> moves, LocalDate from, LocalDate to, FirstGames first) {
         if (to.isBefore(from)) {
             return List.of();
         }
-        List<MoveEntry> inRange = moves.stream()
+        List<BandMove> inRange = moves.stream()
                 .filter(m -> m.date() != null && !m.date().isBefore(from) && !m.date().isAfter(to))
-                .sorted(Comparator.comparing(MoveEntry::date).thenComparingInt(PlayerTimelines::order))
+                .sorted(Comparator.comparing(BandMove::date).thenComparingInt(PlayerTimelines::order))
                 .toList();
-        MoveEntry firstState = inRange.stream()
+        BandMove firstState = inRange.stream()
                 // 종류 코드가 빈 이동도 있다(종류 설명만 있는 이동). Set.of는 null을 물으면 예외라 먼저 거른다
                 .filter(m -> m.typeCode() != null && STATE_TYPES.contains(m.typeCode()))
                 .findFirst().orElse(null);
@@ -117,7 +129,7 @@ final class PlayerTimelines {
         } else if (firstState != null) {
             // 첫 상태 이동 날의 이동들이 만든 상태를 시작 상태로
             state = new State(false, false, false, first.majorTeamKo(), null);
-            for (MoveEntry m : inRange) {
+            for (BandMove m : inRange) {
                 if (m.date().equals(firstState.date())) {
                     state = apply(state, m);
                 }
@@ -128,7 +140,7 @@ final class PlayerTimelines {
 
         List<Piece> pieces = new ArrayList<>();
         pieces.add(piece(from, state));
-        for (MoveEntry m : inRange) {
+        for (BandMove m : inRange) {
             state = apply(state, m);
             Piece next = piece(m.date(), state);
             Piece last = pieces.getLast();
@@ -179,36 +191,36 @@ final class PlayerTimelines {
     }
 
     /** 같은 날 이동을 보는 순서: 부상자 명단 해제 → 그 밖 → 방출·FA 선언 */
-    private static int order(MoveEntry m) {
+    private static int order(BandMove m) {
         if ("SC".equals(m.typeCode()) && m.labelKo() != null && m.labelKo().endsWith("해제")) {
             return 0;
         }
         return "REL".equals(m.typeCode()) || "DFA".equals(m.typeCode()) ? 2 : 1;
     }
 
-    private static State apply(State s, MoveEntry m) {
+    private static State apply(State s, BandMove m) {
         String code = m.typeCode() == null ? "" : m.typeCode();
         String label = m.labelKo() == null ? "" : m.labelKo();
-        Level level = m.toLevel();
+        Level level = m.entry().toLevel();
         return switch (code) {
-            case "CU", "SE" -> s.free(false).placed(Level.MLB, m.toTeam());
-            case "OPT", "OUT" -> s.free(false).placed(Level.MINORS, m.toTeam());
+            case "CU", "SE" -> s.free(false).placed(Level.MLB, m);
+            case "OPT", "OUT" -> s.free(false).placed(Level.MINORS, m);
             case "SC" -> {
                 if (!label.startsWith("부상자 명단")) {
                     yield s;
                 }
                 if (label.endsWith("해제")) {
                     State released = s.injured(false);
-                    yield level == null ? released : released.placed(level, m.toTeam());
+                    yield level == null ? released : released.placed(level, m);
                 }
                 yield s.injured(true).free(false);
             }
             // 재활 경기 배정은 부상을 그대로 두고, 팀 배정은 옮겨 간 단계로
             case "ASG" -> !label.contains("재활") && label.contains("팀 배정") && level != null
-                    ? s.placed(level, m.toTeam()) : s;
+                    ? s.placed(level, m) : s;
             case "SFA" -> {
                 State signed = s.free(false);
-                yield level == null ? signed : signed.placed(level, m.toTeam());
+                yield level == null ? signed : signed.placed(level, m);
             }
             case "REL", "DFA" -> s.free(true).injured(false);
             default -> s;
