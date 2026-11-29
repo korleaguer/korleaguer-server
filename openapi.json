@@ -262,10 +262,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/PlayerSummary"
-                  }
+                  "$ref" : "#/components/schemas/PlayersResponse"
                 }
               }
             }
@@ -3811,6 +3808,20 @@
           "avg",
           "eraPlus",
           "era"
+        ]
+      },
+      "PlayersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "players" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlayerSummary"
+            }
+          }
+        },
+        "required" : [
+          "players"
         ]
       },
       "PostingSummary" : {

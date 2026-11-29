@@ -84,7 +84,7 @@ class MinorsLastGameDayTest {
     void homeFallbackIgnoresMinorsPlayersClub() throws Exception {
         // when // then
         mockMvc.perform(get("/api/players"))
-                .andExpect(jsonPath("$[1].level").value("MINORS"));
+                .andExpect(jsonPath("$.players[1].level").value("MINORS"));
         mockMvc.perform(get("/api/home"))
                 .andExpect(jsonPath("$.recent.isFallback").value(true))
                 .andExpect(jsonPath("$.recent.dateKst").value("2026-09-27"))
