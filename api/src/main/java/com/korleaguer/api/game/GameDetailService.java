@@ -156,6 +156,7 @@ public class GameDetailService {
         try {
             clips.save(row);
         } catch (DataIntegrityViolationException e) {
+            // 같은 공을 다른 요청이 먼저 저장했다. 바깥 트랜잭션이 없어야 잡고 끝난다(DuplicateKeyOutsideTransactionTest)
             log.debug("play clip {} saved by another request", playId);
         }
         return lookup.mp4Url();

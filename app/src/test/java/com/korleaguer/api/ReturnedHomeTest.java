@@ -100,8 +100,8 @@ class ReturnedHomeTest {
     void listAndPlayerPageCarryTheReturnedTeam() throws Exception {
         // when // then
         mockMvc.perform(get("/api/players"))
-                .andExpect(jsonPath("$[0].returnedKo").value("LG 트윈스"))
-                .andExpect(jsonPath("$[1].returnedKo").value(nullValue()));
+                .andExpect(jsonPath("$.players[0].returnedKo").value("LG 트윈스"))
+                .andExpect(jsonPath("$.players[1].returnedKo").value(nullValue()));
         mockMvc.perform(get("/api/players/1"))
                 .andExpect(jsonPath("$.player.returnedKo").value("LG 트윈스"));
     }

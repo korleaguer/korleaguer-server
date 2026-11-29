@@ -89,13 +89,13 @@ class DeclaredFreeAgentTest {
     void declaredFreeAgentHasNoLevel() throws Exception {
         // when // then
         mockMvc.perform(get("/api/players"))
-                .andExpect(jsonPath("$[0].freeAgent").value(false))
-                .andExpect(jsonPath("$[0].level").value("MLB"))
-                .andExpect(jsonPath("$[1].freeAgent").value(true))
-                .andExpect(jsonPath("$[1].level").doesNotExist())
-                .andExpect(jsonPath("$[1].levelTeam").doesNotExist())
+                .andExpect(jsonPath("$.players[0].freeAgent").value(false))
+                .andExpect(jsonPath("$.players[0].level").value("MLB"))
+                .andExpect(jsonPath("$.players[1].freeAgent").value(true))
+                .andExpect(jsonPath("$.players[1].level").doesNotExist())
+                .andExpect(jsonPath("$.players[1].levelTeam").doesNotExist())
                 // 팀은 마지막 소속(마지막으로 뛴 경기의 팀)
-                .andExpect(jsonPath("$[1].teamAbbr").value("MIL"));
+                .andExpect(jsonPath("$.players[1].teamAbbr").value("MIL"));
         mockMvc.perform(get("/api/players/2"))
                 .andExpect(jsonPath("$.player.freeAgent").value(true))
                 .andExpect(jsonPath("$.player.level").doesNotExist());

@@ -36,7 +36,7 @@ class PhotosOffTest {
                         nullValue(), nullValue(), nullValue(), nullValue(), nullValue())))
                 .andExpect(jsonPath("$.pitchers[0].photoUrl").value(nullValue()));
         mockMvc.perform(get("/api/players"))
-                .andExpect(jsonPath("$[*].photoUrl").value(contains(
+                .andExpect(jsonPath("$.players[*].photoUrl").value(contains(
                         nullValue(), nullValue(), nullValue(), nullValue(), nullValue(), nullValue())));
         mockMvc.perform(get("/api/players/1"))
                 .andExpect(jsonPath("$.player.photoUrl").value(nullValue()))

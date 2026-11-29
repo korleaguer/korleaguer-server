@@ -117,15 +117,14 @@ public class LeaguePositionRefresher {
     /** @return 시즌별 기록까지 받았으면 true. 시즌별 기록만 실패했으면 false(위치는 저장했다) */
     private boolean refresh(Player player, int season, Instant now, League league) {
         Role role = player.role();
-        boolean pitcher = role == Role.PITCHER;
-        MlbClient.Group group = pitcher ? MlbClient.Group.PITCHING : MlbClient.Group.HITTING;
+        MlbClient.Group group = MlbClient.Group.of(role);
         PlayerSeasonMetric.Group rowGroup = PlayerSeasonMetric.Group.of(role);
         long mlbId = player.getMlbId();
 
         PlayerLeaguePosition.Hitting hitting = null;
         PlayerLeaguePosition.Pitching pitching = null;
         SeasonStatWriter.SeasonMetrics currentMetrics = new SeasonStatWriter.SeasonMetrics(null, null, null);
-        if (pitcher) {
+        if (role == Role.PITCHER) {
             Map<Long, LeaguePositions.PitcherLine> pitchers = league.pitchers();
             LeaguePositions.PitcherLine me = pitchers.get(mlbId);
             if (me != null) {
