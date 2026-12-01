@@ -8,12 +8,12 @@ import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.PlayerSeasonMetric;
 import com.korleaguer.support.CommittedDbTest;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -26,12 +26,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>
  * 선수 이름은 겹치면 저장되지 않아(샘플 명단에 이정후·고우석이 있다) 테스트용 이름을 쓴다.
  * 줄을 실제 DB에 저장하고 운영 빈(SeasonReportFinder)으로 읽는다. 운영 코드가 새 트랜잭션(OptionalReads)에서 따로 읽어
- * 되돌리는 테스트 트랜잭션 안의 줄을 보지 못하므로, 커밋하는 DB(CommittedDbTest)에 넣고 끝나면 이 테스트가 넣은 선수와 줄을 지운다.
+ * 되돌리는 테스트 트랜잭션 안의 줄을 보지 못하므로, 커밋하는 DB(CommittedDbTest)에 넣고 앞뒤로 이 테스트의 선수와 줄을 지운다.
  */
 @CommittedDbTest
 class SeasonReportFinderSaberTest {
 
     private static final Instant NOW = Instant.parse("2026-11-17T11:00:00Z");
+    private static final String HITTER = "타자 이정후 값";
+    private static final String PITCHER = "투수 고우석 값";
+    private static final String MINORS_HITTER = "마이너 타자";
 
     @Autowired
     private SeasonReportFinder finder;
@@ -42,24 +45,26 @@ class SeasonReportFinderSaberTest {
     @Autowired
     private PlayerLeaguePositionRepository positions;
 
-    private final List<Player> saved = new ArrayList<>();
-
+    @BeforeEach
     @AfterEach
-    void removeSavedPlayers() {
-        for (Player player : saved) {
-            positions.deleteAll(positions.findSeason(List.of(player.getId()), 2025));
-            positions.deleteAll(positions.findSeason(List.of(player.getId()), 2026));
+    void removeTestPlayers() {
+        // 커밋하는 DB라 이 테스트가 넣은 선수와 그 줄을 앞뒤로 지운다(앞선 실행이 도중에 끊겼어도 남지 않게)
+        for (String name : List.of(HITTER, PITCHER, MINORS_HITTER)) {
+            players.findByNameKo(name).ifPresent(player -> {
+                for (int season : List.of(2025, 2026)) {
+                    positions.deleteAll(positions.findSeason(List.of(player.getId()), season));
+                }
+                players.delete(player);
+            });
         }
-        players.deleteAll(saved);
-        saved.clear();
     }
 
     @Test
     @DisplayName("MLB 안 위치는 선수의 타자·투수 역할에 맞는 그 시즌 기록에서만 가져온다")
     void eachPlayerGetsTheRowOfHisOwnRoleLikeThePlayerPage() {
         // given
-        Player lee = player("타자 이정후 값", "Outfielder");
-        Player go = player("투수 고우석 값", "Pitcher");
+        Player lee = player(HITTER, "Outfielder");
+        Player go = player(PITCHER, "Pitcher");
         PlayerLeaguePosition leeHitting = hitting(lee, 2026, new PlayerLeaguePosition.Hitting(579, 101.8, 0.97, 1.25,
                 0.68, -11.27, 465, 40, 59, 60, 20));
         // 타자에게 투수 줄도 있으면(야수 등판) 선수 화면처럼 역할(타자)의 줄만 쓴다
@@ -90,19 +95,21 @@ class SeasonReportFinderSaberTest {
     @DisplayName("MLB 기록이 비어 있으면 그 선수의 MLB 안 위치가 없다")
     void playersWithoutAnMlbRecordHaveNoSaber() {
         // given
-        Player bae = player("마이너 타자", "Outfielder");
+        Player bae = player(MINORS_HITTER, "Outfielder");
         // 그날 리그 기록에 없으면(마이너에만 있음) 줄은 '받았음' 표시로 남고 값은 비어 있다
         hitting(bae, 2026, null);
+        // 같이 읽는 선수는 값이 있다(읽기가 실패해 모두 빠진 것과 가른다)
+        Player lee = player(HITTER, "Outfielder");
+        hitting(lee, 2026, new PlayerLeaguePosition.Hitting(579, 101.8, 0.97, 1.25, 0.68, -11.27, 465, 40, 59, 60, 20));
 
         // when // then
-        assertThat(finder.sabers(List.of(member(bae)), 2026)).isEmpty();
+        assertThat(finder.sabers(List.of(member(bae), member(lee)), 2026)).containsOnlyKeys(lee.getId());
     }
 
     private Player player(String name, String position) {
         Player player = new Player(name);
         player.update(null, position, null, true);
-        saved.add(players.save(player));
-        return player;
+        return players.save(player);
     }
 
     private static RosterMember member(Player player) {
