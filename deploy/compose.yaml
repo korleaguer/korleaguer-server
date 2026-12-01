@@ -46,7 +46,7 @@ x-api: &api
     SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/korleaguer?connectionTimeZone=UTC
     SPRING_DATASOURCE_USERNAME: korleaguer
     # 로그를 JSON(ECS) 한 줄씩 쓴다. 로그 수집기가 레벨·클래스를 칸으로 나누고, 스택 트레이스가 한 건에 들어간다.
-    # 서버에서 눈으로 읽을 때는 VictoriaLogs 화면을 쓰거나 'docker logs … | jq -r .message'
+    # 서버에서 눈으로 읽을 때는 VictoriaLogs 화면을 쓰거나 'docker logs … | jq -R -r "fromjson? | .message"'
     LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
   # 새 요청은 받지 않고 하던 요청을 끝낸 뒤 내려간다(Spring graceful shutdown)
   stop_grace_period: 30s

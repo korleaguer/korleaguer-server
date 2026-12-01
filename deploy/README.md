@@ -121,7 +121,7 @@ sudo -iu deploy
 cd /srv/korleaguer
 docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}'   # 멈춘 옛 자리까지 보려면 docker ps -a
 grep -E '_LIVE=|_TAG=' .env                               # 지금 받는 자리와 태그
-docker logs -f korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2) | jq -r '.["@timestamp"] + " " + .log.level + " " + .message'   # API 로그는 JSON(아래 '로그 모아 보기')
+docker logs -f korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2) | jq -R -r 'fromjson? | .["@timestamp"] + " " + .log.level + " " + .message'   # API 로그는 JSON(아래 '로그 모아 보기'). JSON이 아닌 줄은 건너뛴다
 ls -lt container-logs | head                             # 지난 컨테이너의 로그(아래)
 ```
 
