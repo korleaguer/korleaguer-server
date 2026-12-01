@@ -201,7 +201,7 @@ public final class ClaudeSummarizer implements Summarizer {
         List<String> lines = Arrays.stream(ratioStats(text).split("\\R"))
                 .map(String::strip)
                 .filter(line -> !line.isEmpty())
-                .collect(Collectors.toList());
+                .collect(Collectors.toCollection(ArrayList::new));
         if (lines.stream().anyMatch(line -> ECHOED_INSTRUCTION.matcher(line).find())) {
             log.warn("news: the summary echoed the length instruction, will retry: {}", String.join(" / ", lines));
             return Optional.empty();
