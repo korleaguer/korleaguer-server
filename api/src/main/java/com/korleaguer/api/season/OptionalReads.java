@@ -46,7 +46,7 @@ public class OptionalReads {
         try {
             return separate.execute(status -> query.get());
         } catch (RuntimeException e) {
-            log.warn("{} failed, left out: {}", what, e.toString());
+            log.warn("{} failed, left out", what, e);
             return fallback;
         }
     }
