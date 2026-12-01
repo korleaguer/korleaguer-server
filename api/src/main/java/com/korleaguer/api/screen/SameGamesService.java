@@ -8,6 +8,7 @@ import com.korleaguer.api.player.TeamLabels;
 
 import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.config.ResponseCaches;
+import com.korleaguer.domain.Affiliation;
 import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.AppearanceRepository;
@@ -99,7 +100,7 @@ public class SameGamesService {
         List<SameGamesResponse.Meeting> meetings = unsorted.stream()
                 .sorted(Comparator.comparing(m -> m.mine().startTimeKst()))
                 .toList();
-        Team team = affiliations.findByPlayer(other).map(a -> a.getTeam()).orElse(null);
+        Team team = affiliations.findByPlayer(other).map(Affiliation::getTeam).orElse(null);
         return new SameGamesResponse.Pair(
                 new SameGamesResponse.Other(other.getId(), other.getNameKo(), profiles.photoUrl(other),
                         profiles.photoTeamAbbr(other, team), TeamLabels.abbreviation(team)),

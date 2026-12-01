@@ -2,6 +2,7 @@ package com.korleaguer.api.season;
 
 import static com.korleaguer.api.season.SeasonReports.orZero;
 
+import com.korleaguer.api.player.MoveKind;
 import com.korleaguer.api.player.MoveLabels;
 import com.korleaguer.api.season.SeasonReport.Month;
 import com.korleaguer.api.season.SeasonReports.GameDay;
@@ -17,7 +18,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -191,24 +191,21 @@ final class SeasonMonths {
     }
 
     private static Change change(Move move) {
-        String code = move.typeCode() == null ? "" : move.typeCode().trim().toUpperCase(Locale.ROOT);
-        String label = MoveLabels.korean(move.typeCode(), move.typeDesc(), move.description());
-        if (label == null) {
+        MoveKind kind = MoveLabels.kind(move.typeCode(), move.typeDesc(), move.description());
+        if (kind == null) {
             return Change.OTHER;
         }
-        return switch (label) {
-            case "부상자 명단 해제" -> Change.ACTIVATED;
-            case "재활 경기 배정" -> Change.REHAB;
-            case "부상자 명단 등재", "부상자 명단 이동" -> Change.INJURED;
-            case "메이저 콜업" -> Change.CALLED_UP;
-            case "방출" -> Change.RELEASED;
-            case "FA 선언" -> Change.FREE_AGENT;
-            case "지명 할당(DFA)" -> Change.DESIGNATED;
-            default -> switch (code) {
-                case "TR", "SFA", "SGN", "CLW" -> Change.JOINED;
-                case "OPT", "OUT", "ASG" -> Change.ASSIGNED;
-                default -> Change.OTHER;
-            };
+        return switch (kind) {
+            case INJURED_LIST_ACTIVATED -> Change.ACTIVATED;
+            case REHAB_ASSIGNMENT -> Change.REHAB;
+            case INJURED_LIST_PLACED, INJURED_LIST_TRANSFERRED -> Change.INJURED;
+            case CALLED_UP -> Change.CALLED_UP;
+            case RELEASED -> Change.RELEASED;
+            case FREE_AGENT -> Change.FREE_AGENT;
+            case DESIGNATED -> Change.DESIGNATED;
+            case TRADED, SIGNED_FREE_AGENT, SIGNED, CLAIMED -> Change.JOINED;
+            case OPTIONED, OUTRIGHTED, SPRING_INVITE, TEAM_ASSIGNMENT -> Change.ASSIGNED;
+            case SUSPENDED, SUSPENSION_LIFTED, UNLISTED -> Change.OTHER;
         };
     }
 

@@ -271,6 +271,25 @@ service.name:caddy-access | stats by (request.uri) count() n | sort by (n desc) 
 - **멈추거나 지우기:** `docker compose stop otel-collector victorialogs`. 모은 로그까지 지우려면 `docker compose rm -sf victorialogs && docker volume rm korleaguer_victorialogs_data`.
 - **나중에 바꿀 때:** 수집기는 OpenTelemetry 표준 꼴로 보낸다. 다른 저장소(Loki, ClickHouse 등)로 옮기면 `otelcol.yaml`의 `exporters` 주소만 바꾼다.
 
+## 지표 보기(장애 때)
+
+API는 실행 지표를 `/actuator/metrics`로 보여 준다(2026-12부터). 숫자만 나오고, API 포트는 도커 망 밖으로 열려 있지 않아 서버 안에서만 본다.
+
+```bash
+sudo -iu deploy
+cd /srv/korleaguer
+api=korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2)
+m() { docker exec "$api" curl -s "localhost:8080/actuator/metrics/$1"; echo; }
+m hikaricp.connections.pending        # DB 커넥션을 기다리는 요청 수. 0보다 크면 커넥션이 모자라다
+m tomcat.threads.busy                 # 지금 일하는 톰캣 스레드 수(최대는 tomcat.threads.config.max)
+m 'cache.gets?tag=result:hit'         # 캐시 적중 수. result:miss와 비교해 적중률을 본다(서버가 뜬 뒤부터 센다)
+m 'cache.gets?tag=cache:home&tag=result:miss'   # 캐시 하나만
+m jvm.memory.used                     # JVM 메모리
+docker exec "$api" curl -s localhost:8080/actuator/metrics   # 볼 수 있는 지표 이름 목록
+```
+
+숫자는 서버가 뜬 뒤부터 센다. 배포하면 처음부터 다시 센다.
+
 ## 알아 둘 것
 
 - **DB 구조를 바꾸는 배포:** 새 API가 Flyway로 DB를 바꾸는 동안 옛 API도 잠깐 같이 돈다. 그래서 바뀐 구조가 옛 코드에서도 돌아가게 한다(열·표 추가는 먼저, 지우기는 다음 배포에서).

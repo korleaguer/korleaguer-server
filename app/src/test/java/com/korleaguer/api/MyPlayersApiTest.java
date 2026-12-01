@@ -104,6 +104,19 @@ class MyPlayersApiTest {
     }
 
     @Test
+    @DisplayName("내 선수는 20명까지 한 번에 물을 수 있다")
+    void twentyPlayersAreAllowed() throws Exception {
+        // given
+        String twenty = IntStream.rangeClosed(1, 20).mapToObj(String::valueOf).collect(Collectors.joining(","));
+
+        // when // then
+        // 21명이면 400이다(아래 badRequests). 20명은 받아서 샘플에 있는 선수 카드를 준다.
+        mockMvc.perform(get("/api/my").param("ids", twenty))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.players[0].player.id").value(1));
+    }
+
+    @Test
     @DisplayName("잘못된 기간이나 선수 번호로 물으면 이유와 함께 HTTP 400을 준다")
     void badRequests() throws Exception {
         // when // then

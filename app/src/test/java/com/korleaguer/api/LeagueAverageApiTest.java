@@ -4,7 +4,6 @@ import com.korleaguer.api.season.LeagueEnv;
 
 import com.korleaguer.api.season.LeagueEnvironments;
 
-import com.korleaguer.client.MlbClient;
 import com.korleaguer.client.MlbGameLogSplit;
 import com.korleaguer.client.MlbStat;
 import com.korleaguer.client.SampleMlbClient;
@@ -15,16 +14,14 @@ import com.korleaguer.domain.LeagueAverageRepository;
 import com.korleaguer.ingest.IngestService;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
@@ -44,17 +41,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 리그 평균을 수집이 받아 DB에 두고 화면용 API는 DB만 읽는다(이슈 #233). 샘플 데이터에 팀 합계(teams/stats)만 더한 가짜
  * 클라이언트로 앱 전체를 띄워 확인한다. 지금은 2026-11-01(비시즌).
  * 샘플 클라이언트는 팀 합계를 주지 않아 다른 테스트에서는 줄이 생기지 않고 화면 계산은 표준값을 쓴다.
+ * 테스트마다 빈 DB에서 앱을 새로 띄우고, 팀 합계 요청 수도 그 앱의 클라이언트가 처음부터 센다(까닭은 PlayerMovesIngestTest 주석).
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:league-average-api-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+        "spring.datasource.url=jdbc:h2:mem:league-average-api-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class LeagueAverageApiTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
-    /** 가짜 클라이언트에 팀 합계를 물은 횟수 */
-    private static final AtomicInteger TOTALS_CALLS = new AtomicInteger();
 
     @Autowired
     private MockMvc mockMvc;
@@ -72,13 +68,31 @@ class LeagueAverageApiTest {
     private LeagueEnvironments leagues;
 
     @Autowired
-    private MlbClient client;
+    private TeamTotalsClient client;
 
     @Autowired
     private MutableClock clock;
 
     @Autowired
     private ResponseCaches responseCaches;
+
+    /** 샘플 데이터 + 단계마다 다른 팀 합계. 실제 클라이언트처럼 요청 수를 센다. 앱을 띄울 때마다 새로 만들어 0부터 센다 */
+    static class TeamTotalsClient extends SampleMlbClient {
+
+        /** 팀 합계를 물은 횟수 */
+        final AtomicInteger totalsCalls = new AtomicInteger();
+
+        TeamTotalsClient(JsonMapper jsonMapper) {
+            super(jsonMapper);
+        }
+
+        @Override
+        public List<MlbGameLogSplit> getTeamSeasonTotals(int sportId, Group group, int season) {
+            totalsCalls.incrementAndGet();
+            getSeason(season); // 요청 하나로 센다(값은 쓰지 않는다)
+            return group == Group.HITTING ? List.of(team(hitting(sportId))) : List.of(team(pitching(sportId)));
+        }
+    }
 
     @TestConfiguration
     static class Scenario {
@@ -89,30 +103,21 @@ class LeagueAverageApiTest {
             return new MutableClock(START);
         }
 
-        /** 샘플 데이터 + 단계마다 다른 팀 합계. 실제 클라이언트처럼 요청 수를 센다 */
         @Bean
         @Primary
-        MlbClient withTeamTotals(JsonMapper jsonMapper) {
-            return new SampleMlbClient(jsonMapper) {
-                @Override
-                public List<MlbGameLogSplit> getTeamSeasonTotals(int sportId, Group group, int season) {
-                    TOTALS_CALLS.incrementAndGet();
-                    getSeason(season); // 요청 하나로 센다(값은 쓰지 않는다)
-                    return group == Group.HITTING ? List.of(team(hitting(sportId))) : List.of(team(pitching(sportId)));
-                }
-            };
+        TeamTotalsClient withTeamTotals(JsonMapper jsonMapper) {
+            return new TeamTotalsClient(jsonMapper);
         }
     }
 
     @Test
     @DisplayName("서버를 켜면 화면에 필요한 시즌과 리그 단계(MLB·AAA)의 평균만 받아 둔다")
-    @Order(1)
     void startupCatchUpStoresTheCombinationsTheScreensAsk() {
         // when // then
         // 샘플 데이터: 메이저 기록은 2026, 마이너 경기는 2026 트리플A뿐이다. 조합마다 타격·투구 한 번씩 물었다
         assertThat(averages.findAll()).extracting(row -> row.getSeason() + " " + row.getLevel())
                 .containsExactlyInAnyOrder("2026 MLB", "2026 AAA");
-        assertThat(TOTALS_CALLS.get()).isEqualTo(4);
+        assertThat(client.totalsCalls.get()).isEqualTo(4);
         LeagueAverage major = averages.findBySeasonAndLevel(2026, "MLB").orElseThrow();
         assertThat(major.getFetchedAt()).isEqualTo(START);
         // 메이저(sportId 1) 팀 합계: 타석 6,200·득점 701, 아웃 4,320·자책 641
@@ -122,7 +127,6 @@ class LeagueAverageApiTest {
 
     @Test
     @DisplayName("화면은 저장된 리그 평균을 쓰고 MLB에 묻지 않는다")
-    @Order(2)
     void screensReadTheStoredValuesWithoutCallingMlb() throws Exception {
         // given
         long requests = client.requestCount();
@@ -146,32 +150,32 @@ class LeagueAverageApiTest {
 
         // then
         assertThat(client.requestCount()).isEqualTo(requests);
-        assertThat(TOTALS_CALLS.get()).isEqualTo(4);
+        assertThat(client.totalsCalls.get()).isEqualTo(4);
     }
 
     @Test
     @DisplayName("비시즌에는 하루 뒤 다시 수집해도 리그 평균을 새로 받지 않는다")
-    @Order(3)
     void offSeasonCatchUpDoesNotFetchAgain() {
-        // when
-        ingestService.catchUp(false, true);
-
         // given
+        // 앱을 켠 날 비시즌 따라잡기까지 돌고 하루가 지났다
+        ingestService.catchUp(false, true);
         clock.set(START.plus(Duration.ofDays(1)));
 
         // when
         ingestService.catchUp(false, true);
 
         // then
-        assertThat(TOTALS_CALLS.get()).isEqualTo(4);
+        assertThat(client.totalsCalls.get()).isEqualTo(4);
         assertThat(averages.findBySeasonAndLevel(2026, "MLB").orElseThrow().getFetchedAt()).isEqualTo(START);
     }
 
     @Test
     @DisplayName("없던 리그 평균을 다음 수집이 받으면 ERA+와 wRC+도 따라 바뀐다")
-    @Order(4)
     void numbersFollowTheStoredAveragesAfterTheNextIngest() throws Exception {
         // given
+        // 다음 날이고, 그날 비시즌 따라잡기는 이미 돌았다(앞 일정과 시즌 지표는 같은 날 다시 받지 않는다)
+        clock.set(START.plus(Duration.ofDays(1)));
+        ingestService.catchUp(false, true);
         // 줄이 없으면 표준값(평균자책점 4.20, wOBA .310)으로 계산하고 MLB는 부르지 않는다
         averages.deleteAll();
         responseCaches.clearAll("시험: 리그 평균 줄을 지움");

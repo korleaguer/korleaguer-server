@@ -145,7 +145,7 @@ public class PostingFinder {
                 : null;
         List<PostingSummary.Headline> headlines = reads.read("posting news for " + p.nameKo(),
                 () -> headlines(p.nameKo()).stream()
-                        .map(g -> PostingSummary.Headline.of(g))
+                        .map(PostingSummary.Headline::of)
                         .toList(), List.of());
         PostingSummary.LinkedTeams linked = reads.read("posting linked teams for " + p.nameKo(),
                 () -> linkedTeams.count(p.nameKo(), now, this::kept, null), LinkedTeamsCounter.none());

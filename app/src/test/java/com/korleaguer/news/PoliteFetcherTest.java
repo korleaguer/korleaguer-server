@@ -162,6 +162,29 @@ class PoliteFetcherTest {
     }
 
     @Test
+    @DisplayName("robots.txt는 받은 지 23시간 59분까지 다시 쓰고 24시간이 되면 새로 받는다")
+    void robotsIsFetchedAgainExactlyADayLater() {
+        // given
+        http.on(ROBOTS, ok("User-agent: *\nAllow: /\n")).on(FEED, ok("<rss/>"));
+        Instant robotsFetchedAt = clock.instant();
+        fetch(FEED);
+
+        // when
+        clock.set(robotsFetchedAt.plus(Duration.ofHours(23).plusMinutes(59)));
+        fetch(FEED);
+
+        // then
+        assertThat(http.urls()).containsExactly(ROBOTS, FEED, FEED);
+
+        // when
+        clock.set(robotsFetchedAt.plus(Duration.ofHours(24)));
+        fetch(FEED);
+
+        // then
+        assertThat(http.urls()).containsExactly(ROBOTS, FEED, FEED, ROBOTS, FEED);
+    }
+
+    @Test
     @DisplayName("같은 사이트에는 1초 이상 띄워 요청한다")
     void waitsAtLeastOneSecondBetweenRequestsToTheSameSite() {
         // given
