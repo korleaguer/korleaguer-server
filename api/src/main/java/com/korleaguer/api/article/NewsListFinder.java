@@ -276,10 +276,10 @@ public class NewsListFinder {
         List<SameArticles.Group> shown = groups.subList(0, Math.min(PAGE, groups.size()));
         String next = null;
         if (!shown.isEmpty() && (groups.size() > PAGE || !exhausted)) {
-            next = Cursor.of(earliest(shown.getLast())).toString();
+            next = Cursor.of(earliest(shown.getLast())).encode();
         } else if (shown.isEmpty() && !exhausted) {
             // 상한까지 읽고도 보일 줄이 없다(거의 다 걸러졌다). 읽은 데까지 넘겨 다음 쪽에서 이어 읽는다
-            next = read.toString();
+            next = read.encode();
         }
         return new Page(shown.stream().map(NewsListFinder::item).toList(), next);
     }
@@ -392,8 +392,8 @@ public class NewsListFinder {
             }
         }
 
-        @Override
-        public String toString() {
+        /** 응답 next에 내보내는 글자. parse가 다시 읽는다 */
+        String encode() {
             return at + "_" + id;
         }
     }

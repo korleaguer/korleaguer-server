@@ -10,11 +10,14 @@ import com.korleaguer.news.PoliteFetcher;
 import com.korleaguer.photo.PhotoSources;
 import com.korleaguer.posting.PostingProperties;
 import com.korleaguer.posting.Postings;
+import com.korleaguer.support.CommittedDbTest;
 import com.korleaguer.support.Hashes;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -29,16 +32,15 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * 사진 호스팅: 주기 작업만 받고(화면 요청은 저장본만 읽음), 처음 한 번만 받고, 7일마다 바뀌었는지만 묻고(같으면 다시 쓰지 않음),
  * 목록에 없는 사진은 받지 않는다. 받기에 실패해도 저장본은 지키고, 빠진 사진은 다음 주기에 다시 받는다.
+ * 사진은 실제 DB에 저장하고 DB에서 다시 읽어 본다(저장을 되돌리지 않는다). 사진 사이트만 가짜다.
+ * 사진 표는 앞뒤로 통째로 비운다. 주기 작업이 목록에 없는 사진 줄을 모두 지우므로 이 클래스가 표 전체를 쓰고,
+ * 테스트 설정은 사진 받기를 꺼 두어 다른 테스트가 사진 줄을 만들지 않는다.
  */
+@CommittedDbTest
 class PhotoStoreTest {
 
     private static final String MLB = "https://img.example.com/people/808982/headshot";
@@ -51,25 +53,21 @@ class PhotoStoreTest {
     private final Map<String, Deque<HttpGetter.Reply>> replies = new HashMap<>();
     private final List<String> requested = new ArrayList<>();
     private final List<Map<String, String>> sentHeaders = new ArrayList<>();
-    private final PhotoRepository repository = mock(PhotoRepository.class);
-    private final Map<String, Photo> saved = new HashMap<>();
     private PhotoSources lastSources;
+
+    @Autowired
+    private PhotoRepository repository;
 
     @BeforeEach
     void setUp() {
-        when(repository.findById(anyString())).thenAnswer(inv -> Optional.ofNullable(saved.get(inv.<String>getArgument(0))));
-        when(repository.save(any(Photo.class))).thenAnswer(inv -> {
-            Photo photo = inv.getArgument(0);
-            saved.put(photo.getPhotoKey(), photo);
-            return photo;
-        });
-        when(repository.findAllKeys()).thenAnswer(inv -> new ArrayList<>(saved.keySet()));
-        doAnswer(inv -> {
-            inv.<Iterable<String>>getArgument(0).forEach(saved::remove);
-            return null;
-        }).when(repository).deleteAllById(any());
+        repository.deleteAll();
         reply("https://img.example.com/robots.txt", 404, "", Map.of());
         reply("https://img.example.kr/robots.txt", 403, "", Map.of()); // 그림 말고는 다 막는 사진 서버
+    }
+
+    @AfterEach
+    void tearDown() {
+        repository.deleteAll();
     }
 
     @Test
@@ -116,7 +114,7 @@ class PhotoStoreTest {
         // when // then
         assertThat(store.load("mlb-808982")).isEmpty(); // 아직 받지 않았다: 화면은 이름 첫 글자 원
         assertThat(requested).isEmpty(); // 화면 요청은 DB만 읽는다
-        assertThat(saved).isEmpty();
+        assertThat(repository.count()).isZero();
     }
 
     @Test
@@ -126,7 +124,7 @@ class PhotoStoreTest {
         Photo row = new Photo("mlb-808982");
         row.replace("https://img.example.com/old/808982", "image/webp", "old".getBytes(StandardCharsets.UTF_8),
                 Hashes.sha256("old".getBytes(StandardCharsets.UTF_8)), null, null, clock.instant());
-        saved.put("mlb-808982", row);
+        repository.save(row);
         reply(MLB, 200, "new", Map.of("content-type", "image/webp"));
         PhotoStore store = store(DataMode.MLB);
 
@@ -139,7 +137,7 @@ class PhotoStoreTest {
 
         // then
         assertThat(store.load("mlb-808982")).map(p -> new String(p.getData(), StandardCharsets.UTF_8)).contains("new");
-        assertThat(saved.get("mlb-808982").getSourceUrl()).isEqualTo(MLB);
+        assertThat(stored("mlb-808982").getSourceUrl()).isEqualTo(MLB);
     }
 
     @Test
@@ -171,7 +169,7 @@ class PhotoStoreTest {
         Photo row = new Photo("mlb-808975");
         row.replace("https://img.example.com/old/808975", "image/webp", "kim".getBytes(StandardCharsets.UTF_8),
                 Hashes.sha256("kim".getBytes(StandardCharsets.UTF_8)), null, null, clock.instant());
-        saved.put("mlb-808975", row);
+        repository.save(row);
         reply(MLB, 500, "", Map.of());
         reply(MLB_NO_VALIDATORS, 500, "", Map.of());
         PhotoStore store = store(DataMode.MLB);
@@ -236,7 +234,7 @@ class PhotoStoreTest {
 
         // given
         int before = requested.size();
-        Instant kimFetched = saved.get("mlb-808975").getFetchedAt();
+        Instant kimFetched = stored("mlb-808975").getFetchedAt();
 
         clock.advance(Duration.ofDays(3));
 
@@ -257,8 +255,8 @@ class PhotoStoreTest {
         assertThat(sentHeaders.get(mlbAsk))
                 .containsEntry("If-None-Match", "\"v1\"")
                 .containsEntry("If-Modified-Since", "Wed, 11 Nov 2026 01:00:00 GMT");
-        assertThat(saved.get("mlb-808982").getCheckedAt()).isAfterOrEqualTo(askedFrom); // 물어본 시각으로 바뀜
-        assertThat(saved.get("mlb-808975").getFetchedAt()).isEqualTo(kimFetched); // 같은 사진이라 다시 쓰지 않음
+        assertThat(stored("mlb-808982").getCheckedAt()).isAfterOrEqualTo(askedFrom); // 물어본 시각으로 바뀜
+        assertThat(stored("mlb-808975").getFetchedAt()).isEqualTo(kimFetched); // 같은 사진이라 다시 쓰지 않음
     }
 
     @Test
@@ -276,8 +274,8 @@ class PhotoStoreTest {
         store.refresh();
 
         // then
-        assertThat(new String(saved.get("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("new");
-        assertThat(saved.get("mlb-808982").getEtag()).isEqualTo("\"v2\"");
+        assertThat(new String(stored("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("new");
+        assertThat(stored("mlb-808982").getEtag()).isEqualTo("\"v2\"");
     }
 
     @Test
@@ -301,7 +299,7 @@ class PhotoStoreTest {
 
         // then
         assertThat(requested.stream().skip(before).filter(past::equals)).isEmpty();
-        assertThat(new String(saved.get("kbo-67341-2023").getData(), StandardCharsets.UTF_8)).isEqualTo("heroes");
+        assertThat(new String(stored("kbo-67341-2023").getData(), StandardCharsets.UTF_8)).isEqualTo("heroes");
         assertThat(PhotoSources.seasonFixed("kbo-67341-2023")).isTrue();
         assertThat(PhotoSources.seasonFixed("mlb-808982")).isFalse();
         assertThat(PhotoSources.seasonFixed("kbo-si-hwan-roh-2026")).isFalse(); // 포스팅 선수 편집본(우리 파일)
@@ -330,7 +328,7 @@ class PhotoStoreTest {
             assertThat(store.refresh()).isZero();
         }
         assertThat(requested).isEmpty(); // 원본(photo-url)은 출처 기록이라 받지 않는다
-        assertThat(saved).isEmpty(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
+        assertThat(repository.count()).isZero(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
     }
 
     @Test
@@ -356,7 +354,7 @@ class PhotoStoreTest {
         }
         assertThat(store(DataMode.MLB).load("mlb-673490-2024")).isEmpty(); // 원본은 더 받지 않는다
         assertThat(requested).isEmpty();
-        assertThat(saved).isEmpty(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
+        assertThat(repository.count()).isZero(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
     }
 
     @Test
@@ -381,7 +379,7 @@ class PhotoStoreTest {
             assertThat(store.refresh()).isZero();
         }
         assertThat(requested).isEmpty();
-        assertThat(saved).isEmpty(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
+        assertThat(repository.count()).isZero(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
     }
 
     @Test
@@ -420,13 +418,13 @@ class PhotoStoreTest {
         store.refresh();
         Photo old = new Photo("kbo-si-hwan-roh");
         old.replace("https://img.example.kr/old.png", "image/png", new byte[]{1}, "ff00ff00ff", null, null, clock.instant());
-        saved.put("kbo-si-hwan-roh", old);
+        repository.save(old);
 
         // when
         store.refresh();
 
         // then
-        assertThat(saved).containsOnlyKeys("mlb-808982", "mlb-808975"); // 목록에서 빠진 옛 이름 행만 지운다
+        assertThat(repository.findAllKeys()).containsExactlyInAnyOrder("mlb-808982", "mlb-808975"); // 목록에서 빠진 옛 이름 행만 지운다
 
         // given
         // 공식 사진을 끄면 목록이 비므로 아무것도 지우지 않고, 다시 켜도 받은 사진을 또 받지 않는다
@@ -434,7 +432,7 @@ class PhotoStoreTest {
 
         // when // then
         assertThat(off.refresh()).isZero();
-        assertThat(saved).containsOnlyKeys("mlb-808982", "mlb-808975");
+        assertThat(repository.findAllKeys()).containsExactlyInAnyOrder("mlb-808982", "mlb-808975");
 
         // given
         int asked = requested.size();
@@ -450,7 +448,7 @@ class PhotoStoreTest {
         // given
         Photo row = new Photo("mlb-808982");
         row.replace(MLB, "image/webp", new byte[]{1}, "abcdef0123456789", null, null, clock.instant());
-        saved.put("mlb-808982", row);
+        repository.save(row);
         PhotoSources empty = new PhotoSources(new RosterProperties(List.of()),
                 new Postings(new PostingProperties(List.of(), List.of())),
                 new KorleaguerProperties(null, null, null, null, new KorleaguerProperties.Images(true, null, null), null));
@@ -462,7 +460,7 @@ class PhotoStoreTest {
         new PhotoStore(empty, repository, fetcher(), DataMode.MLB, clock).refresh();
 
         // then
-        assertThat(saved).containsKey("mlb-808982");
+        assertThat(repository.findById("mlb-808982")).isPresent();
     }
 
     @Test
@@ -471,7 +469,7 @@ class PhotoStoreTest {
         // given
         Photo row = new Photo("mlb-808982");
         row.replace(MLB, "image/webp", new byte[]{1}, "abcdef0123456789", null, null, clock.instant());
-        when(repository.findAllHashes()).thenReturn(List.<Object[]>of(new Object[]{"mlb-808982", "abcdef0123456789"}));
+        repository.save(row);
         PhotoStore store = store(DataMode.MLB);
 
         // when
@@ -494,7 +492,12 @@ class PhotoStoreTest {
 
         // then
         assertThat(store.load("mlb-808982")).isEmpty();
-        assertThat(saved).isEmpty();
+        assertThat(repository.count()).isZero();
+    }
+
+    /** DB에 저장된 사진을 다시 읽는다 */
+    private Photo stored(String key) {
+        return repository.findById(key).orElseThrow();
     }
 
     private PhotoStore store(DataMode mode) {

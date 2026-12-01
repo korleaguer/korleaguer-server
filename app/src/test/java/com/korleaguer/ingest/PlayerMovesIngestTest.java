@@ -10,15 +10,13 @@ import com.korleaguer.domain.PlayerMoveRepository;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -32,11 +30,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 샘플 모드 수집이 MLB 단계·이동 기록을 저장하는지, 하루 한 번만 묻는지, 같은 줄을 다시 받아도 늘지 않는지(upsert) 확인한다.
  * 앱이 뜰 때(2026-11-01) 따라잡기 수집이 한 번 돈다.
+ * <p>
+ * 테스트마다 빈 DB에서 앱을 새로 띄운다. 수집기는 '오늘 이미 물었다'를 DB뿐 아니라 메모리에도 들고 있어(시즌 날짜,
+ * 한국인 역대 기록, 앞 일정, 리그 평균) 표만 비워서는 막 뜬 앱으로 돌아가지 않는다. DB 주소에 DB_CLOSE_DELAY를 두지 않아
+ * 앱이 닫히면 DB도 함께 사라진다.
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:moves-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+        "spring.datasource.url=jdbc:h2:mem:moves-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class PlayerMovesIngestTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
@@ -92,7 +94,6 @@ class PlayerMovesIngestTest {
 
     @Test
     @DisplayName("앱이 뜨면 선수가 지금 뛰는 단계와 이동 기록을 모두 저장한다")
-    @Order(1)
     void startupSavesLevelsAndAllMoves() {
         // when // then
         Player go = players.findByNameKo("고우석").orElseThrow();
@@ -119,7 +120,6 @@ class PlayerMovesIngestTest {
 
     @Test
     @DisplayName("같은 날 다시 수집하면 MLB에 묻지 않는다")
-    @Order(2)
     void sameDayIsNotAskedAgain() {
         // given
         long before = client.requestCount();
@@ -134,7 +134,6 @@ class PlayerMovesIngestTest {
 
     @Test
     @DisplayName("다음 날 다시 받으면 이동 기록은 늘지 않고 고친 내용으로 바뀐다")
-    @Order(3)
     void nextDayUpsertsByMlbId() {
         // given
         clock.set(START.plus(Duration.ofDays(1)));

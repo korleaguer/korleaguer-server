@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /** GET 한 번(리다이렉트는 따라가지 않는다). 테스트에서 가짜로 바꿔 끼운다. */
+@FunctionalInterface
 public interface HttpGetter {
 
     /**

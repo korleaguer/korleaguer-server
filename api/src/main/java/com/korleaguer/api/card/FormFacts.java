@@ -1,5 +1,6 @@
 package com.korleaguer.api.card;
 
+import com.korleaguer.api.card.CardFact.Tone;
 import com.korleaguer.api.season.GameStat;
 
 import com.korleaguer.api.game.GameLine;
@@ -23,8 +24,6 @@ import java.util.Map;
  */
 public final class FormFacts {
 
-    static final String HOT = "HOT";
-    static final String COLD = "COLD";
     static final int RECENT_GAMES = 10;
     static final int RECENT_APPEARANCES = 5;
     private static final Map<CardStatuses.Start, String> AFTER = Map.of(
@@ -45,7 +44,7 @@ public final class FormFacts {
                                          CardStatuses.Start start) {
         int hitStreak = streak(season, false);
         if (hitStreak >= 5) {
-            return new CardFact(HOT, prefix + hitStreak + "경기 연속 안타");
+            return new CardFact(Tone.HOT, prefix + hitStreak + "경기 연속 안타");
         }
         int hitless = 0;
         for (GameStat game : season.reversed()) {
@@ -61,7 +60,7 @@ public final class FormFacts {
             }
         }
         if (hitless >= 4) {
-            return new CardFact(COLD, prefix + hitless + "경기 연속 무안타");
+            return new CardFact(Tone.COLD, prefix + hitless + "경기 연속 무안타");
         }
         List<GameStat> batted = stint.stream().filter(GameStat::batted).toList();
         List<GameStat> recent = batted.subList(Math.max(0, batted.size() - RECENT_GAMES), batted.size());
@@ -71,11 +70,11 @@ public final class FormFacts {
         String label = label(recent.size(), RECENT_GAMES, "경기", start);
         int homeRuns = recent.stream().mapToInt(GameStat::homeRuns).sum();
         if (homeRuns >= 2) {
-            return new CardFact(HOT, prefix + label + " " + homeRuns + "홈런");
+            return new CardFact(Tone.HOT, prefix + label + " " + homeRuns + "홈런");
         }
         long multiHit = recent.stream().filter(g -> g.hits() >= 2).count();
         if (multiHit >= 3) {
-            return new CardFact(HOT, prefix + label + " 멀티히트 " + multiHit + "번");
+            return new CardFact(Tone.HOT, prefix + label + " 멀티히트 " + multiHit + "번");
         }
         return null;
     }
@@ -91,7 +90,7 @@ public final class FormFacts {
                                           CardStatuses.Start start) {
         int scoreless = streak(season, true);
         if (scoreless >= 3) {
-            return new CardFact(HOT, prefix + scoreless + "번 연속 무실점 등판");
+            return new CardFact(Tone.HOT, prefix + scoreless + "번 연속 무실점 등판");
         }
         List<GameStat> pitched = stint.stream().filter(GameStat::pitched).toList();
         List<GameStat> recent = pitched.subList(Math.max(0, pitched.size() - RECENT_APPEARANCES), pitched.size());
@@ -101,11 +100,11 @@ public final class FormFacts {
         String label = label(recent.size(), RECENT_APPEARANCES, "번 등판", start);
         long clean = recent.stream().filter(FormFacts::scoreless).count();
         if (clean >= 4) {
-            return new CardFact(HOT, prefix + label + " 중 " + clean + "번 무실점");
+            return new CardFact(Tone.HOT, prefix + label + " 중 " + clean + "번 무실점");
         }
         long scored = recent.size() - clean;
         if (scored >= 3) {
-            return new CardFact(COLD, prefix + label + " 중 " + scored + "번 실점");
+            return new CardFact(Tone.COLD, prefix + label + " 중 " + scored + "번 실점");
         }
         return null;
     }
@@ -114,9 +113,9 @@ public final class FormFacts {
     static CardFact seasonBest(List<List<GameStat>> seasons, boolean pitcher) {
         int best = seasons.stream().mapToInt(games -> longest(games, pitcher)).max().orElse(0);
         if (pitcher) {
-            return best >= 3 ? new CardFact(HOT, "시즌 최장 " + best + "번 연속 무실점 등판") : null;
+            return best >= 3 ? new CardFact(Tone.HOT, "시즌 최장 " + best + "번 연속 무실점 등판") : null;
         }
-        return best >= 5 ? new CardFact(HOT, "시즌 최장 " + best + "경기 연속 안타") : null;
+        return best >= 5 ? new CardFact(Tone.HOT, "시즌 최장 " + best + "경기 연속 안타") : null;
     }
 
     /**

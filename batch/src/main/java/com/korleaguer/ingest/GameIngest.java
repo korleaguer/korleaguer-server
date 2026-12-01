@@ -14,6 +14,7 @@ import com.korleaguer.domain.GameRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.SeasonType;
+import com.korleaguer.domain.Team;
 import com.korleaguer.domain.TrackedTeamGames;
 import com.korleaguer.support.MlbTeams;
 import com.korleaguer.support.MlbTime;
@@ -335,7 +336,7 @@ public class GameIngest {
         return affiliations.findAllCurrent().stream()
                 .filter(a -> playerIds.contains(a.getPlayer().getId()))
                 .map(Affiliation::getTeam)
-                .map(team -> team.getMlbTeamId())
+                .map(Team::getMlbTeamId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
