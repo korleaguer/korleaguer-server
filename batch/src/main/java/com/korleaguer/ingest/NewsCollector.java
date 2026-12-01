@@ -11,6 +11,7 @@ import com.korleaguer.news.FeedParser;
 import com.korleaguer.news.PoliteFetcher;
 import com.korleaguer.posting.PostingCase;
 import com.korleaguer.posting.Postings;
+import com.korleaguer.support.KoreanTime;
 import com.korleaguer.support.MlbContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,7 +59,6 @@ public class NewsCollector {
      * 항목이 없다, 12-01 운영). 짧게 빈 것까지 경고하면 30분마다 같은 경고가 쌓여 진짜 경고가 묻힌다.
      */
     static final Duration EMPTY_WARN_AFTER = Duration.ofHours(24);
-    private static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Seoul");
 
     private final NewsProperties properties;
     private final Postings postings;
@@ -281,12 +281,12 @@ public class NewsCollector {
 
     private static ZoneId zone(NewsProperties.Source source) {
         if (source.zone() == null || source.zone().isBlank()) {
-            return DEFAULT_ZONE;
+            return KoreanTime.SEOUL;
         }
         try {
             return ZoneId.of(source.zone().trim());
         } catch (DateTimeException e) {
-            return DEFAULT_ZONE;
+            return KoreanTime.SEOUL;
         }
     }
 }

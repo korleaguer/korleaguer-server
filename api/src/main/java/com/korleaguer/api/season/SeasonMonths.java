@@ -1,6 +1,6 @@
 package com.korleaguer.api.season;
 
-import static com.korleaguer.api.season.SeasonReports.orZero;
+import static com.korleaguer.support.BaseballMath.orZero;
 
 import com.korleaguer.api.player.MoveKind;
 import com.korleaguer.api.player.MoveLabels;

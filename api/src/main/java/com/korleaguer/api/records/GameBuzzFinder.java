@@ -1,5 +1,7 @@
 package com.korleaguer.api.records;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.api.game.GameLine;
 
 import com.korleaguer.config.CurrentSeason;
@@ -146,9 +148,5 @@ public class GameBuzzFinder {
                 orZero(b == null ? null : b.hits()), orZero(b == null ? null : b.homeRuns()),
                 orZero(b == null ? null : b.rbi()), orZero(b == null ? null : b.walks()),
                 orZero(b == null ? null : b.stolenBases()), b == null ? 0 : b.totalBasesOrComputed(), p != null);
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }

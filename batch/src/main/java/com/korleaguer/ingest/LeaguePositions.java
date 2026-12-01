@@ -1,5 +1,7 @@
 package com.korleaguer.ingest;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.client.MlbSeasonSplit;
 import com.korleaguer.domain.PlayerLeaguePosition;
 import com.korleaguer.support.BaseballMath;
@@ -65,8 +67,7 @@ final class LeaguePositions {
         Map<Long, PitcherLine> result = new HashMap<>();
         byPlayer(seasonLines).forEach((mlbId, season) -> {
             MlbSeasonSplit.Stat s = saber.get(mlbId);
-            Integer outs = BaseballMath.outsFromInnings(season.inningsPitched());
-            result.put(mlbId, new PitcherLine(mlbId, outs == null ? 0 : outs,
+            result.put(mlbId, new PitcherLine(mlbId, orZero(BaseballMath.outsFromInnings(season.inningsPitched())),
                     s == null ? null : s.eraMinus(), s == null ? null : s.fipMinus(), s == null ? null : s.war(),
                     rate(season.strikeOuts(), season.battersFaced()), rate(season.baseOnBalls(), season.battersFaced())));
         });
@@ -155,9 +156,5 @@ final class LeaguePositions {
             return null;
         }
         return (a == null ? 0 : a) + (b == null ? 0 : b);
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }
