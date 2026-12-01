@@ -150,9 +150,7 @@ class SameArticlesTest {
         NewsArticle article = new NewsArticle("노시환", "https://news.example/" + id, "h" + id, title, publisher,
                 Instant.parse(publishedAt), Instant.parse(publishedAt).plusSeconds(60));
         ReflectionTestUtils.setField(article, "id", id);
-        if (lead != null) {
-            article.setLeadText(lead);
-        }
+        article.fillIfEmpty(lead, null);
         return article;
     }
 }
