@@ -32,7 +32,8 @@ public class NewsConfig {
      */
     @Bean
     public DestinationTagger destinationTagger(@Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                                               @Value("${korleaguer.news.summary-model:claude-haiku-5-5}") String model) {
+                                               NewsProperties properties) {
+        String model = properties.summaryModel();
         if (apiKey == null || apiKey.isBlank()) {
             return DestinationTagger.OFF;
         }
@@ -55,7 +56,8 @@ public class NewsConfig {
      */
     @Bean
     public HighlightTitleTranslator highlightTitleTranslator(@Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                                                             @Value("${korleaguer.news.summary-model:claude-haiku-5-5}") String model) {
+                                                             NewsProperties properties) {
+        String model = properties.summaryModel();
         if (apiKey == null || apiKey.isBlank()) {
             return HighlightTitleTranslator.OFF;
         }
@@ -73,7 +75,8 @@ public class NewsConfig {
 
     @Bean
     public Summarizer summarizer(@Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                                 @Value("${korleaguer.news.summary-model:claude-haiku-5-5}") String model) {
+                                 NewsProperties properties) {
+        String model = properties.summaryModel();
         if (apiKey == null || apiKey.isBlank()) {
             LoggerFactory.getLogger(NewsConfig.class).info("news: ANTHROPIC_API_KEY is not set, article summaries are off");
             return Summarizer.OFF;

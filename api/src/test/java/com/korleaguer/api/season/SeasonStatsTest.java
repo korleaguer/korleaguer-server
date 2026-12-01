@@ -24,9 +24,11 @@ class SeasonStatsTest {
         Team team = new Team(142L);
         team.update("MIN", "Minnesota Twins");
 
-        Appearance known = pitched(player, team, 1L, new Pitching(3, 1, 0, 0, 0, 2, 0, 15, 0, 0, 1));
+        Appearance known = pitched(player, team, 1L, PitchingLine.outs(3).hitsAllowed(1).strikeouts(2)
+                .pitchCount(15).saves(1).build());
         // 아웃 수를 모르는 경기의 자책점 2점은 평균자책점에 넣지 않는다.
-        Appearance unknownOuts = pitched(player, team, 2L, new Pitching(null, 2, 2, 2, 1, 0, 0, 21, 0, 1, 0));
+        Appearance unknownOuts = pitched(player, team, 2L, PitchingLine.outsUnknown().hitsAllowed(2).runsAllowed(2)
+                .earnedRuns(2).walksAllowed(1).pitchCount(21).losses(1).build());
 
         // when
         PitcherSeason season = SeasonStats.pitcher(player, null, null, team, List.of(known, unknownOuts), 0);

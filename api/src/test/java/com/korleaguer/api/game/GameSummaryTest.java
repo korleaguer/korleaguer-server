@@ -1,5 +1,6 @@
 package com.korleaguer.api.game;
 
+import com.korleaguer.api.season.PitchingLine;
 import com.korleaguer.domain.Batting;
 import com.korleaguer.domain.Pitching;
 import com.korleaguer.domain.Role;
@@ -55,7 +56,8 @@ class GameSummaryTest {
     @DisplayName("승리 투수 한 줄에는 이닝·피안타·실점·탈삼진·볼넷과 승이 나온다")
     void starterWithWin() {
         // given
-        Pitching pitching = new Pitching(18, 7, 2, 2, 1, 7, 0, 95, 1, 0, 0);
+        Pitching pitching = PitchingLine.outs(18).hitsAllowed(7).runsAllowed(2).earnedRuns(2).walksAllowed(1)
+                .strikeouts(7).pitchCount(95).wins(1).build();
 
         // when // then
         assertThat(GameSummary.played(Role.PITCHER, null, pitching))
@@ -66,7 +68,7 @@ class GameSummaryTest {
     @DisplayName("점수를 안 준 투수는 무실점이라고 쓰고, 볼넷이 없으면 볼넷을 뺀다")
     void relieverScoreless() {
         // given
-        Pitching pitching = new Pitching(3, 1, 0, 0, 0, 2, 0, 15, 0, 0, 0);
+        Pitching pitching = PitchingLine.outs(3).hitsAllowed(1).strikeouts(2).pitchCount(15).build();
 
         // when // then
         assertThat(GameSummary.pitching(pitching)).isEqualTo("1이닝 1피안타 무실점 2탈삼진");
@@ -76,7 +78,8 @@ class GameSummaryTest {
     @DisplayName("1이닝을 못 채운 패전 투수는 ⅔이닝과 패로 쓴다")
     void relieverPartialInningWithLoss() {
         // given
-        Pitching pitching = new Pitching(2, 2, 2, 2, 1, 0, 0, 21, 0, 1, 0);
+        Pitching pitching = PitchingLine.outs(2).hitsAllowed(2).runsAllowed(2).earnedRuns(2).walksAllowed(1)
+                .pitchCount(21).losses(1).build();
 
         // when // then
         assertThat(GameSummary.pitching(pitching)).isEqualTo("⅔이닝 2피안타 2실점(2자책) 1볼넷 · 패");
