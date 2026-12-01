@@ -308,7 +308,7 @@ public final class SeasonReports {
         }
         // 숫자 칸(타율·경기·안타·홈런)에 없는 도루, 아니면 OPS
         List<GameDay> games = mixed ? minors : onLevel(minors, TRIPLE_A);
-        int steals = sum(games, b -> b.stolenBases());
+        int steals = sum(games, Batting::stolenBases);
         if (steals >= MIN_STEALS_HEADLINE) {
             return Headline.of(minorWord + "에서 도루 " + steals + "개");
         }
