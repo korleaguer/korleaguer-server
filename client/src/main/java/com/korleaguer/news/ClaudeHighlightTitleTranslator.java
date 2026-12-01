@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * Claude API로 MLB 하이라이트 영어 제목을 한국어 한 줄로 옮긴다(이슈 #199). 뉴스 요약(ClaudeSummarizer)과 같은 방식·모델이다:
- * korleaguer.news.summary-model(기본 claude-haiku-5-5), effort low, 생각(thinking) 끔. 제목 한 건에 답이 짧아 아주 싸다
+ * korleaguer.news.summary-model(기본값은 application.properties), effort low, 생각(thinking) 끔. 제목 한 건에 답이 짧아 아주 싸다
  * (답은 최대 MAX_TOKENS토큰). 키가 거절되면(401·403) 서버를 다시 띄울 때까지 끈다.
  */
 public final class ClaudeHighlightTitleTranslator implements HighlightTitleTranslator {
