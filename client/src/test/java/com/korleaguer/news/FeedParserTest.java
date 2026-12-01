@@ -118,7 +118,7 @@ class FeedParserTest {
         assertThat(lead).startsWith("“메이저리그에서 뛰고 싶다.” 노시환이 포스팅 협상을 시작했다.")
                 .doesNotContain("홍길동", "img", "게티이미지")
                 .endsWith(".");
-        assertThat(lead.length()).isBetween(100, FeedParser.Texts.MAX_LEAD);
+        assertThat(lead.length()).isBetween(100, Texts.MAX_LEAD);
     }
 
     @Test
@@ -195,9 +195,9 @@ class FeedParserTest {
     @DisplayName("제목은 태그를 떼고 특수 문자를 되살리며, 길면 자르고 비었으면 비워 둔다")
     void titleLosesTagsAndEntitiesAndIsCapped() {
         // when // then
-        assertThat(FeedParser.Texts.title("<b>굵은</b>&nbsp;제목 &#39;따옴표&#39; &amp; 끝")).isEqualTo("굵은 제목 '따옴표' & 끝");
-        assertThat(FeedParser.Texts.title("  ")).isNull();
-        assertThat(FeedParser.Texts.title("가".repeat(400))).hasSize(FeedParser.MAX_TITLE);
+        assertThat(Texts.title("<b>굵은</b>&nbsp;제목 &#39;따옴표&#39; &amp; 끝")).isEqualTo("굵은 제목 '따옴표' & 끝");
+        assertThat(Texts.title("  ")).isNull();
+        assertThat(Texts.title("가".repeat(400))).hasSize(FeedParser.MAX_TITLE);
     }
 
     @Test
