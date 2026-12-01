@@ -277,6 +277,8 @@ class PlayerRefresherTest {
         refresher.refresh(false);
 
         // then
+        // 경기별 기록은 다시 받았고(받은 시각이 다음 날), 일정은 묻지 않았다
+        assertThat(minorSeasons.find(go.getId(), 2026)).map(MinorSeason::getFetchedAt).contains(clock.instant());
         assertThat(askedGames).hasSize(1);
     }
 

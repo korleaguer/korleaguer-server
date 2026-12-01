@@ -48,8 +48,10 @@ class PlayerWriterProfileTest {
     private static final long GAME_PK = 990501L;
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 10);
     private static final Instant NOW = Instant.parse("2026-11-10T03:00:00Z");
-    /** 이 클래스의 저장이 만들 수 있는 팀(샌프란시스코, 미네소타, 샌디에이고, 애틀랜타, 뉴욕 메츠) */
-    private static final List<Long> TEAM_IDS = List.of(137L, 142L, 135L, 144L, 121L);
+    /** 탬파베이. 샘플 데이터에 없는 구단이라 마이너 팀 선수를 저장할 때 팀 줄이 새로 생긴다 */
+    private static final long TAMPA_BAY = 139L;
+    /** 이 클래스의 저장이 만들 수 있는 팀(샌프란시스코, 탬파베이, 샌디에이고, 애틀랜타, 뉴욕 메츠) */
+    private static final List<Long> TEAM_IDS = List.of(137L, TAMPA_BAY, 135L, 144L, 121L);
 
     @Autowired
     private PlayerWriter writer;
@@ -93,7 +95,9 @@ class PlayerWriterProfileTest {
     @AfterEach
     void tearDown() {
         writerLog.detachAppender(logs);
-        removeTestRows(player);
+        if (player != null) {
+            removeTestRows(player);
+        }
         Set<Long> created = existingTeams();
         created.removeAll(teamsBefore);
         teams.deleteAllById(created);
@@ -124,15 +128,19 @@ class PlayerWriterProfileTest {
     @Test
     @DisplayName("마이너 팀 선수는 그 팀의 메이저 구단을 소속으로 저장한다")
     void minorLeagueTeamMeansItsMlbClub() {
+        // given
+        // 구단 줄이 아직 없다: 저장이 구단 줄을 만들고 약어를 채워야 한다
+        assertThat(teams.findById(TAMPA_BAY)).isEmpty();
+
         // when
-        save(person("1998-08-20", new MlbTeam(1960L, "St. Paul Saints", null, null, 142L)));
+        save(person("1998-08-20", new MlbTeam(234L, "Durham Bulls", null, null, TAMPA_BAY)));
 
         // then
         Affiliation saved = affiliations.findByPlayer(player).orElseThrow();
-        assertThat(saved.getTeam().getMlbTeamId()).isEqualTo(142L);
+        assertThat(saved.getTeam().getMlbTeamId()).isEqualTo(TAMPA_BAY);
         assertThat(saved.isEnded()).isFalse();
-        assertThat(teams.findById(142L).orElseThrow().getAbbreviation()).isEqualTo("MIN");
-        assertThat(reload().getLevelTeamName()).isEqualTo("St. Paul Saints");
+        assertThat(teams.findById(TAMPA_BAY).orElseThrow().getAbbreviation()).isEqualTo("TB");
+        assertThat(reload().getLevelTeamName()).isEqualTo("Durham Bulls");
     }
 
     @Test
