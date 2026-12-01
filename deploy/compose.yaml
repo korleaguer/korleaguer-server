@@ -5,12 +5,23 @@
 #   쉬는 자리에 새 버전을 띄워 데운 뒤 Caddy가 받는 쪽을 바꾸고, 옛 자리는 내린다(지운 게 아니라 멈춘 채 둔다).
 #   지금 받는 쪽은 .env의 WEB_LIVE·API_LIVE, Caddy가 보는 곳은 live/web.caddy·live/api.caddy(스크립트가 쓴다).
 # - 이미지 태그는 .env의 WEB_BLUE_TAG·WEB_GREEN_TAG·API_BLUE_TAG·API_GREEN_TAG(지금 받는 쪽의 태그는 WEB_TAG·API_TAG).
-# - 컨테이너 이름은 고정이다: korleaguer-caddy, korleaguer-mysql, korleaguer-web-blue/green, korleaguer-api-blue/green.
+# - 컨테이너 이름은 고정이다: korleaguer-caddy, korleaguer-mysql, korleaguer-web-blue/green, korleaguer-api-blue/green,
+#   korleaguer-victorialogs·korleaguer-otel-collector(로그 모아 보기, README).
 #   (앞부분은 프로젝트 이름. 시험용으로 .env에 COMPOSE_PROJECT_NAME을 두면 그 이름으로 바뀐다)
 name: korleaguer
 
 # 컨테이너 로그는 서비스마다 10MB × 3개까지만 남긴다(Docker 기본값은 무제한이라 SD 카드가 찰 수 있다).
+# labels: 줄마다 compose 서비스 이름(api-blue 등)을 붙인다. 로그 수집기(otel-collector)가 이 이름으로 서비스를 가른다.
+#   바꾼 로그 설정은 컨테이너를 새로 만들 때 적용된다(web·api는 배포 때마다, caddy·mysql은 'docker compose up -d').
 x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+    labels: "com.docker.compose.service"
+
+# 로그 수집기·VictoriaLogs 자신의 로그. 서비스 이름을 붙이지 않아 수집기가 읽지 않는다(자기 로그가 돌고 돌지 않게).
+x-logging-unnamed: &logging-unnamed
   driver: json-file
   options:
     max-size: "10m"
@@ -34,6 +45,9 @@ x-api: &api
   environment:
     SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/korleaguer?connectionTimeZone=UTC
     SPRING_DATASOURCE_USERNAME: korleaguer
+    # 로그를 JSON(ECS) 한 줄씩 쓴다. 로그 수집기가 레벨·클래스를 칸으로 나누고, 스택 트레이스가 한 건에 들어간다.
+    # 서버에서 눈으로 읽을 때는 VictoriaLogs 화면을 쓰거나 'docker logs … | jq -R -r "fromjson? | .message"'
+    LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
   # 새 요청은 받지 않고 하던 요청을 끝낸 뒤 내려간다(Spring graceful shutdown)
   stop_grace_period: 30s
   mem_limit: 768m
@@ -112,7 +126,48 @@ services:
       start_period: 30s
     mem_limit: 768m
 
+  # 로그 저장·검색(VictoriaLogs). 30일 또는 2GB 중 먼저 닿는 쪽에서 오래된 것부터 지운다.
+  # 밖으로 열지 않는다: 호스트의 127.0.0.1:9428에만 묶어, 내 컴퓨터에서 SSH 터널로 화면을 연다(README '로그 모아 보기').
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.54.0
+    container_name: ${COMPOSE_PROJECT_NAME:-korleaguer}-victorialogs
+    logging: *logging-unnamed
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/vlogs
+      - -retentionPeriod=30d
+      - -retention.maxDiskSpaceUsageBytes=2GiB
+      - -httpListenAddr=:9428
+    ports:
+      - "127.0.0.1:${VICTORIALOGS_PORT:-9428}:9428"
+    volumes:
+      - victorialogs_data:/vlogs
+    mem_limit: 384m
+
+  # 로그 수집기(OpenTelemetry Collector). 설정은 otelcol.yaml.
+  # Docker 로그 파일(/var/lib/docker/containers)은 root만 읽을 수 있어 root로 돌리되, 읽기 전용으로만 붙이고 권한(capability)은 모두 뺀다.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    container_name: ${COMPOSE_PROJECT_NAME:-korleaguer}-otel-collector
+    logging: *logging-unnamed
+    restart: unless-stopped
+    user: "0:0"
+    command: ["--config=/etc/otelcol/config.yaml"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./otelcol.yaml:/etc/otelcol/config.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./logs:/var/log/caddy:ro            # Caddy 접근 기록(access.log)
+      - otelcol_data:/var/lib/otelcol       # 어디까지 읽었는지, 못 보낸 로그
+    depends_on:
+      - victorialogs
+    mem_limit: 192m
+
 volumes:
   caddy_data:
   caddy_config:
   mysql_data:
+  victorialogs_data:
+  otelcol_data:
