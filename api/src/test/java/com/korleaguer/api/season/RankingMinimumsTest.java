@@ -42,17 +42,17 @@ class RankingMinimumsTest {
         assertThat(RankingMinimums.of(25).minPlateAppearances()).isEqualTo(13);
     }
 
-    @ParameterizedTest(name = "{0}경기를 치렀을 때 {1}타석인 타자는 순위에 {2}")
+    @ParameterizedTest(name = "{0}경기를 치렀을 때 {1}타석인 타자는 순위에 {2}", quoteTextArguments = false)
     @CsvSource({
             // 162경기면 기준이 81타석이다
             "162, 81, 든다",
-            "162, 80, 빠진다",
+            "162, 80, 못 든다",
             // 20경기까지는 최소값 10타석이 기준이다(20 × 0.5 = 10)
             "20, 10, 든다",
-            "20, 9, 빠진다",
+            "20, 9, 못 든다",
             // 21경기부터는 경기 수 비율(21 × 0.5 = 10.5를 올림)이 최소값보다 커서 11타석이 기준이다
             "21, 11, 든다",
-            "21, 10, 빠진다"
+            "21, 10, 못 든다"
     })
     @DisplayName("타자는 기준 타석을 채우면 순위에 들고 하나 모자라면 빠진다")
     void hitterQualifiesFromTheMinimumPlateAppearances(int teamGames, int plateAppearances, String result) {
@@ -67,17 +67,17 @@ class RankingMinimumsTest {
         assertThat(qualifies).isEqualTo(result.equals("든다"));
     }
 
-    @ParameterizedTest(name = "{0}경기를 치렀을 때 {1}아웃을 잡은 투수는 순위에 {2}")
+    @ParameterizedTest(name = "{0}경기를 치렀을 때 {1}아웃을 잡은 투수는 순위에 {2}", quoteTextArguments = false)
     @CsvSource({
             // 162경기면 기준이 98아웃(32⅔이닝)이다
             "162, 98, 든다",
-            "162, 97, 빠진다",
+            "162, 97, 못 든다",
             // 25경기까지는 최소값 15아웃이 기준이다(25 × 0.6 = 15)
             "25, 15, 든다",
-            "25, 14, 빠진다",
+            "25, 14, 못 든다",
             // 26경기부터는 경기 수 비율(26 × 0.6 = 15.6을 올림)이 최소값보다 커서 16아웃이 기준이다
             "26, 16, 든다",
-            "26, 15, 빠진다"
+            "26, 15, 못 든다"
     })
     @DisplayName("투수는 기준 아웃을 채우면 순위에 들고 하나 모자라면 빠진다")
     void pitcherQualifiesFromTheMinimumOuts(int teamGames, int outs, String result) {
