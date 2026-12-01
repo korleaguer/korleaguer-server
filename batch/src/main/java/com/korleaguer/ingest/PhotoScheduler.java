@@ -31,7 +31,7 @@ public class PhotoScheduler {
 
     @EventListener(ApplicationReadyEvent.class)
     public void warmUp() {
-        executor.submit(this::tick);
+        executor.execute(this::tick);
     }
 
     @Scheduled(cron = "${korleaguer.photos.cron}", zone = "UTC")
