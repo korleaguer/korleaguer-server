@@ -27,7 +27,8 @@ import static org.assertj.core.api.Assertions.tuple;
  * <p>
  * 기사를 실제 DB에 저장하고 운영 빈(SeasonReportFinder)으로 고른다. 리포지토리를 가짜로 두면 어떤 조건으로 읽어도 기사를 다
  * 돌려줘서, 읽는 기사 수를 줄여도 테스트가 통과했다(이슈 #398). 지금 수집하는 언론사는 news/sources.yml 그대로다
- * (마이데일리·스포츠조선 등은 있고 '수집 안 하는 언론사'는 없다).
+ * (마이데일리·스포츠조선 등은 있고 '수집 안 하는 언론사'는 없다). 여기 쓴 언론사를 그 설정에서 빼면 이 테스트의 기대값도
+ * 고친다.
  * <p>
  * 읽기만 하지만 되돌리는 테스트 트랜잭션(@Transactional)은 쓰지 않는다. 운영 코드가 기사를 새 트랜잭션(OptionalReads)에서
  * 따로 읽어, 커밋하지 않은 준비 데이터를 보지 못한다. 그래서 커밋하는 DB(CommittedDbTest)에 넣고 쓰는 표를 먼저 비운다.
@@ -139,7 +140,10 @@ class SeasonReportFinderNewsTest {
                 "SEA", NewsDestination.Stance.LINKED);
         tagged(article("https://a.example/atl", "애틀랜타, 김하성 잡을까", "마이데일리", "2026-11-10T01:00:00Z"),
                 "ATL", NewsDestination.Stance.DOUBTED);
-        // 세지 않는 기사: 수집 안 하는 언론사 기사, 세는 기간(한국 날짜로 오늘까지 7일) 전에 난 기사
+        // 세는 기간(한국 날짜로 오늘까지 7일)의 첫 순간(한국 11-07 0시)에 난 기사는 센다
+        tagged(article("https://b.example/phi3", "김하성 필라델피아 후보", "스포츠조선", "2026-11-06T15:00:00Z"),
+                "PHI", NewsDestination.Stance.LINKED);
+        // 세지 않는 기사: 수집 안 하는 언론사 기사, 세는 기간 바로 전(한국 11-06 23:59)에 난 기사
         tagged(article("https://c.example/sea", "김하성 시애틀 유력", NOT_COLLECTED, "2026-11-12T03:00:00Z"),
                 "SEA", NewsDestination.Stance.LINKED);
         tagged(article("https://a.example/old", "김하성 시애틀과 만남", "마이데일리", "2026-11-06T14:59:00Z"),
@@ -150,7 +154,7 @@ class SeasonReportFinderNewsTest {
 
         // then
         assertThat(linked.teams()).extracting(PostingSummary.LinkedTeam::abbreviation, PostingSummary.LinkedTeam::linked)
-                .containsExactly(tuple("PHI", 2), tuple("SEA", 1));
+                .containsExactly(tuple("PHI", 3), tuple("SEA", 1));
     }
 
     @Test
