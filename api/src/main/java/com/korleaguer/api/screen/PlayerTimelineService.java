@@ -8,6 +8,8 @@ import com.korleaguer.api.season.SeasonReports;
 
 import com.korleaguer.api.offseason.OffSeasonFinder;
 import com.korleaguer.api.player.MinorTeamNames;
+import com.korleaguer.api.player.MoveKind;
+import com.korleaguer.api.player.MoveLabels;
 import com.korleaguer.api.player.TeamLabels;
 import com.korleaguer.api.season.MinorRecords;
 import com.korleaguer.api.season.SeasonReport;
@@ -162,7 +164,8 @@ public class PlayerTimelineService {
             for (PlayerMove move : MoveEntry.fanRows(newestFirst)) {
                 TeamLabels.MovePlace arrived = TeamLabels.movePlace(move.getToTeamId(), move.getToTeamName(),
                         minorTeamNames);
-                fan.add(new PlayerTimelines.BandMove(MoveEntry.of(move, minorTeamNames), arrived.teamKo(),
+                MoveKind kind = MoveLabels.kind(move.getTypeCode(), move.getTypeDesc(), move.getDescription());
+                fan.add(new PlayerTimelines.BandMove(MoveEntry.of(move, minorTeamNames), kind, arrived.teamKo(),
                         arrived.levelKo()));
             }
             Collections.reverse(fan);
