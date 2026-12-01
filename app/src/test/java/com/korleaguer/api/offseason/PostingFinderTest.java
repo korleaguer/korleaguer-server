@@ -365,13 +365,17 @@ class PostingFinderTest {
         english.enriched(null, "한화, 노시환 포스팅", "노시환이 포스팅됐다.", "claude-haiku-5-5", Instant.parse("2026-11-11T12:00:00Z"));
         saved(copies.toArray(NewsArticle[]::new));
         saved(english);
+        // 요약 기사를 최근 기사가 아니라 따로 찾았는지 보려고 실제 리포지토리에 부르는 기록만 붙인다(돌려주는 값은 DB 그대로)
+        NewsArticleRepository recorded = mock(NewsArticleRepository.class, delegatesTo(news));
 
         // when
-        PostingSummary.Player roh = finder(roh(null)).find(Instant.parse("2026-11-11T13:00:00Z")).players().getFirst();
+        PostingSummary.Player roh = finder(roh(null), true, recorded).find(Instant.parse("2026-11-11T13:00:00Z"))
+                .players().getFirst();
 
         // then
         assertThat(roh.news()).extracting(PostingSummary.Headline::url)
                 .containsExactly("https://news.example.kr/0", "https://mlb.example.com/roh");
+        verify(recorded).findLatestSummarized(any(), any());
     }
 
     @Test
