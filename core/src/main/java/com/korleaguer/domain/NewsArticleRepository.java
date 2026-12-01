@@ -12,6 +12,15 @@ import java.util.Optional;
 
 public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> {
 
+    /**
+     * 화면에 보일 기사 조건: 선수와 관계없다고 판정된 기사(offTopic = true)를 뺀다. 아직 판정하지 않은 기사(null)는 보인다.
+     * 별칭이 a인 NewsArticle에만 붙인다. findPage·findPageMatching·findLatestBySubject와
+     * 거론 구단(NewsDestinationRepository.findMentions)이 쓴다.
+     * findLatest·findLatestSummarized·findPublishedBetween은 이 조건 없이 읽고 부르는 쪽이 ShownNews.isShown
+     * (NewsArticle.isOffTopic)으로 거른다. 조건을 바꾸면 두 곳을 함께 바꾼다
+     */
+    String ON_TOPIC = "(a.offTopic is null or a.offTopic = false)";
+
     boolean existsBySubjectAndUrlHash(String subject, String urlHash);
 
     Optional<NewsArticle> findBySubjectAndUrlHash(String subject, String urlHash);
@@ -40,7 +49,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * subjects·publishers는 비어 있으면 안 된다
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
-            + " and (a.offTopic is null or a.offTopic = false)"
+            + " and " + ON_TOPIC
             + " and (a.publishedAt < :before or (a.publishedAt = :before and a.id < :beforeId))"
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findPage(@Param("subjects") Collection<String> subjects,
@@ -53,7 +62,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * pattern은 소문자로 바꾸고 '%'·'_'·'!'를 '!'로 막은 뒤 앞뒤에 '%'를 붙인 값이다(NewsListFinder.likePattern)
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
-            + " and (a.offTopic is null or a.offTopic = false)"
+            + " and " + ON_TOPIC
             + " and (lower(a.title) like :pattern escape '!' or lower(coalesce(a.titleKo, '')) like :pattern escape '!')"
             + " and (a.publishedAt < :before or (a.publishedAt = :before and a.id < :beforeId))"
             + " order by a.publishedAt desc, a.id desc")
@@ -68,7 +77,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      */
     @Query("select a.subject as subject, max(a.publishedAt) as latest from NewsArticle a"
             + " where a.subject in :subjects and a.publisher in :publishers"
-            + " and (a.offTopic is null or a.offTopic = false) group by a.subject")
+            + " and " + ON_TOPIC + " group by a.subject")
     List<SubjectLatest> findLatestBySubject(@Param("subjects") Collection<String> subjects,
                                             @Param("publishers") Collection<String> publishers);
 

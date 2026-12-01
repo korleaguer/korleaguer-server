@@ -14,6 +14,7 @@ import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.AppearanceRepository;
 import com.korleaguer.domain.Player;
+import com.korleaguer.domain.PlayerLeaguePosition;
 import com.korleaguer.domain.PlayerLeaguePositionRepository;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.PlayerSeasonMetric;
@@ -29,6 +30,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -73,13 +75,16 @@ public class CompareService {
                 .map(a -> RosterMember.of(a.getPlayer(), a))
                 .filter(m -> m.player().role() == Role.HITTER)
                 .toList();
+        List<Long> hitterIds = hitters.stream().map(m -> m.player().getId()).toList();
         Map<Long, List<Appearance>> byPlayer = appearances
-                .findSeason(hitters.stream().map(m -> m.player().getId()).toList(), season, REGULAR_SEASON).stream()
+                .findSeason(hitterIds, season, REGULAR_SEASON).stream()
                 .collect(Collectors.groupingBy(a -> a.getPlayer().getId()));
+        Map<Long, PlayerLeaguePosition> positions = hittingPositions(hitterIds, season);
 
         // 메이저 타석이 하나라도 있는 타자만 견준다(마이너에서만 뛴 선수는 리그가 달라 뺀다)
         List<CompareResponse.Line> lines = hitters.stream()
-                .map(m -> line(m, byPlayer.getOrDefault(m.player().getId(), List.of()), season, today))
+                .map(m -> line(m, byPlayer.getOrDefault(m.player().getId(), List.of()),
+                        positions.get(m.player().getId()), today))
                 .filter(line -> line.plateAppearances() > 0)
                 .toList();
         CompareResponse.Line me = lines.stream().filter(l -> l.player().id() == playerId).findFirst().orElse(null);
@@ -93,12 +98,22 @@ public class CompareService {
         return new CompareResponse(season, playerId, me, others);
     }
 
-    private CompareResponse.Line line(RosterMember member, List<Appearance> regular, int season, LocalDate today) {
+    /** 타자들의 그 시즌 타격 묶음 리그 위치(선수 번호 → 줄). 타자마다 따로 읽지 않고 한 번에 읽는다 */
+    private Map<Long, PlayerLeaguePosition> hittingPositions(List<Long> hitterIds, int season) {
+        if (hitterIds.isEmpty()) {
+            return Map.of();
+        }
+        return leaguePositions.findSeason(hitterIds, season).stream()
+                .filter(p -> p.getStatGroup() == PlayerSeasonMetric.Group.HITTING)
+                .collect(Collectors.toMap(p -> p.getPlayer().getId(), Function.identity()));
+    }
+
+    private CompareResponse.Line line(RosterMember member, List<Appearance> regular, PlayerLeaguePosition position,
+                                      LocalDate today) {
         Player player = member.player();
         String photoTeam = profiles.photoTeamAbbr(player, member.team());
         HitterSeason total = SeasonStats.hitter(player, null, photoTeam, member.team(), regular, 0);
-        PlayerSaber saber = PlayerSaber.of(
-                leaguePositions.find(player.getId(), season, PlayerSeasonMetric.Group.HITTING).orElse(null));
+        PlayerSaber saber = PlayerSaber.of(position);
         return new CompareResponse.Line(
                 PlayerSummary.of(player, profiles.photoUrl(player), member.team(), today, profiles.returnedKo(player),
                         photoTeam),

@@ -11,7 +11,7 @@
 #     Docker 설정 /etc/docker/daemon.json: 로그 기본 상한, live-restore(Docker가 다시 켜져도 컨테이너 유지).
 #     파일이 없을 때만 쓰고(다른 설정이 있으면 넣을 값만 알린다) reload로 적용한다(컨테이너를 끄지 않는다)
 #  2) 배포 전용 계정 deploy(비밀번호 없음, sudo 없음, docker 그룹)
-#  3) /srv/korleaguer에 compose.yaml·Caddyfile 복사, .env·api.env·mysql.env 만들기
+#  3) /srv/korleaguer에 compose.yaml·Caddyfile·otelcol.yaml 복사, .env·api.env·mysql.env 만들기
 #     (DB 비밀번호·관리용 토큰은 임의로 만든다. 이미 있으면 건드리지 않는다)
 #  4) /usr/local/bin/korleaguer-deploy·korleaguer-backup 설치, 매일 04:30 DB 백업(cron)
 #  5) deploy 계정 authorized_keys: 키마다 "배포 명령 하나만" 실행되게 제한
@@ -43,7 +43,7 @@ done
 
 say() { printf '\n== %s\n' "$*"; }
 [ "$(id -u)" -eq 0 ] || { echo "sudo로 실행하세요" >&2; exit 1; }
-for f in compose.yaml Caddyfile korleaguer-deploy korleaguer-backup; do
+for f in compose.yaml Caddyfile otelcol.yaml korleaguer-deploy korleaguer-backup; do
   [ -f "$HERE/$f" ] || { echo "$HERE/$f가 없습니다. deploy 폴더 통째로 서버에 복사한 뒤 실행하세요" >&2; exit 1; }
 done
 valid_key() { [[ "$1" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ .*)?$ ]]; }
@@ -154,6 +154,8 @@ say "${DEPLOY_DIR} 준비"
 install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$DEPLOY_DIR" "$DEPLOY_DIR/backups"
 install -m 640 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HERE/compose.yaml" "$DEPLOY_DIR/compose.yaml"
 install -m 640 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HERE/Caddyfile" "$DEPLOY_DIR/Caddyfile"
+# 로그 수집기 설정. 수집기 컨테이너(root)가 읽기 전용으로 붙인다.
+install -m 644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HERE/otelcol.yaml" "$DEPLOY_DIR/otelcol.yaml"
 # 블루-그린: Caddy가 지금 받는 웹·API를 읽는 곳. 파일은 배포 스크립트가 쓴다(처음 배포 전에는 blue 자리를 가리킨다).
 install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$DEPLOY_DIR/live"
 # Caddy 접근 기록(IP 마스킹, 90일 보관). Caddy(root)가 컨테이너 안에서 access.log를 쓴다. 집계는 tools/access-report/access-report.py.
