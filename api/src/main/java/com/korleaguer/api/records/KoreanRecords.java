@@ -25,7 +25,6 @@ final class KoreanRecords {
 
     /**
      * 순위를 매기는 기록. singleSeason이면 한 시즌 최다도 낸다. 화제 문구(GameBuzz)도 이 key·unit·badge를 쓴다.
-     * unit은 넘은 기록 문구에서 숫자 뒤에 붙이는 말("이대호(14개) 넘음"), badge는 웹 카드에 같은 이름의 활약 배지가 있는지다.
      */
     enum Stat {
         HITS("hits", "안타", "개", true, PlayerSeasonMetric.Group.HITTING, true, KoreanMlbSeason.Counts::hits),
@@ -41,9 +40,11 @@ final class KoreanRecords {
         SAVES("saves", "세이브", "세이브", true, PlayerSeasonMetric.Group.PITCHING, true, KoreanMlbSeason.Counts::saves);
 
         final String key;
-        /** 화면 이름이자 숫자 뒤에 붙이는 말(336안타, 124승) */
+        /** 화면 이름이자 순위표에서 숫자 뒤에 붙이는 말(336안타, 124승) */
         final String label;
+        /** 넘은 기록 문구에서만 숫자 뒤에 붙이는 말. label과 다를 수 있다(홈런은 "14개") */
         final String unit;
+        /** 웹 카드에 같은 이름(key)의 활약 배지가 있는지 */
         final boolean badge;
         final PlayerSeasonMetric.Group group;
         final boolean singleSeason;
