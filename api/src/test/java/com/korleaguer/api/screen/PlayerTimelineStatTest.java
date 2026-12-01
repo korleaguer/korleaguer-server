@@ -1,5 +1,6 @@
 package com.korleaguer.api.screen;
 
+import com.korleaguer.api.season.PitchingLine;
 import com.korleaguer.api.season.SeasonReport;
 import com.korleaguer.api.season.SeasonReports;
 import com.korleaguer.api.season.SeasonReports.GameDay;
@@ -63,18 +64,8 @@ class PlayerTimelineStatTest {
 
     /** 마이너 구원 등판 한 번: 1자책. outs가 null이면 아웃 수가 기록되지 않은 등판 */
     private static GameDay relief(LocalDate date, String level, Integer outs) {
-        int hitsAllowed = 2;
-        int runsAllowed = 1;
-        int earnedRuns = 1;
-        int walksAllowed = 0;
-        int strikeouts = 2;
-        int homeRunsAllowed = 0;
-        int pitchCount = 30;
-        int wins = 0;
-        int losses = 0;
-        int saves = 0;
-        Pitching line = new Pitching(outs, hitsAllowed, runsAllowed, earnedRuns, walksAllowed, strikeouts,
-                homeRunsAllowed, pitchCount, wins, losses, saves);
+        Pitching line = PitchingLine.outs(outs).hitsAllowed(2).runsAllowed(1).earnedRuns(1).strikeouts(2)
+                .pitchCount(30).build();
         boolean started = false;
         Boolean teamWon = null;
         return new GameDay(date, level, null, null, null, line, started, teamWon);
