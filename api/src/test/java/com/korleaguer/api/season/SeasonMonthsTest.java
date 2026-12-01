@@ -336,7 +336,7 @@ class SeasonMonthsTest {
         // given
         // 4월에 9아웃 1자책 세 번(평균자책점 3.00), 아웃 수를 못 받은 등판 한 번(5자책)
         List<GameDay> majors = new ArrayList<>(pitchGames(null, LocalDate.of(2026, 4, 1), 3, 27, 3));
-        Pitching outsUnknown = new Pitching(null, 0, 5, 5, 0, 0, 0, 20, 0, 0, 0);
+        Pitching outsUnknown = PitchingLine.outsUnknown().runsAllowed(5).earnedRuns(5).pitchCount(20).build();
         majors.add(new GameDay(LocalDate.of(2026, 4, 20), null, null, null, null, outsUnknown, false, null));
 
         // when
@@ -383,8 +383,8 @@ class SeasonMonthsTest {
     private static List<GameDay> pitchGames(String level, LocalDate from, int count, int outs, int earnedRuns) {
         List<GameDay> games = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            Pitching pitching = new Pitching(share(outs, count, i), 0, share(earnedRuns, count, i),
-                    share(earnedRuns, count, i), 0, 1, 0, 20, 0, 0, 0);
+            Pitching pitching = PitchingLine.outs(share(outs, count, i)).runsAllowed(share(earnedRuns, count, i))
+                    .earnedRuns(share(earnedRuns, count, i)).strikeouts(1).pitchCount(20).build();
             games.add(new GameDay(from.plusDays(i * 3L), level, null, null, null, pitching, false, null));
         }
         return games;
