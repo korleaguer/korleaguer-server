@@ -28,6 +28,17 @@ class BaseballMathTest {
     }
 
     @Test
+    @DisplayName("3타수 2안타면 출루율과 장타율이 각각 .667이어도 OPS는 1.334가 아니라 1.333이다")
+    void onBasePlusSluggingIsNotTheSumOfRoundedParts() {
+        // when // then
+        // H 2(단타 둘), BB 0, HBP 0, AB 3, SF 0, TB 2: 출루율과 장타율이 모두 0.6666...
+        assertThat(BaseballMath.obp(2, 0, 0, 3, 0)).isEqualTo(0.667);
+        assertThat(BaseballMath.slg(2, 3)).isEqualTo(0.667);
+        // 반올림한 값끼리 더하면 0.667 + 0.667 = 1.334, 반올림 전 값끼리 더하면 1.3333... = 1.333
+        assertThat(BaseballMath.ops(2, 0, 0, 3, 0, 2)).isEqualTo(1.333);
+    }
+
+    @Test
     @DisplayName("평균자책점은 잡은 아웃 수로 구하고, 아웃을 못 잡았으면 비워 둔다")
     void earnedRunAverage() {
         // when // then

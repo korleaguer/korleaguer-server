@@ -62,7 +62,7 @@ public class NewsPageFinder {
         List<PostingSummary.Headline> more = SameArticles.group(recent).stream()
                 .filter(g -> g.members().stream().noneMatch(a -> sameIds.contains(a.getId())))
                 .limit(MORE)
-                .map(g -> PostingSummary.Headline.of(g))
+                .map(PostingSummary.Headline::of)
                 .toList();
         return new NewsPageResponse(article.getId(), article.getSubject(), playerPhoto(article.getSubject()),
                 article.getTitle(), article.getTitleKo(), article.getUrl(), article.getPublisher(),

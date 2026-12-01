@@ -13,15 +13,13 @@ import com.korleaguer.domain.PlayerSeasonMetric;
 import com.korleaguer.domain.Role;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Duration;
@@ -34,11 +32,12 @@ import static org.assertj.core.api.Assertions.offset;
 /**
  * 따라잡기가 하루 한 번 MLB 안 위치와 시즌별 기록을 받는지 확인한다(샘플 모드, 이슈 #133).
  * 샘플 리그는 우리 선수의 2026 MLB 값과 지어낸 선수 240명씩이라 위치는 실제와 조금 다르다(실제 값은 LeaguePositionsTest 주석).
+ * 테스트마다 빈 DB에서 앱을 새로 띄운다(까닭은 PlayerMovesIngestTest 주석).
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:league-position-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+        "spring.datasource.url=jdbc:h2:mem:league-position-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class LeaguePositionIngestTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
@@ -76,7 +75,6 @@ class LeaguePositionIngestTest {
 
     @Test
     @DisplayName("앱을 켜면 MLB 안 위치를 저장하고 출전이 적으면 위치를 비운다")
-    @Order(1)
     void startupCatchUpStoresPositions() {
         // when // then
         PlayerLeaguePosition lee = position("이정후", PlayerSeasonMetric.Group.HITTING);
@@ -117,7 +115,6 @@ class LeaguePositionIngestTest {
 
     @Test
     @DisplayName("앱을 켜면 타자와 투수의 시즌별 성적과 지표를 저장한다")
-    @Order(2)
     void startupCatchUpStoresCareerSeasons() {
         // when // then
         long kim = players.findByNameKo("김하성").orElseThrow().getId();
@@ -149,7 +146,6 @@ class LeaguePositionIngestTest {
 
     @Test
     @DisplayName("같은 날 다시 돌면 MLB에 더 묻지 않는다")
-    @Order(3)
     void sameDayIsNotAskedAgain() {
         // given
         long before = client.requestCount();
@@ -161,7 +157,6 @@ class LeaguePositionIngestTest {
 
     @Test
     @DisplayName("다음 날 위치를 다시 받되 지난 시즌 지표는 또 묻지 않는다")
-    @Order(4)
     void nextDayAsksOnlyTheLeagueAndYearByYear() {
         // given
         clock.set(START.plus(Duration.ofDays(1)));
