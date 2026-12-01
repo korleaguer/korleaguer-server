@@ -1,5 +1,9 @@
 package com.korleaguer.ingest;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.korleaguer.config.DataMode;
 import com.korleaguer.config.NewsProperties;
 import com.korleaguer.config.RosterProperties;
@@ -14,9 +18,11 @@ import com.korleaguer.posting.Postings;
 import com.korleaguer.support.CommittedDbTest;
 import com.korleaguer.support.FakeHttp;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 
@@ -45,6 +51,8 @@ class NewsCollectorTest {
     @Autowired
     private NewsDestinationRepository destinations;
     private final PlayerRepository players = mock(PlayerRepository.class);
+    private final Logger collectorLog = (Logger) LoggerFactory.getLogger(NewsCollector.class);
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     /** 명단 선수(기본은 없음). 명단 선수 테스트에서 채운다 */
     private RosterProperties roster = new RosterProperties(List.of());
 
@@ -54,6 +62,13 @@ class NewsCollectorTest {
         articles.deleteAllInBatch();
         http.on(NEWS + "/robots.txt", ok("User-agent: *\nDisallow: /search\n"))
                 .on(MLB + "/robots.txt", ok("User-agent: *\nDisallow: /search\nCrawl-delay: 1\n"));
+        logs.start();
+        collectorLog.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        collectorLog.detachAppender(logs);
     }
 
     @Test
@@ -337,6 +352,75 @@ class NewsCollectorTest {
     }
 
     /** DB에 저장된 기사 전부(저장한 순) */
+    @Test
+    @DisplayName("피드가 24시간이 안 되게 비어 있으면 경고하지 않는다")
+    void shortlyEmptyFeedIsNotWarned() {
+        // given
+        http.on(NEWS + "/rss.xml", ok(rss()));
+        NewsCollector collector = collector(source("파이낸셜뉴스", NEWS + "/rss.xml"));
+
+        // when
+        collector.collect();
+        clock.advance(Duration.ofHours(24).minusMinutes(1));
+        collector.collect();
+
+        // then
+        assertThat(emptyFeedWarnings()).isZero();
+    }
+
+    @Test
+    @DisplayName("피드가 24시간 이어서 비면 한 번 경고하고, 다시 하루가 지나야 또 경고한다")
+    void feedEmptyForADayIsWarnedOncePerDay() {
+        // given
+        http.on(NEWS + "/rss.xml", ok(rss()));
+        NewsCollector collector = collector(source("파이낸셜뉴스", NEWS + "/rss.xml"));
+        collector.collect();
+
+        // when // then
+        clock.advance(Duration.ofHours(24));
+        collector.collect();
+        assertThat(emptyFeedWarnings()).isEqualTo(1);
+
+        // when // then
+        clock.advance(Duration.ofHours(24).minusMinutes(1));
+        collector.collect();
+        assertThat(emptyFeedWarnings()).isEqualTo(1);
+
+        // when // then
+        clock.advance(Duration.ofMinutes(1));
+        collector.collect();
+        assertThat(emptyFeedWarnings()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("빈 사이에 기사가 한 번 나오면 비어 있던 시간을 처음부터 다시 센다")
+    void itemsInBetweenRestartTheEmptyClock() {
+        // given
+        http.on(NEWS + "/rss.xml", ok(rss()),
+                ok(rss(item("다른 선수 FA 소식", NEWS + "/view/1", "Wed, 11 Nov 2026 21:00:00 +0900"))),
+                ok(rss()));
+        NewsCollector collector = collector(source("파이낸셜뉴스", NEWS + "/rss.xml"));
+
+        // when
+        collector.collect();
+        clock.advance(Duration.ofHours(12));
+        collector.collect();
+        clock.advance(Duration.ofHours(1));
+        collector.collect();
+        clock.advance(Duration.ofHours(23));
+        collector.collect();
+
+        // then
+        assertThat(emptyFeedWarnings()).isZero();
+    }
+
+    private long emptyFeedWarnings() {
+        return logs.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .filter(event -> event.getFormattedMessage().contains("no items in the feed"))
+                .count();
+    }
+
     private List<NewsArticle> saved() {
         return articles.findAll(Sort.by("id"));
     }
