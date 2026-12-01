@@ -59,13 +59,19 @@ class NewsArticleTest {
     }
 
     @Test
-    @DisplayName("받은 값이 모두 없으면 아무것도 채우지 않았다고 알린다")
-    void nothingGivenFillsNothing() {
+    @DisplayName("받은 값이 모두 없으면 있던 첫머리와 사진을 지우지 않고 채운 것이 없다고 알린다")
+    void nothingGivenKeepsExistingValues() {
         // given
         NewsArticle article = article();
+        article.fillIfEmpty("처음 받은 첫머리", "https://img.example.kr/first.jpg");
 
-        // when // then
-        assertThat(article.fillIfEmpty(null, null)).isFalse();
+        // when
+        boolean filled = article.fillIfEmpty(null, null);
+
+        // then
+        assertThat(filled).isFalse();
+        assertThat(article.getLeadText()).isEqualTo("처음 받은 첫머리");
+        assertThat(article.getImageUrl()).isEqualTo("https://img.example.kr/first.jpg");
     }
 
     @Test
