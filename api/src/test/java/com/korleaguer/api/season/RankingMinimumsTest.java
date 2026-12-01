@@ -3,6 +3,8 @@ package com.korleaguer.api.season;
 import com.korleaguer.domain.Batting;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,6 +42,56 @@ class RankingMinimumsTest {
         assertThat(RankingMinimums.of(25).minPlateAppearances()).isEqualTo(13);
     }
 
+    @ParameterizedTest(name = "{0}경기를 치렀을 때 {1}타석인 타자는 순위에 {2}")
+    @CsvSource({
+            // 162경기면 기준이 81타석이다
+            "162, 81, 든다",
+            "162, 80, 빠진다",
+            // 20경기까지는 최소값 10타석이 기준이다(20 × 0.5 = 10)
+            "20, 10, 든다",
+            "20, 9, 빠진다",
+            // 21경기부터는 경기 수 비율(21 × 0.5 = 10.5를 올림)이 최소값보다 커서 11타석이 기준이다
+            "21, 11, 든다",
+            "21, 10, 빠진다"
+    })
+    @DisplayName("타자는 기준 타석을 채우면 순위에 들고 하나 모자라면 빠진다")
+    void hitterQualifiesFromTheMinimumPlateAppearances(int teamGames, int plateAppearances, String result) {
+        // given
+        RankingMinimums minimums = RankingMinimums.of(teamGames);
+        HitterSeason hitter = hitterWithPlateAppearances(plateAppearances);
+
+        // when
+        boolean qualifies = minimums.qualifies(hitter);
+
+        // then
+        assertThat(qualifies).isEqualTo(result.equals("든다"));
+    }
+
+    @ParameterizedTest(name = "{0}경기를 치렀을 때 {1}아웃을 잡은 투수는 순위에 {2}")
+    @CsvSource({
+            // 162경기면 기준이 98아웃(32⅔이닝)이다
+            "162, 98, 든다",
+            "162, 97, 빠진다",
+            // 25경기까지는 최소값 15아웃이 기준이다(25 × 0.6 = 15)
+            "25, 15, 든다",
+            "25, 14, 빠진다",
+            // 26경기부터는 경기 수 비율(26 × 0.6 = 15.6을 올림)이 최소값보다 커서 16아웃이 기준이다
+            "26, 16, 든다",
+            "26, 15, 빠진다"
+    })
+    @DisplayName("투수는 기준 아웃을 채우면 순위에 들고 하나 모자라면 빠진다")
+    void pitcherQualifiesFromTheMinimumOuts(int teamGames, int outs, String result) {
+        // given
+        RankingMinimums minimums = RankingMinimums.of(teamGames);
+        PitcherSeason pitcher = pitcherWithOuts(outs);
+
+        // when
+        boolean qualifies = minimums.qualifies(pitcher);
+
+        // then
+        assertThat(qualifies).isEqualTo(result.equals("든다"));
+    }
+
     @Test
     @DisplayName("타석은 받은 값을 쓰고, 없으면 타수·볼넷·몸에 맞는 공·희생플라이로 계산한다")
     void plateAppearancesFallBackToComputedValue() {
@@ -52,5 +104,23 @@ class RankingMinimumsTest {
         // when // then
         assertThat(known.plateAppearancesOrComputed()).isEqualTo(6);
         assertThat(unknown.plateAppearancesOrComputed()).isEqualTo(6);
+    }
+
+    /** 순위 기준은 타석만 본다. 나머지 칸은 기준과 상관없는 값이다. */
+    private static HitterSeason hitterWithPlateAppearances(int plateAppearances) {
+        return new HitterSeason(1L, "타자", null, null, null, null,
+                /* games */ 30, /* minorGames */ 0, /* mainlyMinors */ false,
+                plateAppearances, /* atBats */ 0, /* hits */ 0, /* doubles */ 0, /* homeRuns */ 0, /* rbi */ 0,
+                /* walks */ 0, /* strikeouts */ 0, /* stolenBases */ 0,
+                /* avg */ null, /* obp */ null, /* slg */ null, /* ops */ null, /* levelKo */ null);
+    }
+
+    /** 순위 기준은 아웃만 본다. 나머지 칸은 기준과 상관없는 값이다. */
+    private static PitcherSeason pitcherWithOuts(int outs) {
+        return new PitcherSeason(2L, "투수", null, null, null, null,
+                /* games */ 30, /* minorGames */ 0, /* mainlyMinors */ false,
+                outs, /* inningsText */ "", /* era */ null,
+                /* wins */ 0, /* losses */ 0, /* saves */ 0, /* strikeouts */ 0, /* walks */ 0, /* hitsAllowed */ 0,
+                /* levelKo */ null);
     }
 }
