@@ -356,7 +356,7 @@ class NewsEnricherTest {
         String kr = "https://kr.example.kr";
         NewsArticle article = articles.save(new NewsArticle("노시환", kr + "/article/1", "k", "노시환, 메츠 관심…\"3루 보강 후보\"",
                 "MLB Trade Rumors", Instant.parse("2026-11-10T20:40:00Z"), NOV_11));
-        article.setImageUrl("https://img.example.kr/feed.jpg");
+        article.fillIfEmpty(null, "https://img.example.kr/feed.jpg");
         articles.save(article);
         http.on(kr + "/robots.txt", ok("User-agent: *\nAllow: /\n"))
                 .on(kr + "/article/1", ok("<meta property=\"og:image\" content=\"https://img.example.kr/og.jpg\">"

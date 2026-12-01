@@ -21,7 +21,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -30,7 +29,7 @@ import java.util.function.Supplier;
  * - 실행마다 ingest_log에 한 줄을 남긴다(requestsUsed = MLB 요청 수). 끝나면 응답에 나오는 데이터를 실제로 바꿨을 때만
  *   홈·선수·내 선수 응답 캐시를 비운다(ResponseCaches. 같은 내용을 다시 받았으면 그대로 둔다).
  *   스케줄 실행(SCHEDULED)이 MLB를 한 번도 부르지 않았고 하이라이트 제목도 옮기지 않았으면 줄을 남기지 않는다.
- * - 한 번에 하나만 돈다. 이미 도는 중이면 IngestAlreadyRunningException을 던진다.
+ * - 한 번에 하나만 돈다(IngestLock). 이미 도는 중이면 IngestAlreadyRunningException을 던진다.
  * - 단계마다 받은 것을 저장한다. MLB가 403/429로 거절하면 그 실행의 남은 단계는 건너뛰고 BLOCKED로 끝난다.
  * - mlb와 sample이 같은 코드를 탄다(MlbClient 구현만 다르다).
  * - 시즌은 단계가 돌 때 CurrentSeason에 묻는다(개막일이 지나면 다시 띄우지 않아도 새 시즌을 받는다).
@@ -71,7 +70,7 @@ public class IngestService {
     private final CurrentSeason currentSeason;
     private final ResponseCaches responseCaches;
     private final Clock clock;
-    private final ReentrantLock lock = new ReentrantLock();
+    private final IngestLock ingestLock;
 
     public IngestService(MlbClient client, PlayerWriter writer, PlayerRefresher playerRefresher,
                          SeasonDatesRefresher seasonDatesRefresher, SeasonMetricRefresher seasonMetricRefresher,
@@ -80,7 +79,7 @@ public class IngestService {
                          GameDetailIngest gameDetailIngest, HighlightTitleIngest highlightTitleIngest,
                          SharedYearByYear yearByYear, PlayerRepository players, PlayerSeasonRepository seasons,
                          IngestLogRepository ingestLogs, RosterProperties roster, CurrentSeason currentSeason,
-                         ResponseCaches responseCaches, Clock clock) {
+                         ResponseCaches responseCaches, Clock clock, IngestLock ingestLock) {
         this.client = client;
         this.writer = writer;
         this.playerRefresher = playerRefresher;
@@ -100,6 +99,7 @@ public class IngestService {
         this.currentSeason = currentSeason;
         this.responseCaches = responseCaches;
         this.clock = clock;
+        this.ingestLock = ingestLock;
     }
 
     /** 명단 선수를 만들고, 프로필·지금 팀·단계·이동 기록을 오늘 이미 받았어도 다시 받는다. */
@@ -210,9 +210,7 @@ public class IngestService {
      * 단계들이 함께 쓴 선수 시즌별 기록(SharedYearByYear)은 끝날 때 버린다.
      */
     private IngestLog run(IngestKind kind, Consumer<List<Supplier<String>>> plan) {
-        if (!lock.tryLock()) {
-            throw new IngestAlreadyRunningException();
-        }
+        ingestLock.acquire();
         try {
             IngestLog entry = ingestLogs.save(IngestLog.start(kind, clock.instant()));
             long requestsBefore = client.requestCount();
@@ -251,7 +249,7 @@ public class IngestService {
             return ingestLogs.save(entry);
         } finally {
             yearByYear.clear();
-            lock.unlock();
+            ingestLock.release();
             // 이번 수집이 응답에 나오는 데이터를 바꿨으면 캐시를 비운다. 잠금을 푼 뒤에 해서 다음 수집을 붙잡지 않는다.
             responseCaches.clearIfDataChanged("수집 " + kind);
         }

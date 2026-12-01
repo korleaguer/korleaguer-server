@@ -135,8 +135,7 @@ class NewsArticleRepositoryTest {
 
     private void preview(String url, String lead, String image) {
         NewsArticle article = saved("노시환", url, SINCE.plusSeconds(3600));
-        article.setLeadText(lead);
-        article.setImageUrl(image);
+        article.fillIfEmpty(lead, image);
         news.save(article);
     }
 
