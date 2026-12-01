@@ -1,5 +1,7 @@
 package com.korleaguer.api.season;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.api.game.GameBatting;
 import com.korleaguer.api.game.GamePitching;
 
@@ -24,7 +26,6 @@ import com.korleaguer.support.MlbTime;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -40,7 +41,6 @@ import java.util.function.Function;
  */
 public final class MinorRecords {
 
-    private static final ZoneOffset KST = ZoneOffset.ofHours(9);
     // 마이너 경기의 한국 시각을 어림할 때 쓰는 시각(미국 저녁 경기 = 한국 다음 날 아침)
     private static final LocalTime ASSUMED_KST_TIME = LocalTime.of(8, 0);
     // 승패가 아직 나지 않은 상태(경기 전·연기·취소·경기 중·지연·중단). 이때는 경기별 기록의 승패도 쓰지 않는다
@@ -205,7 +205,7 @@ public final class MinorRecords {
     public static OffsetDateTime startTimeKst(MinorGameLog game) {
         MinorGameSchedule schedule = game.getSchedule();
         return schedule != null && schedule.startTimeUtc() != null ? KoreanTime.toKst(schedule.startTimeUtc())
-                : OffsetDateTime.of(game.getGameDate().plusDays(1), ASSUMED_KST_TIME, KST);
+                : game.getGameDate().plusDays(1).atTime(ASSUMED_KST_TIME).atZone(KoreanTime.SEOUL).toOffsetDateTime();
     }
 
     /**
@@ -268,9 +268,5 @@ public final class MinorRecords {
 
     private static <T> int sum(List<T> lines, Function<T, Integer> field) {
         return lines.stream().map(field).filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }

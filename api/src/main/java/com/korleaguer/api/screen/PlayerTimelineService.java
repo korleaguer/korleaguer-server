@@ -1,5 +1,7 @@
 package com.korleaguer.api.screen;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.api.player.MoveEntry;
 
 import com.korleaguer.api.BadRequestException;
@@ -214,13 +216,13 @@ public class PlayerTimelineService {
                 ? MinorRecords.levelKo(MinorRecords.singleLevelOf(input.minors().stream().map(GameDay::level).toList()))
                 : null;
         if (pitcher) {
-            int outs = games.stream().mapToInt(g -> SeasonReports.orZero(g.pitching().pitchingOuts())).sum();
-            int earnedRuns = games.stream().mapToInt(g -> SeasonReports.orZero(g.pitching().earnedRuns())).sum();
+            int outs = games.stream().mapToInt(g -> orZero(g.pitching().pitchingOuts())).sum();
+            int earnedRuns = games.stream().mapToInt(g -> orZero(g.pitching().earnedRuns())).sum();
             return new Stat(report.level(), levelKo, games.size(), null, null, report.eraPlus(),
                     BaseballMath.era(earnedRuns, outs));
         }
-        int hits = games.stream().mapToInt(g -> SeasonReports.orZero(g.batting().hits())).sum();
-        int atBats = games.stream().mapToInt(g -> SeasonReports.orZero(g.batting().atBats())).sum();
+        int hits = games.stream().mapToInt(g -> orZero(g.batting().hits())).sum();
+        int atBats = games.stream().mapToInt(g -> orZero(g.batting().atBats())).sum();
         return new Stat(report.level(), levelKo, games.size(), report.wrcPlus(), BaseballMath.avg(hits, atBats), null,
                 null);
     }

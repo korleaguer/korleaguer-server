@@ -1,5 +1,7 @@
 package com.korleaguer.ingest;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.client.MlbApiException;
 import com.korleaguer.client.MlbBlockedException;
 import com.korleaguer.client.MlbClient;
@@ -179,10 +181,6 @@ public class SeasonMetricRefresher {
         boolean anyWar = used.stream().anyMatch(s -> s.stat().war() != null);
         double war = used.stream().mapToDouble(s -> s.stat().war() == null ? 0 : s.stat().war()).sum();
         return new SeasonStatWriter.SeasonMetrics(null, null, anyWar ? war : null);
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 
     /** 한 시즌 메이저 합계. 타자는 타석만, 투수는 아웃 수·선발만 있다. */

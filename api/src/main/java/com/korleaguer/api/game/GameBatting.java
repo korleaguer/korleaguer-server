@@ -1,5 +1,7 @@
 package com.korleaguer.api.game;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.domain.Batting;
 import org.jspecify.annotations.Nullable;
 
@@ -30,9 +32,5 @@ public record GameBatting(
         return new GameBatting(orZero(b.atBats()), orZero(b.hits()), orZero(b.homeRuns()), orZero(b.rbi()),
                 orZero(b.walks()), orZero(b.stolenBases()), b.doubles(), b.triples(), b.hitByPitch(), b.sacFlies(),
                 b.plateAppearances(), b.strikeouts());
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }

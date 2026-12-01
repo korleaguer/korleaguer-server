@@ -1,5 +1,7 @@
 package com.korleaguer.ingest;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.client.MlbApiException;
 import com.korleaguer.client.MlbBlockedException;
 import com.korleaguer.client.MlbClient;
@@ -195,9 +197,5 @@ public class LeagueAverageRefresher {
 
     private static List<MlbStat> stats(List<MlbGameLogSplit> splits) {
         return splits == null ? List.of() : splits.stream().map(MlbGameLogSplit::stat).filter(Objects::nonNull).toList();
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }

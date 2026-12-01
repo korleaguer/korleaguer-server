@@ -1,5 +1,7 @@
 package com.korleaguer.api.season;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.api.season.SeasonReports.GameDay;
 import com.korleaguer.domain.Role;
 
@@ -121,7 +123,7 @@ final class SeasonRates {
             int gameOuts = game.pitching().pitchingOuts();
             outsByStage.merge(minors ? game.level() : LeagueEnv.MLB, gameOuts, Integer::sum);
             outs += gameOuts;
-            earnedRuns += SeasonReports.orZero(game.pitching().earnedRuns());
+            earnedRuns += orZero(game.pitching().earnedRuns());
         }
         if (outs < MIN_OUTS) {
             return null;

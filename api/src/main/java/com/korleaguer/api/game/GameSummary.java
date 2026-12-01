@@ -1,5 +1,7 @@
 package com.korleaguer.api.game;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.domain.Batting;
 import com.korleaguer.domain.Pitching;
 import com.korleaguer.domain.Role;
@@ -105,9 +107,5 @@ public final class GameSummary {
         if (orZero(value) > 0) {
             parts.add(value + label);
         }
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }

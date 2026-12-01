@@ -1,5 +1,7 @@
 package com.korleaguer.ingest;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.client.MlbSeasonSplit;
 import com.korleaguer.domain.PlayerLeaguePosition;
 import com.korleaguer.support.BaseballMath;
@@ -155,9 +157,5 @@ final class LeaguePositions {
             return null;
         }
         return (a == null ? 0 : a) + (b == null ? 0 : b);
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }

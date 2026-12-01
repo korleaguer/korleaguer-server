@@ -98,6 +98,11 @@ public final class BaseballMath {
         return denominator == 0 ? null : (double) numerator / denominator;
     }
 
+    /** 기록 칸이 비었으면(null) 0으로 센다. MLB가 그 칸을 주지 않은 경기도 합계와 계산에 0으로 넣는다. */
+    public static int orZero(Integer value) {
+        return value == null ? 0 : value;
+    }
+
     /** 소수 scale자리로 반올림(0.5는 올림). null이면 null */
     public static Double round(Double value, int scale) {
         if (value == null) {

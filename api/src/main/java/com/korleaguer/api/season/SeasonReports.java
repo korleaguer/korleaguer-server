@@ -1,5 +1,7 @@
 package com.korleaguer.api.season;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.api.player.MinorTeamNames;
 
 import com.korleaguer.api.player.MoveLabels;
@@ -651,9 +653,5 @@ public final class SeasonReports {
 
     private static int sum(List<GameDay> games, Function<Batting, Integer> field) {
         return games.stream().filter(g -> g.batting() != null).mapToInt(g -> orZero(field.apply(g.batting()))).sum();
-    }
-
-    public static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }

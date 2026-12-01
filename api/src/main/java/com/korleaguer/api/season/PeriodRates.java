@@ -1,5 +1,7 @@
 package com.korleaguer.api.season;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.Batting;
 import com.korleaguer.domain.Pitching;
@@ -81,9 +83,5 @@ public final class PeriodRates {
 
     private static double clamp(double value) {
         return Math.max(0, Math.min(CAP, value));
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 }
