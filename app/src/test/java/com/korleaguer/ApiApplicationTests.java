@@ -1,5 +1,6 @@
 package com.korleaguer;
 
+import com.korleaguer.config.NewsProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,8 @@ class ApiApplicationTests {
 
 	@Autowired
 	private CacheManager cacheManager;
+	@Autowired
+	private NewsProperties newsProperties;
 
 	@Test
 	@DisplayName("테스트 설정으로 앱이 오류 없이 뜬다")
@@ -30,6 +33,13 @@ class ApiApplicationTests {
 		// when // then
 		assertThat(cacheManager).isInstanceOf(CaffeineCacheManager.class);
 		assertThat(cacheManager.getCacheNames()).contains("home", "player", "my", "card");
+	}
+
+	@Test
+	@DisplayName("기사 요약에 쓰는 AI 모델 이름을 설정 파일에서 읽는다")
+	void summaryModelComesFromTheSettingsFile() {
+		// when // then
+		assertThat(newsProperties.summaryModel()).isEqualTo("claude-haiku-5-5");
 	}
 
 }
