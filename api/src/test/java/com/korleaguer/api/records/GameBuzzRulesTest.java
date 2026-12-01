@@ -14,17 +14,22 @@ class GameBuzzRulesTest {
 
     private static long nextId = 1;
 
-    /** 타격 경기: 타수·안타·홈런·타점·볼넷·도루·루타 */
-    private static GameBuzzRules.Game bat(int ab, int h, int hr, int rbi, int bb, int sb, int tb) {
-        return new GameBuzzRules.Game(nextId++, true, ab, h, hr, rbi, bb, sb, tb, false);
-    }
-
     private static GameBuzzRules.Game plain() {
-        return bat(4, 1, 0, 0, 0, 0, 1);
+        return GameLine.atBats(4).hits(1).totalBases(1).build();
     }
 
     private static GameBuzzRules.Game hitless() {
-        return bat(4, 0, 0, 0, 0, 0, 0);
+        return GameLine.atBats(4).build();
+    }
+
+    /** 홈런 하나가 유일한 안타인 경기 */
+    private static GameBuzzRules.Game oneHomeRun() {
+        return GameLine.atBats(4).hits(1).homeRuns(1).rbi(1).totalBases(4).build();
+    }
+
+    /** 타석에는 서지 않고 등판만 한 경기 */
+    private static GameBuzzRules.Game outing(long gameId) {
+        return new GameBuzzRules.Game(gameId, false, 0, 0, 0, 0, 0, 0, 0, true);
     }
 
     private static List<GameBuzzRules.Game> season(int games, GameBuzzRules.Game last) {
@@ -45,7 +50,8 @@ class GameBuzzRulesTest {
     void debutSeasonFirstHomeRunIsMajorFirst() {
         // when
         // 송성문 7/2: 데뷔 시즌, 앞 경기에 홈런 없음
-        Optional<GameBuzz> buzz = find(season(30, bat(4, 2, 1, 1, 0, 0, 5)), false, true);
+        GameBuzzRules.Game twoHits = GameLine.atBats(4).hits(2).homeRuns(1).rbi(1).totalBases(5).build();
+        Optional<GameBuzz> buzz = find(season(30, twoHits), false, true);
 
         // then
         assertThat(buzz).get().satisfies(b -> {
@@ -59,7 +65,7 @@ class GameBuzzRulesTest {
     @DisplayName("데뷔 시즌이 아니면 그해 첫 홈런을 올 시즌 첫 홈런이라고 알린다")
     void veteranFirstHomeRunIsSeasonFirst() {
         // when // then
-        assertThat(find(season(10, bat(4, 1, 1, 1, 0, 0, 4)), false, false)).get()
+        assertThat(find(season(10, oneHomeRun()), false, false)).get()
                 .extracting(GameBuzz::text).isEqualTo("올 시즌 첫 홈런");
     }
 
@@ -67,8 +73,8 @@ class GameBuzzRulesTest {
     @DisplayName("시즌 두 번째 홈런에는 화제 문구가 없다")
     void secondHomeRunHasNoFirstBuzz() {
         // given
-        List<GameBuzzRules.Game> games = new ArrayList<>(season(5, bat(4, 1, 1, 1, 0, 0, 4)));
-        games.add(bat(4, 1, 1, 1, 0, 0, 4));
+        List<GameBuzzRules.Game> games = new ArrayList<>(season(5, oneHomeRun()));
+        games.add(oneHomeRun());
 
         // when // then
         assertThat(find(games, false, false)).isEmpty();
@@ -78,7 +84,8 @@ class GameBuzzRulesTest {
     @DisplayName("첫 안타는 데뷔 시즌에만 메이저 첫 안타라고 알린다")
     void firstHitOnlyForDebutSeason() {
         // given
-        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(hitless(), hitless(), bat(4, 1, 0, 1, 0, 1, 1)));
+        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(hitless(), hitless(),
+                GameLine.atBats(4).hits(1).rbi(1).stolenBases(1).totalBases(1).build()));
 
         // when // then
         assertThat(find(games, false, true)).get().satisfies(b -> {
@@ -92,13 +99,12 @@ class GameBuzzRulesTest {
     @DisplayName("첫 등판은 데뷔 시즌에만 알리고 두 번째 등판에는 문구가 없다")
     void pitcherFirstOutingOnlyForDebutSeason() {
         // given
-        GameBuzzRules.Game outing = new GameBuzzRules.Game(1, false, 0, 0, 0, 0, 0, 0, 0, true);
+        GameBuzzRules.Game outing = outing(1);
 
         // when // then
         assertThat(find(List.of(outing), true, true)).get().extracting(GameBuzz::text).isEqualTo("메이저 첫 등판");
         assertThat(find(List.of(outing), true, false)).isEmpty();
-        assertThat(find(List.of(outing, new GameBuzzRules.Game(2, false, 0, 0, 0, 0, 0, 0, 0, true)), true, true))
-                .isEmpty();
+        assertThat(find(List.of(outing, outing(2)), true, true)).isEmpty();
     }
 
     @Test
@@ -132,7 +138,7 @@ class GameBuzzRulesTest {
         for (int i = 0; i < 4; i++) {
             games.add(plain());
         }
-        games.add(bat(0, 0, 0, 0, 2, 0, 0));
+        games.add(GameLine.atBats(0).walks(2).build());
         games.add(plain());
 
         // when // then
@@ -140,7 +146,7 @@ class GameBuzzRulesTest {
 
         // given
         // 안타 없는 마지막 경기에는 문구가 없다
-        games.add(bat(0, 0, 0, 0, 1, 0, 0));
+        games.add(GameLine.atBats(0).walks(1).build());
 
         // when // then
         assertThat(find(games, false, false)).isEmpty();
@@ -150,10 +156,10 @@ class GameBuzzRulesTest {
     @DisplayName("앞선 경기가 10개 이상이고 활약이 모두보다 커야 시즌 최고로 알린다")
     void seasonBestNeedsTenGamesAndBeatingAllBefore() {
         // given
-        // 이정후 8/4: 2홈런 3안타 3타점 도루 1 = 루타 9 + 타점 3 + 도루 1 = 13점
-        GameBuzzRules.Game big = bat(5, 3, 2, 3, 0, 1, 9);
+        // 이정후 8/4: 루타 9 + 타점 3 + 도루 1 = 13점
+        GameBuzzRules.Game big = GameLine.atBats(5).hits(3).homeRuns(2).rbi(3).stolenBases(1).totalBases(9).build();
         // 앞 홈런이 이미 있어야 '첫 홈런'이 아니다
-        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(bat(4, 1, 1, 1, 0, 0, 4)));
+        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(oneHomeRun()));
         games.addAll(season(12, big));
 
         // when // then
@@ -164,7 +170,7 @@ class GameBuzzRulesTest {
 
         // given
         // 9경기뿐이면 아직 비교하지 않는다
-        List<GameBuzzRules.Game> early = new ArrayList<>(List.of(bat(4, 1, 1, 1, 0, 0, 4)));
+        List<GameBuzzRules.Game> early = new ArrayList<>(List.of(oneHomeRun()));
         early.addAll(season(8, big));
 
         // when // then
@@ -172,7 +178,8 @@ class GameBuzzRulesTest {
 
         // given
         // 앞에 더 큰 경기가 있으면 아니다
-        List<GameBuzzRules.Game> beaten = new ArrayList<>(List.of(bat(5, 4, 2, 4, 0, 0, 10)));
+        GameBuzzRules.Game bigger = GameLine.atBats(5).hits(4).homeRuns(2).rbi(4).totalBases(10).build();
+        List<GameBuzzRules.Game> beaten = new ArrayList<>(List.of(bigger));
         beaten.addAll(season(12, big));
 
         // when // then
@@ -184,8 +191,8 @@ class GameBuzzRulesTest {
     void weakSeasonBestIsNotBuzz() {
         // given
         // 시즌 최고가 5점뿐이면 화제로 말하지 않는다
-        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(bat(4, 1, 1, 1, 0, 0, 4)));
-        games.addAll(season(12, bat(4, 1, 1, 1, 0, 0, 4)));
+        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(oneHomeRun()));
+        games.addAll(season(12, oneHomeRun()));
 
         // when // then
         // 마지막 경기 점수 5 = 루타 4 + 타점 1이라 6 미만이고, 홈런도 처음이 아니다
@@ -197,19 +204,21 @@ class GameBuzzRulesTest {
     void seasonBestChangesExactlyAtTheBars() {
         // given
         // 홈런 없는 경기라 '첫 홈런'과 겹치지 않는다. 루타 4 + 타점 2 = 6점
-        GameBuzzRules.Game six = bat(4, 3, 0, 2, 0, 0, 4);
+        GameBuzzRules.Game six = GameLine.atBats(4).hits(3).rbi(2).totalBases(4).build();
 
         // when // then
         assertThat(find(season(10, six), false, false)).get().extracting(GameBuzz::kind)
                 .isEqualTo(GameBuzz.Kind.SEASON_BEST);
         // 루타 4 + 타점 1 + 볼넷 1(0.5) = 5.5점
-        assertThat(find(season(10, bat(4, 3, 0, 1, 1, 0, 4)), false, false)).isEmpty();
+        GameBuzzRules.Game fiveAndHalf = GameLine.atBats(4).hits(3).rbi(1).walks(1).totalBases(4).build();
+        assertThat(find(season(10, fiveAndHalf), false, false)).isEmpty();
         // 앞 경기가 9개면 아직 비교하지 않는다
         assertThat(find(season(9, six), false, false)).isEmpty();
 
         // given
         // 앞에 같은 점수가 있으면 최고가 아니다
-        List<GameBuzzRules.Game> tied = new ArrayList<>(List.of(bat(4, 3, 0, 2, 0, 0, 4)));
+        GameBuzzRules.Game sameScore = GameLine.atBats(4).hits(3).rbi(2).totalBases(4).build();
+        List<GameBuzzRules.Game> tied = new ArrayList<>(List.of(sameScore));
         tied.addAll(season(10, six));
 
         // when // then
@@ -221,8 +230,8 @@ class GameBuzzRulesTest {
     void ordinaryDayHasNoBuzz() {
         // given
         // 2안타를 쳤지만 연속도 최고도 처음도 아님
-        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(bat(4, 1, 1, 1, 0, 0, 4)));
-        games.addAll(season(20, bat(4, 2, 0, 1, 0, 0, 2)));
+        List<GameBuzzRules.Game> games = new ArrayList<>(List.of(oneHomeRun()));
+        games.addAll(season(20, GameLine.atBats(4).hits(2).rbi(1).totalBases(2).build()));
 
         // when // then
         assertThat(find(games, false, false)).isEmpty();
@@ -237,7 +246,7 @@ class GameBuzzRulesTest {
         for (int i = 0; i < 4; i++) {
             games.add(plain());
         }
-        games.add(bat(4, 1, 1, 1, 0, 0, 4));
+        games.add(oneHomeRun());
 
         // when // then
         assertThat(find(games, false, false)).get().extracting(GameBuzz::kind).isEqualTo(GameBuzz.Kind.FIRST);
@@ -267,5 +276,63 @@ class GameBuzzRulesTest {
 
         // when // then
         assertThat(GameBuzzFinder.passedText(saves)).isEqualTo("한국인 통산 세이브 오승환(42세이브) 넘음");
+    }
+
+    /**
+     * 테스트용 타격 경기. 숫자 일곱 개를 늘어놓지 않고 쓰는 칸의 이름만 적는다: {@code GameLine.atBats(4).hits(2).build()}.
+     * 적지 않은 칸은 0이다. 루타는 2루타·3루타를 알 수 없어 계산하지 않고 적은 값을 그대로 쓴다. 경기 번호는 차례로 붙인다.
+     */
+    private static final class GameLine {
+
+        private final int atBats;
+        private int hits;
+        private int homeRuns;
+        private int rbi;
+        private int walks;
+        private int stolenBases;
+        private int totalBases;
+
+        private GameLine(int atBats) {
+            this.atBats = atBats;
+        }
+
+        static GameLine atBats(int atBats) {
+            return new GameLine(atBats);
+        }
+
+        GameLine hits(int hits) {
+            this.hits = hits;
+            return this;
+        }
+
+        GameLine homeRuns(int homeRuns) {
+            this.homeRuns = homeRuns;
+            return this;
+        }
+
+        GameLine rbi(int rbi) {
+            this.rbi = rbi;
+            return this;
+        }
+
+        GameLine walks(int walks) {
+            this.walks = walks;
+            return this;
+        }
+
+        GameLine stolenBases(int stolenBases) {
+            this.stolenBases = stolenBases;
+            return this;
+        }
+
+        GameLine totalBases(int totalBases) {
+            this.totalBases = totalBases;
+            return this;
+        }
+
+        GameBuzzRules.Game build() {
+            return new GameBuzzRules.Game(nextId++, true, atBats, hits, homeRuns, rbi, walks, stolenBases, totalBases,
+                    false);
+        }
     }
 }
