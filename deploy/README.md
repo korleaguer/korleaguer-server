@@ -1,11 +1,12 @@
 # 코리거 배포(서버: pigeon.ddns.net)
 
 develop에 PR이 병합되면 GitHub Actions가 테스트하고 Docker 이미지를 만들어 GHCR(GitHub 이미지 저장소)에 올리고,
-SSH로 서버에 접속해 새 이미지로 바꾼다(지속 배포, 사람이 '배포'를 누르지 않는다). 서버는 이 폴더의 `compose.yaml`로 4개 컨테이너를 띄운다.
+SSH로 서버에 접속해 새 이미지로 바꾼다(지속 배포, 사람이 '배포'를 누르지 않는다). 서버는 이 폴더의 `compose.yaml`로 컨테이너를 띄운다(웹·API·DB·Caddy, 로그를 모으는 VictoriaLogs·수집기).
 
 ```
 인터넷 ─80/443→ caddy(HTTPS 인증서 자동) → web(Next.js) → api(Spring Boot) → mysql(MySQL 8.4)
                                                             api·mysql은 밖으로 포트를 열지 않는다
+컨테이너 로그·접근 기록 → otel-collector(수집기) → victorialogs(로그 저장·검색, 서버 127.0.0.1에만 연다)
 ```
 
 - **배포 시작:** 저장소마다 develop 병합(푸시). 문서·테스트만 바뀐 푸시는 건너뛴다. API는 `korleaguer-server`, 웹은 `korleaguer-web`에서 따로 나간다.
@@ -120,8 +121,11 @@ sudo -iu deploy
 cd /srv/korleaguer
 docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}'   # 멈춘 옛 자리까지 보려면 docker ps -a
 grep -E '_LIVE=|_TAG=' .env                               # 지금 받는 자리와 태그
-docker logs -f korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2)
+docker logs -f korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2) | jq -R -r 'fromjson? | .["@timestamp"] + " " + .log.level + " " + .message'   # API 로그는 JSON(아래 '로그 모아 보기'). JSON이 아닌 줄은 건너뛴다
+ls -lt container-logs | head                             # 지난 컨테이너의 로그(아래)
 ```
+
+- **지난 로그:** 컨테이너를 새로 만들면 그 Docker 로그도 지워진다. 그래서 배포 스크립트가 쉬던 자리를 새로 만들거나 실패한 새 자리를 지우기 직전에 그 로그를 `/srv/korleaguer/container-logs/<컨테이너>-<옮긴 날>.log`로 옮겨 둔다(2026-12부터, 줄마다 시각이 붙는다). 30일이 지난 파일은 배포 때 지운다(`KORLEAGUER_LOG_KEEP_DAYS`). 예: `grep -h '"level":"ERROR"' container-logs/korleaguer-api-*.log | tail`(2026-12-02부터 API 로그는 JSON이다). 여러 날을 찾을 때는 아래 '로그 모아 보기'가 편하다
 
 ## 블루-그린(자리 둘)
 
@@ -159,7 +163,7 @@ scp deploy/korleaguer-deploy deploy/korleaguer-backup 내계정@pigeon.ddns.net:
 
 (누구나 쓸 수 있는 `/tmp` 대신 내 홈 폴더를 거친다.) 관리용 계정(아래)이 있으면 Claude Code가 `ssh korleaguer-admin`으로 같은 일을 한다.
 
-`compose.yaml`·`Caddyfile`을 고쳤으면 `server-setup.sh`를 다시 실행한다(위 "처음 한 번"의 2번). Caddyfile만 바꿨으면 `docker exec korleaguer-caddy caddy reload --config /etc/caddy/Caddyfile`로 바로 읽힌다.
+`compose.yaml`·`Caddyfile`·`otelcol.yaml`을 고쳤으면 `server-setup.sh`를 다시 실행한다(위 "처음 한 번"의 2번). Caddyfile만 바꿨으면 `docker exec korleaguer-caddy caddy reload --config /etc/caddy/Caddyfile`로 바로 읽힌다.
 
 **예전 방식(서비스 `web`·`api`, 숫자 붙는 컨테이너)에서 블루-그린으로 옮기기(2026-11, 한 번만):** 이 폴더를 서버에 복사하고 `sudo bash korleaguer-migrate-blue-green`. 배포 잠금을 잡고 새 파일을 설치한 뒤 caddy·mysql을 새 이름으로 다시 만들고(caddy 몇 초·mysql 수십 초 끊김), 지금 버전 그대로 웹 → API를 새 방식으로 다시 배포한다. 다시 실행해도 된다.
 
@@ -194,6 +198,19 @@ gunzip -c backups/korleaguer-…-before-sha-1a2b3c4.sql.gz \
 
 백업은 서버 안에만 있으니 외장 디스크·클라우드로도 복사해 두는 것을 권한다.
 
+## 느린 쿼리 보기
+
+MySQL은 0.2초 넘게 걸린 쿼리를 볼륨 안 `/var/lib/mysql/slow.log`에 남긴다. 설정은 `compose.yaml`의 mysql `command`다.
+
+```bash
+sudo -iu deploy
+cd /srv/korleaguer
+docker compose exec mysql tail -n 50 /var/lib/mysql/slow.log
+docker compose exec mysql sh -c ': > /var/lib/mysql/slow.log'   # 비우기(파일을 굴리지 않으므로 커지면 비운다)
+```
+
+쿼리 종류별 횟수·시간은 `performance_schema.events_statements_summary_by_digest`에 있다. 쿼리 모양(`DIGEST_TEXT`, 값을 `?`로 바꾼 글)은 4,096바이트까지 보고 가르므로 긴 JPA 쿼리가 섞이지 않는다. 실제 값이 든 예시(`QUERY_SAMPLE_TEXT`)는 지금처럼 1,024바이트에서 잘린다. 종류는 2,000개까지 센다. MySQL을 다시 띄우면 0부터 다시 센다.
+
 ## 관리용 API
 
 API는 밖에 열려 있지 않다. 서버에 SSH로 들어가 컨테이너 안에서 부른다(토큰은 `api.env`의 `KORLEAGUER_ADMIN_TOKEN`).
@@ -221,12 +238,66 @@ Caddy가 밖에서 오는 요청(웹 페이지 요청)을 JSON 한 줄씩 `/srv/
   ```
   `compose.yaml`이 바뀌어 caddy가 새로 만들어지며(Caddyfile도 그때 다시 읽는다, 따로 restart 하지 않는다) 몇 초 끊긴다(인증서는 볼륨에 남는다).
 
+## 로그 모아 보기(VictoriaLogs)
+
+2026-12-02부터 API·웹·Caddy·MySQL 로그를 서버 안 VictoriaLogs에 모아 한 화면에서 기간·서비스·레벨·내용으로 찾는다. 로그는 서버 밖으로 나가지 않는다.
+
+- **모으는 것:** 컨테이너 로그(Docker가 쓰는 파일)와 Caddy 접근 기록(`logs/access.log`). 수집기(`otel-collector`, 설정 `otelcol.yaml`)가 읽어 보낸다.
+  - 서비스 이름(`service.name`)은 `api`·`web`·`caddy`·`mysql`·`caddy-access`다. blue·green 자리는 `deploy.slot` 칸에 있다.
+  - API 로그는 JSON(ECS)이라 레벨·클래스(`log.logger`)·스레드·예외(`error.type`·`error.message`·`error.stack_trace`)가 칸으로 나뉜다. 스택 트레이스는 한 건에 들어 있다.
+  - JSON이 아닌 로그의 스택 트레이스(탭, `    at `, `Caused by:`로 시작하는 줄)는 앞 줄에 붙여 한 건으로 묶는다.
+  - 레벨은 `severity_text`(`INFO`·`WARN`·`ERROR` 등)로 찾는다. 웹처럼 레벨이 없는 로그는 `Unspecified`이고, 표준 에러로 나온 줄은 `stream:stderr`다.
+  - 수집기·VictoriaLogs 자신의 로그는 모으지 않는다(compose의 `x-logging-unnamed`).
+- **보관:** 30일 또는 2GB 중 먼저 닿는 쪽에서 오래된 것부터 지운다(`compose.yaml`의 `-retentionPeriod`·`-retention.maxDiskSpaceUsageBytes`). 그 밖의 사본은 그대로다: Docker 로그(컨테이너마다 30MB), `container-logs/`(30일), `logs/access.log`(90일).
+- **보는 법:** 인터넷에 열지 않는다. 서버의 127.0.0.1:9428에만 열려 있어 내 컴퓨터에서 SSH 터널로 연다.
+
+```bash
+ssh -N -L 9428:127.0.0.1:9428 내계정@pigeon.ddns.net     # 이 창은 열어 둔다
+```
+
+  그다음 브라우저로 http://localhost:9428/select/vmui/ 를 연다. 찾는 말(LogsQL) 예:
+
+```
+service.name:api severity_text:ERROR                       # API 에러
+service.name:api error.type:*                              # 예외가 붙은 API 로그(스택 트레이스 포함)
+service.name:api log.logger:~"ingest"                      # 수집 쪽 로그
+_time:1h service.name:web stream:stderr                    # 최근 1시간 웹의 표준 에러
+service.name:caddy-access status:>=500                     # 500대로 답한 요청
+service.name:caddy-access | stats by (request.uri) count() n | sort by (n desc) | limit 20   # 많이 들어온 주소
+```
+
+  터미널에서는 `curl -s http://localhost:9428/select/logsql/query --data-urlencode 'query=service.name:api severity_text:ERROR'`(줄마다 JSON).
+- **자원:** VictoriaLogs 메모리 상한 384MB, 수집기 192MB(로컬 시험에서 각각 약 20MB·70MB). 데이터는 볼륨 `victorialogs_data`, 수집기가 어디까지 읽었는지와 못 보낸 로그는 `otelcol_data`에 있다. 그래서 수집기나 VictoriaLogs를 다시 띄워도 줄이 빠지거나 두 번 들어가지 않는다.
+- **멈추거나 지우기:** `docker compose stop otel-collector victorialogs`. 모은 로그까지 지우려면 `docker compose rm -sf victorialogs && docker volume rm korleaguer_victorialogs_data`.
+- **나중에 바꿀 때:** 수집기는 OpenTelemetry 표준 꼴로 보낸다. 다른 저장소(Loki, ClickHouse 등)로 옮기면 `otelcol.yaml`의 `exporters` 주소만 바꾼다.
+
+## 지표 보기(장애 때)
+
+API는 실행 지표를 `/actuator/metrics`로 보여 준다(2026-12부터). 숫자만 나오고, API 포트는 도커 망 밖으로 열려 있지 않아 서버 안에서만 본다.
+
+```bash
+sudo -iu deploy
+cd /srv/korleaguer
+api=korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2)
+m() { docker exec "$api" curl -s "localhost:8080/actuator/metrics/$1"; echo; }
+m hikaricp.connections.pending        # DB 커넥션을 기다리는 요청 수. 0보다 크면 커넥션이 모자라다
+m tomcat.threads.busy                 # 지금 일하는 톰캣 스레드 수(최대는 tomcat.threads.config.max)
+m 'cache.gets?tag=result:hit'         # 캐시 적중 수. result:miss와 비교해 적중률을 본다(서버가 뜬 뒤부터 센다)
+m 'cache.gets?tag=cache:home&tag=result:miss'   # 캐시 하나만
+m jvm.memory.used                     # JVM 메모리
+docker exec "$api" curl -s localhost:8080/actuator/metrics   # 볼 수 있는 지표 이름 목록
+```
+
+숫자는 서버가 뜬 뒤부터 센다. 배포하면 처음부터 다시 센다.
+
 ## 알아 둘 것
 
 - **DB 구조를 바꾸는 배포:** 새 API가 Flyway로 DB를 바꾸는 동안 옛 API도 잠깐 같이 돈다. 그래서 바뀐 구조가 옛 코드에서도 돌아가게 한다(열·표 추가는 먼저, 지우기는 다음 배포에서).
 - **API가 겹쳐 뜨는 동안:** 새 자리가 뜨고 데워지는 1~3분 동안 두 API가 함께 떠 있어 수집이 한 번 겹칠 수 있다(요청은 옛 자리만 받는다). 같은 경기·기록은 DB의 유일 제약이 막고, 실패한 수집은 다음 실행(12분 뒤)에 다시 한다.
-- **서버 설정 파일이 바뀌면**(`compose.yaml`, `Caddyfile`, 스크립트): 이 폴더를 서버에 다시 복사하고 `server-setup.sh`를 다시 실행한 뒤,
-  deploy 계정으로 `cd /srv/korleaguer && docker compose up -d caddy mysql && docker compose restart caddy`
+- **서버 설정 파일이 바뀌면**(`compose.yaml`, `Caddyfile`, `otelcol.yaml`, 스크립트): 이 폴더를 서버에 다시 복사하고 `server-setup.sh`를 다시 실행한 뒤,
+  deploy 계정으로 `cd /srv/korleaguer && docker compose up -d caddy mysql victorialogs otel-collector && docker compose restart caddy`
+  (`otelcol.yaml`만 바꿨으면 `docker compose restart otel-collector`).
+  배포 스크립트도 배포 때마다 caddy·mysql에 `docker compose up -d`를 하므로, 두 컨테이너의 설정이 바뀌었으면 배포를 기다리지 말고 한가한 시각에 직접 반영한다(mysql이 수십 초 끊긴다)
   (Caddy는 시작할 때만 Caddyfile을 읽어서, 설정이 같으면 `up`만으로는 다시 읽지 않는다).
 - **서버 OS 업데이트:** 보안 패키지는 자동으로 깔린다. 남은 것은 손으로 한다.
   - 커널 등으로 `/var/run/reboot-required`가 생기면 진행 중인 배포가 없을 때 재부팅한다(`sudo systemctl reboot`). 라즈베리파이에서 사이트가 4분쯤 끊기고, 부팅 직후 1~2분은 web이 unhealthy였다가 healthy가 된다.

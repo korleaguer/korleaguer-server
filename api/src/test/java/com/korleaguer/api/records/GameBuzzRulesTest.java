@@ -49,7 +49,7 @@ class GameBuzzRulesTest {
 
         // then
         assertThat(buzz).get().satisfies(b -> {
-            assertThat(b.kind()).isEqualTo(GameBuzz.FIRST);
+            assertThat(b.kind()).isEqualTo(GameBuzz.Kind.FIRST);
             assertThat(b.text()).isEqualTo("메이저 첫 홈런");
             assertThat(b.stat()).isEqualTo("homeRuns");
         });
@@ -158,7 +158,7 @@ class GameBuzzRulesTest {
 
         // when // then
         assertThat(find(games, false, false)).get().satisfies(b -> {
-            assertThat(b.kind()).isEqualTo(GameBuzz.SEASON_BEST);
+            assertThat(b.kind()).isEqualTo(GameBuzz.Kind.SEASON_BEST);
             assertThat(b.text()).isEqualTo("올 시즌 최고 경기");
         });
 
@@ -200,7 +200,8 @@ class GameBuzzRulesTest {
         GameBuzzRules.Game six = bat(4, 3, 0, 2, 0, 0, 4);
 
         // when // then
-        assertThat(find(season(10, six), false, false)).get().extracting(GameBuzz::kind).isEqualTo(GameBuzz.SEASON_BEST);
+        assertThat(find(season(10, six), false, false)).get().extracting(GameBuzz::kind)
+                .isEqualTo(GameBuzz.Kind.SEASON_BEST);
         // 루타 4 + 타점 1 + 볼넷 1(0.5) = 5.5점
         assertThat(find(season(10, bat(4, 3, 0, 1, 1, 0, 4)), false, false)).isEmpty();
         // 앞 경기가 9개면 아직 비교하지 않는다
@@ -239,7 +240,7 @@ class GameBuzzRulesTest {
         games.add(bat(4, 1, 1, 1, 0, 0, 4));
 
         // when // then
-        assertThat(find(games, false, false)).get().extracting(GameBuzz::kind).isEqualTo(GameBuzz.FIRST);
+        assertThat(find(games, false, false)).get().extracting(GameBuzz::kind).isEqualTo(GameBuzz.Kind.FIRST);
     }
 
     @Test

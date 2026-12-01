@@ -1,7 +1,10 @@
 package com.korleaguer.config;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.util.List;
@@ -19,10 +22,14 @@ import java.util.stream.Collectors;
  * @param aiRobotsAgents 영어 출처(preview: ai)를 받을 때 더 확인할 이름(Claude 계열). 앞부분 출처는 우리 이름만 본다.
  *                       2026-11-11 사용자 결정으로 앞부분 출처의 기사도 우리 수집기가 받은 본문을 Claude로 요약한다
  * @param sources        기사를 받을 피드(RSS·Atom·뉴스 사이트맵). robots.txt가 허용한 곳만 적는다
+ * @param summaryModel   기사 요약, 행선지 구단 고르기, 하이라이트 제목 번역에 쓰는 Claude 모델.
+ *                       기본값은 application.properties 한 곳에만 둔다
  */
+@Validated
 @ConfigurationProperties("korleaguer.news")
-public record NewsProperties(boolean enabled, String cron, String userAgent, List<String> robotsAgents,
-                             List<String> aiRobotsAgents, List<Source> sources) {
+public record NewsProperties(boolean enabled, @NotBlank String cron, @NotBlank String userAgent,
+                             List<String> robotsAgents, List<String> aiRobotsAgents,
+                             List<@Valid Source> sources, @NotBlank String summaryModel) {
 
     @ConstructorBinding
     public NewsProperties {
@@ -33,7 +40,7 @@ public record NewsProperties(boolean enabled, String cron, String userAgent, Lis
 
     public NewsProperties(boolean enabled, String cron, String userAgent, List<String> robotsAgents,
                           List<Source> sources) {
-        this(enabled, cron, userAgent, robotsAgents, List.of(), sources);
+        this(enabled, cron, userAgent, robotsAgents, List.of(), sources, null);
     }
 
     /** 지금 기사를 받는 언론사 이름. 목록에서 뺀 언론사의 예전 기사는 화면에 내지 않는다 */
@@ -65,8 +72,8 @@ public record NewsProperties(boolean enabled, String cron, String userAgent, Lis
      *                  ai: 기사 페이지를 한 번 받아 대표 사진 주소와 Claude 한국어 요약, 비우면 제목만.
      *                  언론사 이용약관이 허락하는 만큼만 적는다(news/sources.yml 머리말)
      */
-    public record Source(String publisher, String feedUrl, String zone, String subject, Duration interval,
-                         String preview) {
+    public record Source(@NotBlank String publisher, @NotBlank String feedUrl, String zone, String subject,
+                         Duration interval, String preview) {
 
         public static final String LEAD = "lead";
         public static final String AI = "ai";

@@ -123,7 +123,7 @@ public class SeasonReportFinder {
             return reports(roster, season, records);
         } catch (RuntimeException e) {
             // 계산 실패만 여기로 온다. 이 안의 DB 조회는 저마다 OptionalReads로 따로 돌고, 실패하면 그 부분만 빠진다
-            log.warn("season report failed, home shows none: {}", e.toString());
+            log.warn("season report failed, home shows none", e);
             return List.of();
         }
     }
@@ -156,7 +156,7 @@ public class SeasonReportFinder {
         LocalDate openingDay = dates.map(SeasonDates::getRegularSeasonStart)
                 .orElse(majorDays.isEmpty() ? LocalDate.of(season, 3, 25) : majorDays.getFirst());
         LocalDate lastRegularDay = dates.map(SeasonDates::getRegularSeasonEnd)
-                .orElse(Stream.concat(majorDays.stream(), minors.values().stream().flatMap(List::stream)
+                .orElseGet(() -> Stream.concat(majorDays.stream(), minors.values().stream().flatMap(List::stream)
                                 .map(SeasonReports.GameDay::date))
                         .max(Comparator.naturalOrder()).orElse(LocalDate.of(season, 9, 30)));
         return new SeasonRecords(majors, minors, metricRows, openingDay, lastRegularDay);
@@ -198,7 +198,7 @@ public class SeasonReportFinder {
                     inputs.put(player.getId(), input);
                 }
             } catch (RuntimeException e) {
-                log.warn("timeline material for {} failed, left out: {}", player.getNameKo(), e.toString());
+                log.warn("timeline material for {} failed, left out", player.getNameKo(), e);
             }
         }
         return new TimelineMaterials(inputs, environments(records, season));
@@ -220,7 +220,7 @@ public class SeasonReportFinder {
                 }
             } catch (RuntimeException e) {
                 // 계산 실패(이동 기록 조회는 input 안에서 따로 돈다)
-                log.warn("season report for {} failed, left out: {}", player.getNameKo(), e.toString());
+                log.warn("season report for {} failed, left out", player.getNameKo(), e);
             }
         }
         Map<Long, RosterMember> members = roster.stream()

@@ -289,8 +289,8 @@ class SeasonRatesTest {
     private static List<GameDay> pitchGames(String level, LocalDate from, int count, int outs, int earnedRuns) {
         List<GameDay> games = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            Pitching pitching = new Pitching(share(outs, count, i), 0, share(earnedRuns, count, i),
-                    share(earnedRuns, count, i), 0, 1, 0, 20, 0, 0, 0);
+            Pitching pitching = PitchingLine.outs(share(outs, count, i)).runsAllowed(share(earnedRuns, count, i))
+                    .earnedRuns(share(earnedRuns, count, i)).strikeouts(1).pitchCount(20).build();
             games.add(new GameDay(from.plusDays(i), level, null, null, null, pitching, false, null));
         }
         return games;

@@ -22,7 +22,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -34,9 +33,6 @@ import java.util.stream.Collectors;
 public class GameBuzzFinder {
 
     private static final List<String> REGULAR = List.of(SeasonType.REGULAR.stored());
-    /** 활약 배지가 있는 기록(웹 Highlights의 stat 이름과 같다) */
-    private static final Set<String> BADGE_STATS = Set.of("homeRuns", "hits", "rbi", "stolenBases", "wins", "saves",
-            "strikeouts");
 
     private final AppearanceRepository appearances;
     private final KoreanMlbSeasonRepository mlbSeasons;
@@ -97,23 +93,19 @@ public class GameBuzzFinder {
                 .filter(p -> p.playerId() != null && p.playerId() == line.playerId()
                         && p.gameId() == line.gameId())
                 .findFirst()
-                .map(p -> new GameBuzz(line.playerId(), line.gameId(), GameBuzz.PASSED, badgeStat(p.category()),
+                .map(p -> new GameBuzz(line.playerId(), line.gameId(), GameBuzz.Kind.PASSED, badgeStat(p.category()),
                         passedText(p)));
     }
 
     /** 웹이 같은 뜻의 활약 배지를 뺄 때 쓰는 이름만 낸다(경기 수 같은 배지 없는 기록은 null, GameBuzz.stat 문서와 같다) */
     private static String badgeStat(String category) {
-        return BADGE_STATS.contains(category) ? category : null;
+        KoreanRecords.Stat stat = KoreanRecords.Stat.valueOfKey(category);
+        return stat.badge ? stat.key : null;
     }
 
     /** 예: "한국인 통산 홈런 이대호(14개) 넘음" */
     static String passedText(RecordPassed p) {
-        String unit = switch (p.category()) {
-            case "games" -> "경기";
-            case "wins" -> "승";
-            case "saves" -> "세이브";
-            default -> "개";
-        };
+        String unit = KoreanRecords.Stat.valueOfKey(p.category()).unit;
         return "한국인 통산 " + p.label() + " " + p.passedNameKo() + "(" + p.passedValue() + unit + ") 넘음";
     }
 

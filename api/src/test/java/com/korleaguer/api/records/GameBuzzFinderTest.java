@@ -5,6 +5,8 @@ import com.korleaguer.domain.Role;
 import com.korleaguer.domain.SeasonType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -27,7 +29,7 @@ class GameBuzzFinderTest {
         List<RecordPassed> passed = List.of(passed(LEE, 11, "homeRuns", "홈런", "이대호", 14));
 
         // when // then
-        assertThat(GameBuzzFinder.passed(FIRST_GAME, passed)).contains(new GameBuzz(LEE, 11, GameBuzz.PASSED,
+        assertThat(GameBuzzFinder.passed(FIRST_GAME, passed)).contains(new GameBuzz(LEE, 11, GameBuzz.Kind.PASSED,
                 "homeRuns", "한국인 통산 홈런 이대호(14개) 넘음"));
         assertThat(GameBuzzFinder.passed(SECOND_GAME, passed)).isEmpty();
     }
@@ -52,6 +54,26 @@ class GameBuzzFinderTest {
 
         // when // then
         assertThat(GameBuzzFinder.passed(FIRST_GAME, passed)).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}: stat={2}, 문구 {3}")
+    @CsvSource(nullValues = "null", value = {
+            "hits, 안타, hits, 한국인 통산 안타 이대호(10개) 넘음",
+            "homeRuns, 홈런, homeRuns, 한국인 통산 홈런 이대호(10개) 넘음",
+            "games, 경기, null, 한국인 통산 경기 이대호(10경기) 넘음",
+            "stolenBases, 도루, stolenBases, 한국인 통산 도루 이대호(10개) 넘음",
+            "rbi, 타점, rbi, 한국인 통산 타점 이대호(10개) 넘음",
+            "wins, 승, wins, 한국인 통산 승 이대호(10승) 넘음",
+            "strikeouts, 탈삼진, strikeouts, 한국인 통산 탈삼진 이대호(10개) 넘음",
+            "saves, 세이브, saves, 한국인 통산 세이브 이대호(10세이브) 넘음"})
+    @DisplayName("넘은 기록 문구는 기록마다 맞는 단위를 붙이고, 활약 배지가 있는 기록만 배지 이름을 함께 낸다")
+    void passedUnitAndBadgePerRecord(String category, String label, String stat, String text) {
+        // given
+        List<RecordPassed> passed = List.of(passed(LEE, 11, category, label, "이대호", 10));
+
+        // when // then
+        assertThat(GameBuzzFinder.passed(FIRST_GAME, passed))
+                .contains(new GameBuzz(LEE, 11, GameBuzz.Kind.PASSED, stat, text));
     }
 
     private static RecordPassed passed(long playerId, long gameId, String category, String label, String passedNameKo,
