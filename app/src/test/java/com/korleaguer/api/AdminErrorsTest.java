@@ -2,6 +2,7 @@ package com.korleaguer.api;
 
 import com.korleaguer.ingest.IngestAlreadyRunningException;
 import com.korleaguer.ingest.IngestService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -35,6 +37,12 @@ class AdminErrorsTest {
 
     @MockitoBean
     private IngestService ingestService;
+
+    /** 샘플 모드에서는 앱이 뜰 때 수집을 한 번 부른다. 그 기록이 테스트 결과에 섞이지 않게 지운다. */
+    @BeforeEach
+    void forgetStartupIngest() {
+        clearInvocations(ingestService);
+    }
 
     @Test
     @DisplayName("관리 토큰 없이 수집을 부르면 403과 forbidden을 준다")
