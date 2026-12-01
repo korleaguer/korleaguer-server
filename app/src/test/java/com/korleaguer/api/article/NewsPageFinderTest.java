@@ -306,7 +306,7 @@ class NewsPageFinderTest {
     void playerOutsideThisWintersPostingsHasNoPhoto() {
         // given
         NewsArticle old = article(3L, "김혜성", "김혜성 소식", "마이데일리", "2026-11-10T03:00:00Z");
-        old.setLeadText("김혜성이 다저스와 계약했다.");
+        old.fillIfEmpty("김혜성이 다저스와 계약했다.", null);
         when(news.findById(3L)).thenReturn(Optional.of(old));
         when(news.findLatest(eq("김혜성"), any())).thenReturn(List.of(old));
         stored(old);

@@ -232,30 +232,22 @@ public class NewsCollector {
                          Instant now) {
         String url = NewsUrls.normalize(item.link());
         String hash = NewsUrls.sha256(url);
+        // 첫머리는 앞부분을 허락한 출처만 둔다(news/sources.yml preview)
+        String lead = source.lead() ? item.lead() : null;
         if (articles.existsBySubjectAndUrlHash(subject, hash)) {
-            // 첫머리·사진을 넣기 전에 모은 기사는 피드에 아직 있으면 채운다
-            boolean leadToFill = source.lead() && item.lead() != null;
-            if (leadToFill || item.imageUrl() != null) {
-                articles.findBySubjectAndUrlHash(subject, hash)
-                        .filter(a -> (leadToFill && a.getLeadText() == null) || (item.imageUrl() != null && a.getImageUrl() == null))
-                        .ifPresent(a -> {
-                            if (leadToFill && a.getLeadText() == null) {
-                                a.setLeadText(item.lead());
-                            }
-                            if (item.imageUrl() != null && a.getImageUrl() == null) {
-                                a.setImageUrl(item.imageUrl());
-                            }
-                            articles.save(a);
-                        });
+            // 첫머리·사진을 넣기 전에 모은 기사는 피드에 아직 있으면 빈 칸만 채운다
+            if (lead != null || item.imageUrl() != null) {
+                articles.findBySubjectAndUrlHash(subject, hash).ifPresent(a -> {
+                    if (a.fillIfEmpty(lead, item.imageUrl())) {
+                        articles.save(a);
+                    }
+                });
             }
             return false;
         }
         try {
             NewsArticle article = new NewsArticle(subject, url, hash, item.title(), source.publisher(), published, now);
-            if (source.lead()) {
-                article.setLeadText(item.lead());
-            }
-            article.setImageUrl(item.imageUrl());
+            article.fillIfEmpty(lead, item.imageUrl());
             articles.save(article);
             return true;
         } catch (DataIntegrityViolationException e) {
