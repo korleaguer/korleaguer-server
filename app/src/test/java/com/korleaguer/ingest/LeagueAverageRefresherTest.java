@@ -12,14 +12,18 @@ import com.korleaguer.domain.LeagueAverage;
 import com.korleaguer.domain.LeagueAverageRepository;
 import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.MinorSeasonLevel;
+import com.korleaguer.support.CommittedDbTest;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -27,14 +31,18 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
  * 리그 평균 받기(이슈 #233): 받는 (시즌, 단계) 조합, 없는 줄만 받기, 지난 시즌·비시즌은 다시 받지 않기, 시즌 중 하루 한 번,
- * 실패하면 그 조합만 건너뛰기, 403/429 중단, 값이 안 나오는 응답은 저장하지 않기
+ * 실패하면 그 조합만 건너뛰기, 403/429 중단, 값이 안 나오는 응답은 저장하지 않기.
+ * 리그 평균은 실제 DB에 저장하고 DB에서 다시 읽어 본다(저장을 되돌리지 않는다). MLB는 가짜다.
+ * 우리 기록이 있는 시즌·단계(경기 기록·마이너 기록 조회)와 지금 시즌은 mock으로 준다. 조건 없이 모두 읽는 조회라 mock이 조건을
+ * 가리지 않고, 함께 쓰는 DB에는 샘플 수집이 남긴 기록이 있어 실제로 읽으면 받을 조합이 테스트마다 달라진다.
+ * 함께 쓰는 DB에서 이 클래스가 쓰는 시즌(2026·2027) 줄만 앞뒤로 지운다.
  */
+@CommittedDbTest
 class LeagueAverageRefresherTest {
 
     // 2026-11-01(UTC). 지금 시즌은 2026
@@ -42,12 +50,9 @@ class LeagueAverageRefresherTest {
     private static final String MLB = "MLB";
 
     private final MutableClock clock = new MutableClock(NOW);
-    private final LeagueAverageRepository averages = mock(LeagueAverageRepository.class);
     private final AppearanceRepository appearances = mock(AppearanceRepository.class);
     private final MinorGameLogRepository minorGameLogs = mock(MinorGameLogRepository.class);
     private final CurrentSeason currentSeason = mock(CurrentSeason.class);
-    /** DB 흉내: 저장된 줄 */
-    private final List<LeagueAverage> rows = new ArrayList<>();
     /** MLB에 물은 것: "시즌 sportId 묶음" */
     private final List<String> asked = new ArrayList<>();
     private final Set<String> failing = new HashSet<>();
@@ -56,22 +61,23 @@ class LeagueAverageRefresherTest {
 
     private LeagueAverageRefresher refresher;
 
+    @Autowired
+    private LeagueAverageRepository averages;
+
     @BeforeEach
     void setUp() {
+        averages.deleteAll(stored());
         when(currentSeason.current()).thenReturn(2026);
-        when(averages.findAll()).thenAnswer(invocation -> List.copyOf(rows));
-        when(averages.save(any())).thenAnswer(invocation -> {
-            LeagueAverage row = invocation.getArgument(0);
-            if (!rows.contains(row)) {
-                rows.add(row);
-            }
-            return row;
-        });
         // 메이저 기록은 2026, 마이너는 2026 트리플A·더블A
         when(appearances.findSeasons()).thenReturn(List.of(2026));
         when(minorGameLogs.findSeasonLevels()).thenReturn(List.of(new MinorSeasonLevel(2026, 2026, "AAA"),
                 new MinorSeasonLevel(2026, 2026, "AA")));
         refresher = new LeagueAverageRefresher(client(), averages, appearances, minorGameLogs, currentSeason, clock);
+    }
+
+    @AfterEach
+    void tearDown() {
+        averages.deleteAll(stored());
     }
 
     @Test
@@ -142,8 +148,8 @@ class LeagueAverageRefresherTest {
 
         assertThat(asked).containsExactly("2026 1 hitting", "2026 1 pitching", "2026 11 hitting", "2026 11 pitching",
                 "2026 12 hitting", "2026 12 pitching");
-        assertThat(rows).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AAA", "AA");
-        LeagueAverage tripleA = rows.get(1);
+        assertThat(stored()).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AAA", "AA");
+        LeagueAverage tripleA = stored().get(1);
         assertThat(tripleA.getSeason()).isEqualTo(2026);
         assertThat(tripleA.getFetchedAt()).isEqualTo(NOW);
         // 트리플A(sportId 11) 팀 합계: 타석 550·득점 81, 아웃 1,350·자책 261
@@ -173,7 +179,7 @@ class LeagueAverageRefresherTest {
 
         // then
         assertThat(asked).hasSize(6);
-        double before = rows.getFirst().values().woba();
+        double before = stored().getFirst().values().woba();
 
         // given
         // 같은 날(UTC) 다시 돌면 묻지 않는다
@@ -190,9 +196,9 @@ class LeagueAverageRefresherTest {
         // when // then
         assertThat(refresher.refresh(true)).isEqualTo("리그 평균 3개");
         assertThat(asked).hasSize(12);
-        assertThat(rows).hasSize(3);
-        assertThat(rows.getFirst().getFetchedAt()).isEqualTo(Instant.parse("2026-07-02T00:10:00Z"));
-        assertThat(rows.getFirst().values().woba()).isEqualTo(before);
+        assertThat(stored()).hasSize(3);
+        assertThat(stored().getFirst().getFetchedAt()).isEqualTo(Instant.parse("2026-07-02T00:10:00Z"));
+        assertThat(stored().getFirst().values().woba()).isEqualTo(before);
     }
 
     @Test
@@ -200,9 +206,9 @@ class LeagueAverageRefresherTest {
     void offSeasonKeepsTheCurrentSeasonRows() {
         // given
         // 지금 시즌 줄을 오래전에 받았어도 비시즌이면 다시 받지 않는다(끝난 시즌 값은 바뀌지 않는다)
-        rows.add(row(2026, MLB, "2026-09-30T08:00:00Z"));
-        rows.add(row(2026, "AAA", "2026-09-30T08:00:00Z"));
-        rows.add(row(2026, "AA", "2026-09-30T08:00:00Z"));
+        averages.save(row(2026, MLB, "2026-09-30T08:00:00Z"));
+        averages.save(row(2026, "AAA", "2026-09-30T08:00:00Z"));
+        averages.save(row(2026, "AA", "2026-09-30T08:00:00Z"));
 
         // when // then
         assertThat(refresher.refresh(false)).isEmpty();
@@ -216,9 +222,9 @@ class LeagueAverageRefresherTest {
         // 지금 시즌이 2027로 넘어갔다. 2026 줄은 시즌 중에도 다시 받지 않고, 2027 줄만 받는다
         when(currentSeason.current()).thenReturn(2027);
         clock.set(Instant.parse("2027-04-10T05:00:00Z"));
-        rows.add(row(2026, MLB, "2026-09-30T08:00:00Z"));
-        rows.add(row(2026, "AAA", "2026-09-30T08:00:00Z"));
-        rows.add(row(2026, "AA", "2026-09-30T08:00:00Z"));
+        averages.save(row(2026, MLB, "2026-09-30T08:00:00Z"));
+        averages.save(row(2026, "AAA", "2026-09-30T08:00:00Z"));
+        averages.save(row(2026, "AA", "2026-09-30T08:00:00Z"));
 
         // when // then
         assertThat(refresher.refresh(true)).isEqualTo("리그 평균 1개");
@@ -242,7 +248,7 @@ class LeagueAverageRefresherTest {
 
         // when // then
         assertThat(refresher.refresh(false)).isEqualTo("리그 평균 2개, 실패 1개");
-        assertThat(rows).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AA");
+        assertThat(stored()).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AA");
 
         // given
         // 바로 다음 수집: 방금 실패한 조합은 RETRY_AFTER 동안 다시 묻지 않는다(계속 실패하는 조합을 12분마다 묻지 않게)
@@ -260,7 +266,7 @@ class LeagueAverageRefresherTest {
         // when // then
         assertThat(refresher.refresh(false)).isEqualTo("리그 평균 1개");
         assertThat(asked).containsExactly("2026 11 hitting", "2026 11 pitching");
-        assertThat(rows).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AA", "AAA");
+        assertThat(stored()).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AA", "AAA");
     }
 
     @Test
@@ -268,12 +274,12 @@ class LeagueAverageRefresherTest {
     void failedRefreshKeepsTheStoredRow() {
         // given
         clock.set(Instant.parse("2026-07-02T00:10:00Z"));
-        LeagueAverage major = row(2026, MLB, "2026-07-01T05:00:00Z");
-        rows.add(major);
+        averages.save(row(2026, MLB, "2026-07-01T05:00:00Z"));
         failing.add("2026 1 pitching");
 
         // when // then
         assertThat(refresher.refresh(true)).isEqualTo("리그 평균 2개, 실패 1개");
+        LeagueAverage major = averages.findBySeasonAndLevel(2026, MLB).orElseThrow();
         assertThat(major.getFetchedAt()).isEqualTo(Instant.parse("2026-07-01T05:00:00Z"));
         assertThat(major.values()).isEqualTo(new LeagueAverage.Values(0.31, 0.12, 4.2));
     }
@@ -287,7 +293,7 @@ class LeagueAverageRefresherTest {
         // when // then
         assertThatThrownBy(() -> refresher.refresh(false)).isInstanceOf(MlbBlockedException.class);
         // 앞서 받은 MLB 줄은 저장돼 있고, 뒤 조합(더블A)은 묻지 않았다
-        assertThat(rows).extracting(LeagueAverage::getLevel).containsExactly(MLB);
+        assertThat(stored()).extracting(LeagueAverage::getLevel).containsExactly(MLB);
         assertThat(asked).containsExactly("2026 1 hitting", "2026 1 pitching", "2026 11 hitting");
     }
 
@@ -300,7 +306,7 @@ class LeagueAverageRefresherTest {
 
         // when // then
         assertThat(refresher.refresh(false)).isEqualTo("리그 평균 2개");
-        assertThat(rows).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AAA");
+        assertThat(stored()).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AAA");
 
         // given
         // 같은 날(UTC)에는 다시 묻지 않는다
@@ -319,7 +325,7 @@ class LeagueAverageRefresherTest {
         // when // then
         assertThat(refresher.refresh(false)).isEqualTo("리그 평균 1개");
         assertThat(asked).containsExactly("2026 12 hitting", "2026 12 pitching");
-        assertThat(rows).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AAA", "AA");
+        assertThat(stored()).extracting(LeagueAverage::getLevel).containsExactly(MLB, "AAA", "AA");
     }
 
     @Test
@@ -332,8 +338,17 @@ class LeagueAverageRefresherTest {
 
         // when // then
         assertThat(refresher.refresh(true)).isEmpty();
-        assertThat(rows).isEmpty();
+        assertThat(stored()).isEmpty();
         assertThat(sample.requestCount()).isZero();
+    }
+
+    /** DB에 저장된 이 클래스의 시즌(2026·2027) 줄. 받은 시각 순, 같은 시각이면 메이저부터 단계 순 */
+    private List<LeagueAverage> stored() {
+        return averages.findAll().stream()
+                .filter(row -> row.getSeason() == 2026 || row.getSeason() == 2027)
+                .sorted(Comparator.comparing(LeagueAverage::getFetchedAt)
+                        .thenComparing(row -> LeagueAverage.SPORT_IDS.get(row.getLevel())))
+                .toList();
     }
 
     private static LeagueAverageRefresher.Key key(int season, String level) {
