@@ -1,7 +1,10 @@
 package com.korleaguer.config;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.util.List;
@@ -20,9 +23,11 @@ import java.util.stream.Collectors;
  *                       2026-11-11 사용자 결정으로 앞부분 출처의 기사도 우리 수집기가 받은 본문을 Claude로 요약한다
  * @param sources        기사를 받을 피드(RSS·Atom·뉴스 사이트맵). robots.txt가 허용한 곳만 적는다
  */
+@Validated
 @ConfigurationProperties("korleaguer.news")
-public record NewsProperties(boolean enabled, String cron, String userAgent, List<String> robotsAgents,
-                             List<String> aiRobotsAgents, List<Source> sources) {
+public record NewsProperties(boolean enabled, @NotBlank String cron, @NotBlank String userAgent,
+                             List<String> robotsAgents, List<String> aiRobotsAgents,
+                             List<@Valid Source> sources) {
 
     @ConstructorBinding
     public NewsProperties {
@@ -65,8 +70,8 @@ public record NewsProperties(boolean enabled, String cron, String userAgent, Lis
      *                  ai: 기사 페이지를 한 번 받아 대표 사진 주소와 Claude 한국어 요약, 비우면 제목만.
      *                  언론사 이용약관이 허락하는 만큼만 적는다(news/sources.yml 머리말)
      */
-    public record Source(String publisher, String feedUrl, String zone, String subject, Duration interval,
-                         String preview) {
+    public record Source(@NotBlank String publisher, @NotBlank String feedUrl, String zone, String subject,
+                         Duration interval, String preview) {
 
         public static final String LEAD = "lead";
         public static final String AI = "ai";
