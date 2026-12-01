@@ -88,7 +88,19 @@ services:
     logging: *logging
     restart: unless-stopped
     env_file: mysql.env
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    # 느린 쿼리 기록: 0.2초 넘는 쿼리를 볼륨 안 slow.log에 남긴다(README "느린 쿼리 보기").
+    # 쿼리 통계(performance_schema): 긴 JPA 쿼리가 1,024바이트에서 잘려 한 줄로 섞이지 않게 4,096바이트까지 본다.
+    # 그만큼 칸마다 메모리가 늘어서, 통계 칸 수를 실제 쓰는 만큼(2026-12 운영 265종류)으로 줄여 전체 메모리는 줄인다.
+    command:
+      - "--character-set-server=utf8mb4"
+      - "--collation-server=utf8mb4_0900_ai_ci"
+      - "--slow-query-log=ON"
+      - "--slow-query-log-file=/var/lib/mysql/slow.log"
+      - "--long-query-time=0.2"
+      - "--max-digest-length=4096"
+      - "--performance-schema-max-digest-length=4096"
+      - "--performance-schema-digests-size=2000"
+      - "--performance-schema-events-statements-history-long-size=1000"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
