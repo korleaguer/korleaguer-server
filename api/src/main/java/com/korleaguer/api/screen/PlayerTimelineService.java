@@ -196,7 +196,7 @@ public class PlayerTimelineService {
             SeasonReport report = SeasonReports.build(input, materials.environments()).report();
             return stat(input, report);
         } catch (RuntimeException e) {
-            log.warn("timeline stat for {} failed, left out: {}", player.getNameKo(), e.toString());
+            log.warn("timeline stat for {} failed, left out", player.getNameKo(), e);
             return null;
         }
     }
