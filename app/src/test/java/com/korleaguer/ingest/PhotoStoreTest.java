@@ -37,7 +37,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 사진 호스팅: 주기 작업만 받고(화면 요청은 저장본만 읽음), 처음 한 번만 받고, 7일마다 바뀌었는지만 묻고(같으면 다시 쓰지 않음),
  * 목록에 없는 사진은 받지 않는다. 받기에 실패해도 저장본은 지키고, 빠진 사진은 다음 주기에 다시 받는다.
  * 사진은 실제 DB에 저장하고 DB에서 다시 읽어 본다(저장을 되돌리지 않는다). 사진 사이트만 가짜다.
- * 함께 쓰는 DB에서 이 클래스가 쓰는 사진 이름의 줄만 앞뒤로 지운다(테스트 설정은 사진 받기를 꺼 두어 다른 사진 줄은 없다).
+ * 사진 표는 앞뒤로 통째로 비운다. 주기 작업이 목록에 없는 사진 줄을 모두 지우므로 이 클래스가 표 전체를 쓰고,
+ * 테스트 설정은 사진 받기를 꺼 두어 다른 테스트가 사진 줄을 만들지 않는다.
  */
 @CommittedDbTest
 class PhotoStoreTest {
@@ -47,9 +48,6 @@ class PhotoStoreTest {
     private static final String MLB_NO_VALIDATORS = "https://img.example.com/people/808975/headshot";
     /** 그림 말고는 다 막는(robots.txt 403) 사진 서버의 KBO 시즌 사진 */
     private static final String KBO = "https://img.example.kr/2023/67341.jpg";
-    /** 이 클래스가 쓰는 사진 이름 */
-    private static final List<String> KEYS = List.of("mlb-808982", "mlb-808975", "mlb-673490-2024", "mlb-1",
-            "kbo-67341-2023", "kbo-si-hwan-roh", "kbo-si-hwan-roh-2026", "posting-673490-2024", "career-67341-2023");
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-11T01:00:00Z"));
     private final Map<String, Deque<HttpGetter.Reply>> replies = new HashMap<>();
@@ -62,14 +60,14 @@ class PhotoStoreTest {
 
     @BeforeEach
     void setUp() {
-        repository.deleteAllById(KEYS);
+        repository.deleteAll();
         reply("https://img.example.com/robots.txt", 404, "", Map.of());
         reply("https://img.example.kr/robots.txt", 403, "", Map.of()); // 그림 말고는 다 막는 사진 서버
     }
 
     @AfterEach
     void tearDown() {
-        repository.deleteAllById(KEYS);
+        repository.deleteAll();
     }
 
     @Test
@@ -116,7 +114,7 @@ class PhotoStoreTest {
         // when // then
         assertThat(store.load("mlb-808982")).isEmpty(); // 아직 받지 않았다: 화면은 이름 첫 글자 원
         assertThat(requested).isEmpty(); // 화면 요청은 DB만 읽는다
-        assertThat(repository.findAllById(KEYS)).isEmpty();
+        assertThat(repository.count()).isZero();
     }
 
     @Test
@@ -330,7 +328,7 @@ class PhotoStoreTest {
             assertThat(store.refresh()).isZero();
         }
         assertThat(requested).isEmpty(); // 원본(photo-url)은 출처 기록이라 받지 않는다
-        assertThat(repository.findAllById(KEYS)).isEmpty(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
+        assertThat(repository.count()).isZero(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
     }
 
     @Test
@@ -356,7 +354,7 @@ class PhotoStoreTest {
         }
         assertThat(store(DataMode.MLB).load("mlb-673490-2024")).isEmpty(); // 원본은 더 받지 않는다
         assertThat(requested).isEmpty();
-        assertThat(repository.findAllById(KEYS)).isEmpty(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
+        assertThat(repository.count()).isZero(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
     }
 
     @Test
@@ -381,7 +379,7 @@ class PhotoStoreTest {
             assertThat(store.refresh()).isZero();
         }
         assertThat(requested).isEmpty();
-        assertThat(repository.findAllById(KEYS)).isEmpty(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
+        assertThat(repository.count()).isZero(); // 앱에 들어 있는 파일이라 DB에 두지 않는다
     }
 
     @Test
@@ -494,7 +492,7 @@ class PhotoStoreTest {
 
         // then
         assertThat(store.load("mlb-808982")).isEmpty();
-        assertThat(repository.findAllById(KEYS)).isEmpty();
+        assertThat(repository.count()).isZero();
     }
 
     /** DB에 저장된 사진을 다시 읽는다 */
