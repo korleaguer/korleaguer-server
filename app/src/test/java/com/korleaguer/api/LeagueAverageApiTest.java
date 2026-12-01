@@ -156,10 +156,9 @@ class LeagueAverageApiTest {
     @Test
     @DisplayName("비시즌에는 하루 뒤 다시 수집해도 리그 평균을 새로 받지 않는다")
     void offSeasonCatchUpDoesNotFetchAgain() {
-        // when
-        ingestService.catchUp(false, true);
-
         // given
+        // 앱을 켠 날 비시즌 따라잡기까지 돌고 하루가 지났다
+        ingestService.catchUp(false, true);
         clock.set(START.plus(Duration.ofDays(1)));
 
         // when
@@ -174,7 +173,8 @@ class LeagueAverageApiTest {
     @DisplayName("없던 리그 평균을 다음 수집이 받으면 ERA+와 wRC+도 따라 바뀐다")
     void numbersFollowTheStoredAveragesAfterTheNextIngest() throws Exception {
         // given
-        // 그날 비시즌 따라잡기는 이미 돌았다(앞 일정과 시즌 지표는 같은 날 다시 받지 않는다)
+        // 다음 날이고, 그날 비시즌 따라잡기는 이미 돌았다(앞 일정과 시즌 지표는 같은 날 다시 받지 않는다)
+        clock.set(START.plus(Duration.ofDays(1)));
         ingestService.catchUp(false, true);
         // 줄이 없으면 표준값(평균자책점 4.20, wOBA .310)으로 계산하고 MLB는 부르지 않는다
         averages.deleteAll();
