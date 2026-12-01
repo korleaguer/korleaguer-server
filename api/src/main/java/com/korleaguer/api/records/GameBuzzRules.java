@@ -52,10 +52,12 @@ final class GameBuzzRules {
         }
         int streak = hitStreak(season);
         if (now.hits() > 0 && streak >= STREAK_STEP && streak % STREAK_STEP == 0) {
-            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.STREAK, null, streak + "경기 연속 안타"));
+            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.Kind.STREAK, null,
+                    streak + "경기 연속 안타"));
         }
         if (isSeasonBest(now, before)) {
-            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.SEASON_BEST, null, "올 시즌 최고 경기"));
+            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.Kind.SEASON_BEST, null,
+                    "올 시즌 최고 경기"));
         }
         return Optional.empty();
     }
@@ -65,15 +67,17 @@ final class GameBuzzRules {
         if (pitcher) {
             boolean firstOuting = now.pitched() && before.stream().noneMatch(Game::pitched);
             return firstOuting && debutSeason
-                    ? Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.FIRST, null, "메이저 첫 등판"))
+                    ? Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.Kind.FIRST, null, "메이저 첫 등판"))
                     : Optional.empty();
         }
         if (now.homeRuns() > 0 && before.stream().noneMatch(g -> g.homeRuns() > 0)) {
             String text = debutSeason ? "메이저 첫 홈런" : "올 시즌 첫 홈런";
-            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.FIRST, "homeRuns", text));
+            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.Kind.FIRST,
+                    KoreanRecords.Stat.HOME_RUNS.key, text));
         }
         if (debutSeason && now.hits() > 0 && before.stream().noneMatch(g -> g.hits() > 0)) {
-            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.FIRST, "hits", "메이저 첫 안타"));
+            return Optional.of(new GameBuzz(playerId, now.gameId(), GameBuzz.Kind.FIRST, KoreanRecords.Stat.HITS.key,
+                    "메이저 첫 안타"));
         }
         return Optional.empty();
     }
