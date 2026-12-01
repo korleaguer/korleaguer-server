@@ -325,7 +325,7 @@ com.korleaguer
 │   ├── season    시즌 성적과 그 계산(성적표 SeasonReport, wRC+·리그 평균, 마이너 기록)
 │   ├── article   기사 목록·페이지, 포스팅 요약(PostingSummary), 거론 구단 세기
 │   ├── game      경기 줄(GameLine)과 한 줄 기록 문장(GameSummary), 경기 상세(GameDetailService)
-│   └── player    선수 기본: 명단(RosterMember)·프로필·팀 이름, 이동 기록 이름표(MoveLabels), 키·몸무게·투타
+│   └── player    선수 기본: 명단(RosterMember)·프로필·팀 이름, 이동 기록 이름표와 종류(MoveLabels·MoveKind), 키·몸무게·투타
 ├── posting  (core) 포스팅 자료(roster/posting.yml) 읽기와 검사(Postings)
 ├── video    (core) 공 하나 영상 주소를 찾는 문(PlayVideoFinder). 화면용 API가 요청 중에 밖을 부르는 단 하나의 예외
 ├── photo    (core) 선수 사진 호스팅: 이름·원본 목록과 주소 버전(PhotoSources), 사진 꺼내기 인터페이스(PhotoLoader)
