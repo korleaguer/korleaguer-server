@@ -39,7 +39,7 @@ class NewsListCursorTest {
     }
 
     @Test
-    @DisplayName("before가 비어 있으면 첫 쪽부터 읽는다")
+    @DisplayName("다음 쪽 자리 글자가 비어 있으면 첫 쪽부터 읽는다")
     void blankIsTheTop() {
         // when // then
         assertThat(NewsListFinder.Cursor.parse(null)).isEqualTo(NewsListFinder.Cursor.TOP);
@@ -47,10 +47,31 @@ class NewsListCursorTest {
     }
 
     @Test
-    @DisplayName("커서 모양이 아닌 before는 잘못된 요청이다")
+    @DisplayName("커서 모양이 아닌 글자는 잘못된 요청이다")
     void malformedIsBadRequest() {
         // when // then
         assertThatThrownBy(() -> NewsListFinder.Cursor.parse("2026-11-30T03:15:00Z")).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> NewsListFinder.Cursor.parse("어제_42")).isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    @DisplayName("커서 글자는 64자까지 읽고 65자부터는 잘못된 요청이다")
+    void readsUpTo64Characters() {
+        // given
+        String longest = cursorOfLength(64);
+        String tooLong = cursorOfLength(65);
+
+        // when // then
+        assertThat(longest).hasSize(64);
+        assertThat(NewsListFinder.Cursor.parse(longest))
+                .isEqualTo(new NewsListFinder.Cursor(Instant.parse("2026-11-30T03:15:00Z"), 42L));
+        assertThat(tooLong).hasSize(65);
+        assertThatThrownBy(() -> NewsListFinder.Cursor.parse(tooLong)).isInstanceOf(BadRequestException.class);
+    }
+
+    /** 기사 번호 앞에 0을 채워 길이를 맞춘 커서 글자(2026-11-30T03:15:00Z_000…042). 0을 채워도 번호는 42로 읽힌다 */
+    private static String cursorOfLength(int length) {
+        String head = "2026-11-30T03:15:00Z_";
+        return head + "0".repeat(length - head.length() - 2) + "42";
     }
 }
