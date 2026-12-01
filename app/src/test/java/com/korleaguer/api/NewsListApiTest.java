@@ -230,10 +230,10 @@ class NewsListApiTest {
         // 22번째 묶음: 서로는 다른 글로 보이는 두 사본(제목도 첫머리도 다르다)을 커서보다 늦은 기사가 이어 준다
         NewsArticle o1 = save("이정후", "이정후 연봉 이야기", "마이데일리", T0.minus(Duration.ofMinutes(196)));
         NewsArticle o2 = save("이정후", "샌프란시스코 외야 정리", "스포츠조선", T0.minus(Duration.ofMinutes(198)));
-        o2.setLeadText(LEAD);
+        o2.fillIfEmpty(LEAD, null);
         news.save(o2);
         NewsArticle bridge = save("이정후", "이정후 연봉 이야기", "매일경제", T0.minus(Duration.ofMinutes(186)));
-        bridge.setLeadText(LEAD);
+        bridge.fillIfEmpty(LEAD, null);
         news.save(bridge);
         assertThat(o1.getId()).isNotNull();
 
