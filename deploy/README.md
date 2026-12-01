@@ -205,7 +205,7 @@ docker compose exec mysql tail -n 50 /var/lib/mysql/slow.log
 docker compose exec mysql sh -c ': > /var/lib/mysql/slow.log'   # 비우기(파일을 굴리지 않으므로 커지면 비운다)
 ```
 
-쿼리 종류별 횟수·시간은 `performance_schema.events_statements_summary_by_digest`에 있다. 쿼리 글자는 4,096바이트까지 남기고(긴 JPA 쿼리가 섞이지 않게), 종류는 2,000개까지 센다. MySQL을 다시 띄우면 0부터 다시 센다.
+쿼리 종류별 횟수·시간은 `performance_schema.events_statements_summary_by_digest`에 있다. 쿼리 모양(`DIGEST_TEXT`, 값을 `?`로 바꾼 글)은 4,096바이트까지 보고 가르므로 긴 JPA 쿼리가 섞이지 않는다. 실제 값이 든 예시(`QUERY_SAMPLE_TEXT`)는 지금처럼 1,024바이트에서 잘린다. 종류는 2,000개까지 센다. MySQL을 다시 띄우면 0부터 다시 센다.
 
 ## 관리용 API
 
