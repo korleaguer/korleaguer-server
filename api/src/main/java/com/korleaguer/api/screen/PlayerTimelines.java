@@ -1,6 +1,7 @@
 package com.korleaguer.api.screen;
 
 import com.korleaguer.api.player.MoveEntry;
+import com.korleaguer.api.player.MoveKind;
 
 import com.korleaguer.domain.Level;
 import org.jspecify.annotations.Nullable;
@@ -33,14 +34,16 @@ final class PlayerTimelines {
     }
 
     /**
-     * 띠를 만드는 이동 한 줄: 선수 화면과 같은 이동(entry)과, 옮겨 간 팀의 이름·단계 이름(TeamLabels.movePlace).
-     * 팀과 단계는 이동 기록의 원래 값(도착 팀 번호와 이름)에서 따로 받는다. entry.toTeam()의 "오클라호마시티(트리플A)"를
-     * 다시 쪼개면 그 표시 형식이 바뀔 때 띠가 조용히 틀어진다
+     * 띠를 만드는 이동 한 줄: 선수 화면과 같은 이동(entry)과 그 종류(MoveLabels.kind), 옮겨 간 팀의 이름·단계 이름
+     * (TeamLabels.movePlace). 종류와 팀·단계는 이동 기록의 원래 값에서 따로 받는다. entry.labelKo()의 "부상자 명단 해제"나
+     * entry.toTeam()의 "오클라호마시티(트리플A)"를 다시 읽으면 그 표시 문구가 바뀔 때 띠가 조용히 틀어진다
      *
+     * @param kind      이동 종류. 이동이 상태를 어떻게 바꾸는지와 같은 날 순서는 이것으로 가른다. 시작 상태를 정할 첫 상태
+     *                  이동은 STATE_TYPES의 MLB 코드로 찾는다
      * @param toTeamKo  옮겨 간 팀 이름(단계 없이). 모르면 null
      * @param toLevelKo 옮겨 간 마이너 팀의 단계 이름(트리플A 등). MLB 구단이거나 모르면 null
      */
-    record BandMove(MoveEntry entry, @Nullable String toTeamKo, @Nullable String toLevelKo) {
+    record BandMove(MoveEntry entry, MoveKind kind, @Nullable String toTeamKo, @Nullable String toLevelKo) {
 
         LocalDate date() {
             return entry.date();
@@ -48,10 +51,6 @@ final class PlayerTimelines {
 
         String typeCode() {
             return entry.typeCode();
-        }
-
-        String labelKo() {
-            return entry.labelKo();
         }
     }
 
@@ -193,38 +192,34 @@ final class PlayerTimelines {
 
     /** 같은 날 이동을 보는 순서: 부상자 명단 해제 → 그 밖 → 방출·FA 선언 */
     private static int order(BandMove m) {
-        if ("SC".equals(m.typeCode()) && m.labelKo() != null && m.labelKo().endsWith("해제")) {
-            return 0;
-        }
-        return "REL".equals(m.typeCode()) || "DFA".equals(m.typeCode()) ? 2 : 1;
+        return switch (m.kind()) {
+            case INJURED_LIST_ACTIVATED -> 0;
+            case RELEASED, FREE_AGENT -> 2;
+            case CALLED_UP, OPTIONED, OUTRIGHTED, INJURED_LIST_PLACED, INJURED_LIST_TRANSFERRED, TEAM_ASSIGNMENT,
+                 SIGNED_FREE_AGENT, REHAB_ASSIGNMENT, SPRING_INVITE, TRADED, DESIGNATED, SIGNED, CLAIMED, SUSPENDED,
+                 SUSPENSION_LIFTED, UNLISTED -> 1;
+        };
     }
 
     private static State apply(State s, BandMove m) {
-        String code = m.typeCode() == null ? "" : m.typeCode();
-        String label = m.labelKo() == null ? "" : m.labelKo();
         Level level = m.entry().toLevel();
-        return switch (code) {
-            case "CU", "SE" -> s.free(false).placed(Level.MLB, m);
-            case "OPT", "OUT" -> s.free(false).placed(Level.MINORS, m);
-            case "SC" -> {
-                if (!label.startsWith("부상자 명단")) {
-                    yield s;
-                }
-                if (label.endsWith("해제")) {
-                    State released = s.injured(false);
-                    yield level == null ? released : released.placed(level, m);
-                }
-                yield s.injured(true).free(false);
+        return switch (m.kind()) {
+            case CALLED_UP -> s.free(false).placed(Level.MLB, m);
+            case OPTIONED, OUTRIGHTED -> s.free(false).placed(Level.MINORS, m);
+            case INJURED_LIST_PLACED, INJURED_LIST_TRANSFERRED -> s.injured(true).free(false);
+            case INJURED_LIST_ACTIVATED -> {
+                State released = s.injured(false);
+                yield level == null ? released : released.placed(level, m);
             }
-            // 재활 경기 배정은 부상을 그대로 두고, 팀 배정은 옮겨 간 단계로
-            case "ASG" -> !label.contains("재활") && label.contains("팀 배정") && level != null
-                    ? s.placed(level, m) : s;
-            case "SFA" -> {
+            // 팀 배정은 옮겨 간 단계로. 재활 경기 배정은 부상을 그대로 두고, 스프링캠프 초청도 상태를 바꾸지 않는다
+            case TEAM_ASSIGNMENT -> level == null ? s : s.placed(level, m);
+            case SIGNED_FREE_AGENT -> {
                 State signed = s.free(false);
                 yield level == null ? signed : signed.placed(level, m);
             }
-            case "REL", "DFA" -> s.free(true).injured(false);
-            default -> s;
+            case RELEASED, FREE_AGENT -> s.free(true).injured(false);
+            case REHAB_ASSIGNMENT, SPRING_INVITE, TRADED, DESIGNATED, SIGNED, CLAIMED, SUSPENDED, SUSPENSION_LIFTED,
+                 UNLISTED -> s;
         };
     }
 }

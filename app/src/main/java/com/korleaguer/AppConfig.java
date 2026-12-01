@@ -50,9 +50,12 @@ public class AppConfig {
         return Clock.systemUTC();
     }
 
-    /** 뒤에서 도는 일(앱 시작 때 따라잡기, 사진 받기, 응답 캐시 채우기). 앱이 내려갈 때 멈춘다. */
+    /**
+     * 뒤에서 도는 일(앱 시작 때 따라잡기, 사진 받기, 응답 캐시 채우기). 일마다 가상 스레드 하나를 쓰고, 로그의 스레드 칸에
+     * background-0, background-1처럼 찍히게 이름을 붙인다. 앱이 내려갈 때 멈춘다.
+     */
     @Bean(destroyMethod = "shutdownNow")
     public ExecutorService ingestExecutor() {
-        return Executors.newVirtualThreadPerTaskExecutor();
+        return Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("background-", 0).factory());
     }
 }
