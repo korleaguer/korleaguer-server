@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 이동 기록 한국어 이름. 설명 글은 MLB 실제 응답(고우석 2025~2026 이동 기록)에서 가져왔다. */
 class MoveLabelsTest {
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0} {2} → {3}, {4}")
     @DisplayName("이동 종류마다 강등·콜업·트레이드·방출 같은 우리말 이름과 상태를 가를 종류를 붙인다")
     @CsvSource(delimiter = '|', textBlock = """
             OPT | Optioned                  | Minnesota Twins optioned RHP Woo-Suk Go to St. Paul Saints.                   | 마이너 강등(옵션) | OPTIONED
@@ -35,7 +35,7 @@ class MoveLabelsTest {
         assertThat(MoveLabels.kind(typeCode, typeDesc, description)).isEqualTo(kind);
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0} → {1}, {2}")
     @DisplayName("부상자 명단 등재·해제·이동과 출장 정지·해제에 우리말 이름과 종류를 붙인다")
     @CsvSource(delimiter = '|', textBlock = """
             Pensacola Blue Wahoos placed RHP Woo-Suk Go on the 7-day injured list.                     | 부상자 명단 등재 | INJURED_LIST_PLACED
@@ -51,7 +51,7 @@ class MoveLabelsTest {
         assertThat(MoveLabels.kind("SC", "Status Change", description)).isEqualTo(kind);
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}")
     @DisplayName("부상이나 출장 정지와 상관없는 명단 상태 변화에는 이름도 종류도 붙이지 않는다")
     @CsvSource(delimiter = '|', textBlock = """
             RHP Woo-Suk Go roster status changed by St. Paul Saints.

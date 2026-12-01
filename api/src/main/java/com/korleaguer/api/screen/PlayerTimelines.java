@@ -38,7 +38,8 @@ final class PlayerTimelines {
      * (TeamLabels.movePlace). 종류와 팀·단계는 이동 기록의 원래 값에서 따로 받는다. entry.labelKo()의 "부상자 명단 해제"나
      * entry.toTeam()의 "오클라호마시티(트리플A)"를 다시 읽으면 그 표시 문구가 바뀔 때 띠가 조용히 틀어진다
      *
-     * @param kind      이동 종류. 띠의 상태는 이것으로만 가른다
+     * @param kind      이동 종류. 이동이 상태를 어떻게 바꾸는지와 같은 날 순서는 이것으로 가른다. 시작 상태를 정할 첫 상태
+     *                  이동은 STATE_TYPES의 MLB 코드로 찾는다
      * @param toTeamKo  옮겨 간 팀 이름(단계 없이). 모르면 null
      * @param toLevelKo 옮겨 간 마이너 팀의 단계 이름(트리플A 등). MLB 구단이거나 모르면 null
      */
