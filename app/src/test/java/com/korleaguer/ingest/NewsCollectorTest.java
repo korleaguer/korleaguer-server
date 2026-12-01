@@ -32,8 +32,6 @@ import java.util.List;
 
 import static com.korleaguer.support.FakeHttp.ok;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /** 관련 기사 모으기: 협상 기간에만, 이름이 든 제목만, 같은 기사는 한 번만, 큰 피드는 간격을 두고. (기사 내용은 지어낸 값) */
 @CommittedDbTest
@@ -43,6 +41,9 @@ class NewsCollectorTest {
     private static final Instant NOV_11 = Instant.parse("2026-11-11T01:00:00Z");
     private static final String NEWS = "https://news.example.kr";
     private static final String MLB = "https://mlb.example.com";
+    /** 명단 선수 시험에 쓰는 선수. 함께 쓰는 DB의 샘플 선수와 겹치지 않는 이름이고, 이 클래스가 만든 줄만 지운다 */
+    private static final String WATCHED = "기사수집시험선수";
+    private static final String NO_MLB_ID = "번호없는시험선수";
 
     private final MutableClock clock = new MutableClock(NOV_11);
     private final FakeHttp http = new FakeHttp(clock);
@@ -50,7 +51,8 @@ class NewsCollectorTest {
     private NewsArticleRepository articles;
     @Autowired
     private NewsDestinationRepository destinations;
-    private final PlayerRepository players = mock(PlayerRepository.class);
+    @Autowired
+    private PlayerRepository players;
     private final Logger collectorLog = (Logger) LoggerFactory.getLogger(NewsCollector.class);
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     /** 명단 선수(기본은 없음). 명단 선수 테스트에서 채운다 */
@@ -60,6 +62,7 @@ class NewsCollectorTest {
     void setUp() {
         destinations.deleteAllInBatch();
         articles.deleteAllInBatch();
+        removeTestPlayers();
         http.on(NEWS + "/robots.txt", ok("User-agent: *\nDisallow: /search\n"))
                 .on(MLB + "/robots.txt", ok("User-agent: *\nDisallow: /search\nCrawl-delay: 1\n"));
         logs.start();
@@ -69,6 +72,7 @@ class NewsCollectorTest {
     @AfterEach
     void tearDown() {
         collectorLog.detachAppender(logs);
+        removeTestPlayers();
     }
 
     @Test
@@ -284,17 +288,14 @@ class NewsCollectorTest {
         // given
         clock.set(Instant.parse("2026-10-20T01:00:00Z")); // 노시환 협상 기간 밖
         roster = new RosterProperties(List.of(
-                new RosterProperties.Entry("김혜성", 808975L, null, null, null, List.of(), null),
+                new RosterProperties.Entry(WATCHED, 900001L, null, null, null, List.of(), null),
                 new RosterProperties.Entry("고우석", 808970L, null, "LG 트윈스", null, List.of(), null)));
-        Player kim = mock(Player.class);
-        when(kim.getNameKo()).thenReturn("김혜성");
-        when(kim.getNameEn()).thenReturn("Hyeseong Kim");
-        when(players.findByMlbIdIsNotNull()).thenReturn(List.of(kim));
+        savedPlayer(WATCHED, 900001L, "Gisa Siheom");
         http.on(NEWS + "/rss.xml", ok(rss(
-                item("김혜성, 다저스 신임 코치와 반등 준비", NEWS + "/view/1", "Tue, 20 Oct 2026 09:00:00 +0900"),
-                item("Dodgers Notes: Hyeseong Kim", NEWS + "/view/2", "Mon, 19 Oct 2026 20:00:00 +0000"),
+                item(WATCHED + ", 다저스 신임 코치와 반등 준비", NEWS + "/view/1", "Tue, 20 Oct 2026 09:00:00 +0900"),
+                item("Dodgers Notes: Gisa Siheom", NEWS + "/view/2", "Mon, 19 Oct 2026 20:00:00 +0000"),
                 item("고우석, LG 마무리 복귀", NEWS + "/view/3", "Tue, 20 Oct 2026 09:00:00 +0900"),
-                item("김혜성 지난달 소식", NEWS + "/view/4", "Thu, 10 Sep 2026 09:00:00 +0900"))));
+                item(WATCHED + " 지난달 소식", NEWS + "/view/4", "Thu, 10 Sep 2026 09:00:00 +0900"))));
 
         // when
         int count = collector(source("뉴시스", NEWS + "/rss.xml")).collect();
@@ -303,8 +304,26 @@ class NewsCollectorTest {
         // 국내 리그로 돌아간 고우석은 모으지 않고, 30일보다 오래된 기사는 버린다
         assertThat(count).isEqualTo(2);
         assertThat(saved()).extracting(NewsArticle::getSubject, NewsArticle::getUrl).containsExactly(
-                org.assertj.core.groups.Tuple.tuple("김혜성", NEWS + "/view/1"),
-                org.assertj.core.groups.Tuple.tuple("김혜성", NEWS + "/view/2"));
+                org.assertj.core.groups.Tuple.tuple(WATCHED, NEWS + "/view/1"),
+                org.assertj.core.groups.Tuple.tuple(WATCHED, NEWS + "/view/2"));
+    }
+
+    @Test
+    @DisplayName("명단 선수의 영어 이름은 MLB 선수 번호가 있는 선수 기록에서만 가져온다")
+    void englishNamesComeOnlyFromPlayersWithAnMlbId() {
+        // given
+        clock.set(Instant.parse("2026-10-20T01:00:00Z")); // 노시환 협상 기간 밖
+        roster = new RosterProperties(List.of(new RosterProperties.Entry(NO_MLB_ID, null, null, null, null, List.of(), null)));
+        savedPlayer(NO_MLB_ID, null, "Beonho Eopseum");
+        http.on(NEWS + "/rss.xml", ok(rss(
+                item(NO_MLB_ID + ", 스프링캠프 초청", NEWS + "/view/1", "Tue, 20 Oct 2026 09:00:00 +0900"),
+                item("Mets Notes: Beonho Eopseum", NEWS + "/view/2", "Mon, 19 Oct 2026 20:00:00 +0000"))));
+
+        // when
+        collector(source("뉴시스", NEWS + "/rss.xml")).collect();
+
+        // then
+        assertThat(saved()).extracting(NewsArticle::getUrl).containsExactly(NEWS + "/view/1");
     }
 
     @Test
@@ -326,7 +345,6 @@ class NewsCollectorTest {
     void aPostingPlayerKboArticleIsLeftOutButARosterPlayersIsNot() {
         // given
         roster = new RosterProperties(List.of(new RosterProperties.Entry("김하성", 673490L, null, null, null, List.of(), null)));
-        when(players.findByMlbIdIsNotNull()).thenReturn(List.of());
         http.on(NEWS + "/rss.xml", ok(rss(
                 item("KIA가 필요한 FA는 원태인…노시환급 초대형계약?", NEWS + "/view/1", "Wed, 11 Nov 2026 09:00:00 +0900"),
                 item("노시환, 美 매체 호평", NEWS + "/view/2", "Wed, 11 Nov 2026 09:30:00 +0900"),
@@ -419,6 +437,20 @@ class NewsCollectorTest {
                 .filter(event -> event.getLevel() == Level.WARN)
                 .filter(event -> event.getFormattedMessage().contains("no items in the feed"))
                 .count();
+    }
+
+    /** 명단 선수 시험용 선수 한 명을 DB에 저장한다(영어 이름은 MLB에서 받은 이름 자리) */
+    private void savedPlayer(String nameKo, Long mlbId, String nameEn) {
+        Player player = new Player(nameKo);
+        player.changeMlbId(mlbId);
+        player.update(nameEn, null, null, true);
+        players.save(player);
+    }
+
+    private void removeTestPlayers() {
+        for (String name : List.of(WATCHED, NO_MLB_ID)) {
+            players.findByNameKo(name).ifPresent(players::delete);
+        }
     }
 
     private List<NewsArticle> saved() {
