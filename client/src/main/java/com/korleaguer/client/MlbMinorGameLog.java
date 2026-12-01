@@ -1,5 +1,7 @@
 package com.korleaguer.client;
 
+import com.korleaguer.domain.Level;
+
 import java.util.List;
 
 /**
@@ -23,10 +25,9 @@ public record MlbMinorGameLog(List<MlbGameLogSplit> hitting, List<MlbGameLogSpli
         return new MlbMinorGames(count(hitting), count(pitching));
     }
 
-    /** sport.id 11~16(트리플A ~ 루키, Level.fromSportId와 같은 범위)인 경기인지 */
+    /** 마이너(트리플A ~ 루키) 경기인지. 범위는 Level.fromSportId 한 곳이 정한다. */
     public static boolean isMinors(MlbGameLogSplit split) {
-        Long id = split.sportId();
-        return id != null && id >= 11 && id <= 16;
+        return Level.fromSportId(split.sportId()) == Level.MINORS;
     }
 
     /**

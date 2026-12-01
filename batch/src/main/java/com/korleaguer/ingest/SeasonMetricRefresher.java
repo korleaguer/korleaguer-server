@@ -1,5 +1,7 @@
 package com.korleaguer.ingest;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.client.MlbApiException;
 import com.korleaguer.client.MlbBlockedException;
 import com.korleaguer.client.MlbClient;
@@ -156,8 +158,7 @@ public class SeasonMetricRefresher {
             int started = 0;
             for (MlbSeasonSplit line : used) {
                 plateAppearances += orZero(line.stat().plateAppearances());
-                Integer lineOuts = BaseballMath.outsFromInnings(line.stat().inningsPitched());
-                outs += lineOuts == null ? 0 : lineOuts;
+                outs += orZero(BaseballMath.outsFromInnings(line.stat().inningsPitched()));
                 started += orZero(line.stat().gamesStarted());
             }
             result.put(year, Totals.of(role, plateAppearances, outs, started));
@@ -179,10 +180,6 @@ public class SeasonMetricRefresher {
         boolean anyWar = used.stream().anyMatch(s -> s.stat().war() != null);
         double war = used.stream().mapToDouble(s -> s.stat().war() == null ? 0 : s.stat().war()).sum();
         return new SeasonStatWriter.SeasonMetrics(null, null, anyWar ? war : null);
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 
     /** 한 시즌 메이저 합계. 타자는 타석만, 투수는 아웃 수·선발만 있다. */
