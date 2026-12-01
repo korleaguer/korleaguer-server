@@ -12,6 +12,13 @@ import java.util.Optional;
 
 public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> {
 
+    /**
+     * 화면에 보일 기사 조건: 선수와 관계없다고 판정된 기사(offTopic = true)를 뺀다. 아직 판정하지 않은 기사(null)는 보인다.
+     * 기사 목록·검색·선수별 최신 기사와 거론 구단(NewsDestinationRepository.findMentions)이 함께 쓴다.
+     * 자바 쪽 같은 판단은 NewsArticle.isOffTopic(ShownNews)이다
+     */
+    String ON_TOPIC = "(a.offTopic is null or a.offTopic = false)";
+
     boolean existsBySubjectAndUrlHash(String subject, String urlHash);
 
     Optional<NewsArticle> findBySubjectAndUrlHash(String subject, String urlHash);
@@ -40,7 +47,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * subjects·publishers는 비어 있으면 안 된다
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
-            + " and (a.offTopic is null or a.offTopic = false)"
+            + " and " + ON_TOPIC
             + " and (a.publishedAt < :before or (a.publishedAt = :before and a.id < :beforeId))"
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findPage(@Param("subjects") Collection<String> subjects,
@@ -53,7 +60,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * pattern은 소문자로 바꾸고 '%'·'_'·'!'를 '!'로 막은 뒤 앞뒤에 '%'를 붙인 값이다(NewsListFinder.likePattern)
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
-            + " and (a.offTopic is null or a.offTopic = false)"
+            + " and " + ON_TOPIC
             + " and (lower(a.title) like :pattern escape '!' or lower(coalesce(a.titleKo, '')) like :pattern escape '!')"
             + " and (a.publishedAt < :before or (a.publishedAt = :before and a.id < :beforeId))"
             + " order by a.publishedAt desc, a.id desc")
@@ -68,7 +75,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      */
     @Query("select a.subject as subject, max(a.publishedAt) as latest from NewsArticle a"
             + " where a.subject in :subjects and a.publisher in :publishers"
-            + " and (a.offTopic is null or a.offTopic = false) group by a.subject")
+            + " and " + ON_TOPIC + " group by a.subject")
     List<SubjectLatest> findLatestBySubject(@Param("subjects") Collection<String> subjects,
                                             @Param("publishers") Collection<String> publishers);
 

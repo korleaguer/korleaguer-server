@@ -16,7 +16,7 @@ public interface NewsDestinationRepository extends JpaRepository<NewsDestination
     @Query("select new com.korleaguer.domain.DestinationMention(d.articleId, d.team, d.stance, a.publishedAt)"
             + " from NewsDestination d, NewsArticle a where a.id = d.articleId and a.subject = :subject"
             + " and a.publishedAt >= :since and a.publisher in :publishers"
-            + " and (a.offTopic is null or a.offTopic = false)")
+            + " and " + NewsArticleRepository.ON_TOPIC)
     List<DestinationMention> findMentions(@Param("subject") String subject, @Param("since") Instant since,
                                           @Param("publishers") Collection<String> publishers);
 
