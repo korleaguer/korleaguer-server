@@ -127,7 +127,7 @@ class NewsPageFinderTest {
         NewsArticle old = article(1, "노시환", "노시환 MLB 포스팅 공시", "마이데일리", "2026-11-02T00:00:00Z");
         NewsArticle copy = article(2, "노시환", "노시환 MLB 포스팅 공시", "스포츠조선", "2026-11-02T01:00:00Z");
         stored(old, copy);
-        List<NewsArticle> later = storedStories("노시환", 20, "2026-11-14T00:00:00Z");
+        List<NewsArticle> later = storedStories("노시환", 20, "2026-11-14T00:00:00Z", "마이데일리");
 
         // when
         NewsPageResponse page = finder.find(old.getId());
@@ -143,13 +143,15 @@ class NewsPageFinderTest {
     void aCopyLinkedThroughAnotherCopyCountsLikeTheListAndStaysOutOfMore() {
         // given
         // 목록은 이어 주는 기사(B)로 A와 NEAR 넘게 떨어진 C까지 한 줄로 묶는다. 기사 페이지도 넓혀 읽어 같게 센다.
-        // A의 묶음에 든 C는 '다른 기사'에 넣지 않는다
+        // B와 C 사이에 뺀 언론사(뉴시스) 기사가 18건 있어, '다른 기사'를 고르려고 읽는 최근 20건에는 B가 없다.
+        // 그래서 최근 기사에서는 C가 따로 묶이지만, A의 묶음에 든 C는 '다른 기사'에 넣지 않는다
         String title = "노시환 MLB 포스팅 공시";
         NewsArticle a = article(1, "노시환", title, "마이데일리", "2026-11-08T00:00:00Z");
         NewsArticle b = article(2, "노시환", title, "스포츠조선", "2026-11-09T12:00:00Z"); // A에서 36시간
         NewsArticle c = article(3, "노시환", title, "조선일보", "2026-11-11T00:00:00Z"); // A에서 72시간, B에서 36시간
         NewsArticle other = article(4, "노시환", "노시환 美 구단 관심", "마이데일리", "2026-11-12T04:00:00Z");
         stored(a, b, c, other);
+        storedStories("노시환", 18, "2026-11-09T13:00:00Z", "뉴시스");
 
         // when
         NewsPageResponse page = finder.find(a.getId());
@@ -243,19 +245,18 @@ class NewsPageFinderTest {
     @DisplayName("최근 목록에 없는 기사를 열어도 그 사본은 '다른 기사' 목록에 없다")
     void anOldArticleStillHidesItsCopiesFromMore() {
         // given
-        // 기사가 몰린 날: 하루 뒤 같은 글을 실은 사본 뒤로 기사가 19건 이어져 이 기사는 최근 목록(20건) 밖이다.
-        // 최근 목록에 든 사본은 '다른 기사'에 넣지 않는다
+        // 기사가 몰린 날: 하루 뒤 같은 글을 실은 사본 뒤로 뺀 언론사(뉴시스) 기사가 19건 이어져 이 기사는 최근 목록(20건) 밖이다.
+        // 최근 목록에서 보이는 기사는 사본뿐인데, 그 사본은 '다른 기사'에 넣지 않는다
         NewsArticle old = article(9, "노시환", "노시환이 유격수? 美 소문", "마이데일리", "2026-11-11T00:00:00Z");
         NewsArticle copy = article(10, "노시환", "노시환이 유격수? 美 소문", "MLB Trade Rumors", "2026-11-12T00:00:00Z");
         stored(old, copy);
-        List<NewsArticle> later = storedStories("노시환", 19, "2026-11-12T01:00:00Z");
+        storedStories("노시환", 19, "2026-11-12T01:00:00Z", "뉴시스");
 
         // when
         NewsPageResponse page = finder.find(old.getId());
 
         // then
-        assertThat(page.more()).extracting(PostingSummary.Headline::id)
-                .containsExactlyElementsOf(latestIds(later, 5));
+        assertThat(page.more()).isEmpty();
         assertThat(page.alsoBy()).containsExactly("MLB Trade Rumors");
     }
 
@@ -317,11 +318,11 @@ class NewsPageFinderTest {
         news.saveAll(List.of(articles));
     }
 
-    /** 그 선수의 서로 다른 기사 count건을 first부터 한 시간마다 저장한다(제목이 모두 달라 묶이지 않는다) */
-    private List<NewsArticle> storedStories(String subject, int count, String first) {
+    /** 그 언론사가 낸 그 선수의 서로 다른 기사 count건을 first부터 한 시간마다 저장한다(제목이 모두 달라 묶이지 않는다) */
+    private List<NewsArticle> storedStories(String subject, int count, String first, String publisher) {
         List<NewsArticle> stories = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            stories.add(article(100 + i, subject, subject + " MLB 다른 소식 " + i, "마이데일리",
+            stories.add(article(100 + i, subject, subject + " MLB 다른 소식 " + i, publisher,
                     Instant.parse(first).plus(Duration.ofHours(i)).toString()));
         }
         stored(stories.toArray(NewsArticle[]::new));
