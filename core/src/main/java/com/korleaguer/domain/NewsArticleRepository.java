@@ -14,8 +14,10 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
 
     /**
      * 화면에 보일 기사 조건: 선수와 관계없다고 판정된 기사(offTopic = true)를 뺀다. 아직 판정하지 않은 기사(null)는 보인다.
-     * 기사 목록·검색·선수별 최신 기사와 거론 구단(NewsDestinationRepository.findMentions)이 함께 쓴다.
-     * 자바 쪽 같은 판단은 NewsArticle.isOffTopic(ShownNews)이다
+     * 별칭이 a인 NewsArticle에만 붙인다. findPage·findPageMatching·findLatestBySubject와
+     * 거론 구단(NewsDestinationRepository.findMentions)이 쓴다.
+     * findLatest·findLatestSummarized·findPublishedBetween은 이 조건 없이 읽고 부르는 쪽이 ShownNews.isShown
+     * (NewsArticle.isOffTopic)으로 거른다. 조건을 바꾸면 두 곳을 함께 바꾼다
      */
     String ON_TOPIC = "(a.offTopic is null or a.offTopic = false)";
 
