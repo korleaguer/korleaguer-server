@@ -234,14 +234,14 @@ public class NewsCollector {
         String hash = NewsUrls.sha256(url);
         // 첫머리는 앞부분을 허락한 출처만 둔다(news/sources.yml preview)
         String lead = source.lead() ? item.lead() : null;
-        if (articles.existsBySubjectAndUrlHash(subject, hash)) {
+        // 이미 모은 기사인지 묻는 조회와 빈 칸을 채우려고 읽는 조회를 한 번으로 한다(이슈 #387).
+        // 피드 기사 대부분이 사진·첫머리를 들고 와서, 따로 물으면 거의 늘 두 번 읽었다
+        Optional<NewsArticle> existing = articles.findBySubjectAndUrlHash(subject, hash);
+        if (existing.isPresent()) {
             // 첫머리·사진을 넣기 전에 모은 기사는 피드에 아직 있으면 빈 칸만 채운다
-            if (lead != null || item.imageUrl() != null) {
-                articles.findBySubjectAndUrlHash(subject, hash).ifPresent(a -> {
-                    if (a.fillIfEmpty(lead, item.imageUrl())) {
-                        articles.save(a);
-                    }
-                });
+            NewsArticle article = existing.get();
+            if (article.fillIfEmpty(lead, item.imageUrl())) {
+                articles.save(article);
             }
             return false;
         }
