@@ -156,7 +156,7 @@ public class SeasonReportFinder {
         LocalDate openingDay = dates.map(SeasonDates::getRegularSeasonStart)
                 .orElse(majorDays.isEmpty() ? LocalDate.of(season, 3, 25) : majorDays.getFirst());
         LocalDate lastRegularDay = dates.map(SeasonDates::getRegularSeasonEnd)
-                .orElse(Stream.concat(majorDays.stream(), minors.values().stream().flatMap(List::stream)
+                .orElseGet(() -> Stream.concat(majorDays.stream(), minors.values().stream().flatMap(List::stream)
                                 .map(SeasonReports.GameDay::date))
                         .max(Comparator.naturalOrder()).orElse(LocalDate.of(season, 9, 30)));
         return new SeasonRecords(majors, minors, metricRows, openingDay, lastRegularDay);

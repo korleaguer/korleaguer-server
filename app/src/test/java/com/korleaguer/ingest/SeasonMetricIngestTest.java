@@ -11,15 +11,13 @@ import com.korleaguer.domain.PlayerSeasonMetric;
 import com.korleaguer.domain.PlayerSeasonMetricRepository;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Duration;
@@ -32,11 +30,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 비시즌 따라잡기(lookAhead)가 시즌 성적표용 시즌 합계·고급 지표를 받는지, 하루 한 번만 묻는지 확인한다(샘플 모드).
  * 앱이 뜰 때의 따라잡기(lookAhead 없음)는 받지 않는다.
+ * 테스트마다 빈 DB에서 앱을 새로 띄운다(까닭은 PlayerMovesIngestTest 주석). 비시즌 따라잡기가 먼저 필요한 테스트는 그 안에서 부른다.
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:season-metric-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+        "spring.datasource.url=jdbc:h2:mem:season-metric-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class SeasonMetricIngestTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
@@ -71,7 +70,6 @@ class SeasonMetricIngestTest {
 
     @Test
     @DisplayName("앱이 뜰 때의 따라잡기만으로는 시즌 지표를 받지 않는다")
-    @Order(1)
     void startupCatchUpDoesNotFetchMetrics() {
         // when // then
         assertThat(metrics.count()).isZero();
@@ -79,7 +77,6 @@ class SeasonMetricIngestTest {
 
     @Test
     @DisplayName("비시즌 따라잡기를 하면 여섯 명의 시즌 합계와 지표가 저장된다")
-    @Order(2)
     void offSeasonCatchUpStoresTotalsAndMetrics() {
         // when
         IngestLog log = ingestService.catchUp(false, true);
@@ -107,9 +104,9 @@ class SeasonMetricIngestTest {
 
     @Test
     @DisplayName("같은 날 다시 따라잡으면 시즌 지표를 또 묻지 않는다")
-    @Order(3)
     void sameDayIsNotAskedAgain() {
         // given
+        ingestService.catchUp(false, true);
         long before = client.requestCount();
 
         // when
@@ -122,9 +119,9 @@ class SeasonMetricIngestTest {
 
     @Test
     @DisplayName("다음 날이 되면 시즌 지표를 다시 받는다")
-    @Order(4)
     void nextDayAsksAgain() {
         // given
+        ingestService.catchUp(false, true);
         clock.set(START.plus(Duration.ofDays(1)));
 
         // when
@@ -137,8 +134,10 @@ class SeasonMetricIngestTest {
 
     @Test
     @DisplayName("비시즌 홈은 시즌 지표로 선수를 판정해 잘한 순으로 늘어놓는다")
-    @Order(5)
     void offSeasonHomeJudgesWithTheMetrics() {
+        // given
+        ingestService.catchUp(false, true);
+
         // when
         // 샘플 지표: 이정후 579타석 wRC+ 101.8, 송성문 154타석 wRC+ 57.9, 김하성 앞 시즌 주전·147타석,
         // 고우석·배지환은 마이너가 더 많다. 김혜성은 샘플 마이너 경기가 2경기뿐이라 출전이 적었던 시즌이다.
@@ -170,14 +169,14 @@ class SeasonMetricIngestTest {
 
     @Test
     @DisplayName("올 시즌 지표는 이미 WAR까지 저장돼 있어도 다음 날 다시 받아 새 값으로 바꾼다")
-    @Order(6)
     void currentSeasonMetricsAreFetchedAgainEvenWhenSaved() {
         // given
+        ingestService.catchUp(false, true);
         // 이정후 2026 줄에 지난번에 받은 값처럼 다른 지표를 넣어 둔다(MLB 샘플은 wRC+ 101.8, WAR 0.97)
         PlayerSeasonMetric stale = metric("이정후", 2026, PlayerSeasonMetric.Group.HITTING);
         stale.updateMetrics(80.0, null, 0.5);
         metrics.save(stale);
-        clock.set(START.plus(Duration.ofDays(2)));
+        clock.set(START.plus(Duration.ofDays(1)));
 
         // when
         IngestLog log = ingestService.catchUp(false, true);

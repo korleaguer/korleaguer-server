@@ -33,7 +33,7 @@ class FormFactsTest {
         CardFact fact = FormFacts.hitter(games, games, "", CardStatuses.Start.OTHER);
 
         // then
-        assertThat(fact.tone()).isEqualTo(FormFacts.HOT);
+        assertThat(fact.tone()).isEqualTo(CardFact.Tone.HOT);
         assertThat(fact.text()).isEqualTo("5경기 연속 안타");
     }
 
@@ -48,7 +48,7 @@ class FormFactsTest {
         CardFact fact = FormFacts.hitter(games, games, "", CardStatuses.Start.OTHER);
 
         // then
-        assertThat(fact.tone()).isEqualTo(FormFacts.COLD);
+        assertThat(fact.tone()).isEqualTo(CardFact.Tone.COLD);
         assertThat(fact.text()).isEqualTo("4경기 연속 무안타");
     }
 
@@ -211,7 +211,7 @@ class FormFactsTest {
         CardFact hot = FormFacts.pitcher(clean, clean, "트리플A ", CardStatuses.Start.OTHER);
 
         // then
-        assertThat(hot.tone()).isEqualTo(FormFacts.HOT);
+        assertThat(hot.tone()).isEqualTo(CardFact.Tone.HOT);
         assertThat(hot.text()).isEqualTo("트리플A 최근 5번 등판 중 4번 무실점");
 
         // given
@@ -221,7 +221,7 @@ class FormFactsTest {
         CardFact cold = FormFacts.pitcher(rough, rough, "", CardStatuses.Start.OTHER);
 
         // then
-        assertThat(cold.tone()).isEqualTo(FormFacts.COLD);
+        assertThat(cold.tone()).isEqualTo(CardFact.Tone.COLD);
         assertThat(cold.text()).isEqualTo("최근 5번 등판 중 3번 실점");
 
         // given
