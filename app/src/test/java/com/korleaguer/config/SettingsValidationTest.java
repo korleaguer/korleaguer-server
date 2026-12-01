@@ -29,7 +29,8 @@ class SettingsValidationTest {
             "korleaguer.news.cron=0 */30 * * * *",
             "korleaguer.news.user-agent=korleaguer/test",
             "korleaguer.news.sources[0].publisher=마이데일리",
-            "korleaguer.news.sources[0].feed-url=https://news.example/rss.xml");
+            "korleaguer.news.sources[0].feed-url=https://news.example/rss.xml",
+            "korleaguer.news.summary-model=claude-test");
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
@@ -58,7 +59,7 @@ class SettingsValidationTest {
             "korleaguer.data-source", "korleaguer.ingest.cron", "korleaguer.images.player-photo-template",
             "korleaguer.images.kbo-photo-template", "korleaguer.mlb.base-url", "korleaguer.mlb.user-agent",
             "korleaguer.news.cron", "korleaguer.news.user-agent", "korleaguer.news.sources[0].publisher",
-            "korleaguer.news.sources[0].feed-url"})
+            "korleaguer.news.sources[0].feed-url", "korleaguer.news.summary-model"})
     @DisplayName("꼭 있어야 하는 설정이 비면 앱이 시작 단계에서 멈춘다")
     void blankRequiredSettingStopsTheApp(String key) {
         // given
