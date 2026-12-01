@@ -9,32 +9,36 @@ import com.korleaguer.photo.PhotoSources;
 import com.korleaguer.posting.PostingProperties;
 import com.korleaguer.posting.Postings;
 import com.korleaguer.support.PhotoFiles;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
 
 /**
  * 우리 기사 페이지 한 건: 기사 값, 선수 사진, 같은 글을 실은 다른 언론사(alsoBy, 뉴스 탭 목록 한 줄과 같은 규칙),
- * 같은 선수의 다른 기사(이 기사와 그 사본·뺀 언론사 빼고 늦은 순 5건)
+ * 같은 선수의 다른 기사(이 기사와 그 사본·뺀 언론사 빼고 늦은 순 5건). 기사 내용은 지어낸 값이다.
+ * <p>
+ * 기사를 실제 DB에 저장하고 읽는다. 리포지토리를 가짜로 두면 운영 코드가 읽는 기사 수나 기간을 바꿔도 테스트가 모른다.
+ * 읽기만 하므로 테스트 트랜잭션으로 되돌린다. 지금 수집하는 언론사는 아래 NEWS로 정한다(뉴시스는 뺐다고 본다).
  */
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
 class NewsPageFinderTest {
 
     /** 지금 수집하는 언론사(뉴시스는 뺐다고 본다) */
@@ -45,7 +49,9 @@ class NewsPageFinderTest {
             new NewsProperties.Source("조선일보", "https://example.com/chosun", null, null, null, "lead"),
             new NewsProperties.Source("스포츠동아", "https://example.com/sportsdonga", null, null, null, "lead")));
 
-    private final NewsArticleRepository news = mock(NewsArticleRepository.class);
+    @Autowired
+    private NewsArticleRepository news;
+
     private final Postings postings = new Postings(new PostingProperties(List.of(
             new PostingProperties.Current("노시환", "si-hwan-roh", "한화 이글스", "3루수", 2000, List.of("Si-Hwan Roh"),
                     "2026-11-02T08:00:00-05:00", "2026-12-01T17:00:00-05:00", null, 2026, "https://example.kr/roh.png",
@@ -53,24 +59,27 @@ class NewsPageFinderTest {
     private final PhotoSources photos = new PhotoSources(new RosterProperties(List.of()), postings,
             new KorleaguerProperties(null, null, null, null,
                     new KorleaguerProperties.Images(true, null, "https://kbo.example/{season}/{kboId}.jpg"), null));
-    private final NewsPageFinder finder = new NewsPageFinder(news, postings, photos, NEWS);
+    private NewsPageFinder finder;
+
+    @BeforeEach
+    void setUp() {
+        finder = new NewsPageFinder(news, postings, photos, NEWS);
+    }
 
     @Test
     @DisplayName("기사 페이지를 열면 기사 제목·요약·사진과 선수 사진이 함께 나온다")
     void articleComesWithItsSummaryPhotoAndThePlayerPhoto() {
         // given
-        NewsArticle mlbtr = article(7L, "노시환", "Roh Posted", "MLB Trade Rumors", "2026-11-10T03:00:00Z");
+        NewsArticle mlbtr = article(7, "노시환", "Roh Posted", "MLB Trade Rumors", "2026-11-10T03:00:00Z");
         mlbtr.enriched("https://mlbtr.example/roh.jpg", "노시환 포스팅 공시", "한화가 노시환을 포스팅했다.\n마감은 12월 1일이다.",
                 "claude-haiku-5-5", Instant.parse("2026-11-10T03:30:00Z"));
-        when(news.findById(7L)).thenReturn(Optional.of(mlbtr));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(mlbtr));
         stored(mlbtr);
 
         // when
-        NewsPageResponse page = finder.find(7L);
+        NewsPageResponse page = finder.find(mlbtr.getId());
 
         // then
-        assertThat(page.id()).isEqualTo(7L);
+        assertThat(page.id()).isEqualTo(mlbtr.getId());
         assertThat(page.player()).isEqualTo("노시환");
         // 홈 포스팅 카드와 같은 사진(현 소속 KBO 구단 공식 사진의 흰 바탕 편집본)
         assertThat(page.playerPhotoUrl()).isEqualTo("/photos/kbo-si-hwan-roh-2026?v=" + PhotoFiles.version("kbo-si-hwan-roh-2026.jpg"))
@@ -92,19 +101,17 @@ class NewsPageFinderTest {
         // given
         // 이 기사(1번)를 스포츠조선·조선일보가 실었다. 뺀 언론사(뉴시스)·주인공이 아닌 사본은 목록처럼 넣지 않는다(이슈 #180)
         String title = "'307억 포기' 노시환이 MLB 유격수?";
-        NewsArticle current = article(1L, "노시환", title, "마이데일리", "2026-11-12T00:50:00Z");
-        NewsArticle dropped = article(2L, "노시환", title, "뉴시스", "2026-11-12T01:00:00Z");
-        NewsArticle sports = article(3L, "노시환", title, "스포츠조선", "2026-11-12T01:10:00Z");
-        NewsArticle offTopic = article(4L, "노시환", title, "스포츠동아", "2026-11-12T01:30:00Z");
+        NewsArticle current = article(1, "노시환", title, "마이데일리", "2026-11-12T00:50:00Z");
+        NewsArticle dropped = article(2, "노시환", title, "뉴시스", "2026-11-12T01:00:00Z");
+        NewsArticle sports = article(3, "노시환", title, "스포츠조선", "2026-11-12T01:10:00Z");
+        NewsArticle offTopic = article(4, "노시환", title, "스포츠동아", "2026-11-12T01:30:00Z");
         offTopic.destinationsTagged("claude-haiku-5-5/v1", Instant.parse("2026-11-12T02:00:00Z"), true);
-        NewsArticle chosun = article(5L, "노시환", title, "조선일보", "2026-11-12T02:00:00Z");
-        NewsArticle sportsAgain = article(6L, "노시환", title, "스포츠조선", "2026-11-12T03:00:00Z");
-        when(news.findById(1L)).thenReturn(Optional.of(current));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(sportsAgain, chosun, offTopic, sports, dropped, current));
+        NewsArticle chosun = article(5, "노시환", title, "조선일보", "2026-11-12T02:00:00Z");
+        NewsArticle sportsAgain = article(6, "노시환", title, "스포츠조선", "2026-11-12T03:00:00Z");
         stored(current, dropped, sports, offTopic, chosun, sportsAgain);
 
         // when
-        NewsPageResponse page = finder.find(1L);
+        NewsPageResponse page = finder.find(current.getId());
 
         // then
         assertThat(page.alsoBy()).containsExactly("스포츠조선", "조선일보"); // 낸 순, 두 번 실은 스포츠조선은 한 번
@@ -112,25 +119,23 @@ class NewsPageFinderTest {
     }
 
     @Test
-    @DisplayName("오래된 기사를 열면 그 기사가 나온 앞뒤 기간에서 같은 글을 찾는다")
+    @DisplayName("오래된 기사를 열면 최근 기사에 없는 사본도 그 기사가 나온 앞뒤 기간에서 찾는다")
     void anOldArticleReadsAroundItselfNotTheLatestArticles() {
         // given
-        // 뉴스 탭을 넘겨 연 오래된 기사: 최근 기사에는 사본이 없다. 이 기사 앞뒤 NEAR에서 찾는다(이슈 #180)
-        NewsArticle old = article(1L, "노시환", "노시환 MLB 포스팅 공시", "마이데일리", "2026-11-02T00:00:00Z");
-        NewsArticle copy = article(2L, "노시환", "노시환 MLB 포스팅 공시", "스포츠조선", "2026-11-02T01:00:00Z");
-        NewsArticle latest = article(3L, "노시환", "노시환 美 구단 관심", "마이데일리", "2026-11-14T00:00:00Z");
-        when(news.findById(1L)).thenReturn(Optional.of(old));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(latest));
-        stored(old, copy, latest);
+        // 뉴스 탭을 넘겨 연 오래된 기사: 그 뒤 기사가 '다른 기사'를 고르려고 읽는 최근 기사 수(다섯 건의 4배인 20건)만큼 있어
+        // 최근 기사에는 사본이 없다. 이 기사 앞뒤 NEAR에서 찾는다(이슈 #180)
+        NewsArticle old = article(1, "노시환", "노시환 MLB 포스팅 공시", "마이데일리", "2026-11-02T00:00:00Z");
+        NewsArticle copy = article(2, "노시환", "노시환 MLB 포스팅 공시", "스포츠조선", "2026-11-02T01:00:00Z");
+        stored(old, copy);
+        List<NewsArticle> later = storedStories("노시환", 20, "2026-11-14T00:00:00Z");
 
         // when
-        NewsPageResponse page = finder.find(1L);
+        NewsPageResponse page = finder.find(old.getId());
 
         // then
         assertThat(page.alsoBy()).containsExactly("스포츠조선");
-        assertThat(page.more()).extracting(PostingSummary.Headline::id).containsExactly(3L);
-        Instant at = old.getPublishedAt();
-        verify(news).findPublishedBetween("노시환", at.minus(SameArticles.NEAR), at.plus(SameArticles.NEAR));
+        assertThat(page.more()).extracting(PostingSummary.Headline::id)
+                .containsExactlyElementsOf(latestIds(later, 5));
     }
 
     @Test
@@ -138,49 +143,40 @@ class NewsPageFinderTest {
     void aCopyLinkedThroughAnotherCopyCountsLikeTheListAndStaysOutOfMore() {
         // given
         // 목록은 이어 주는 기사(B)로 A와 NEAR 넘게 떨어진 C까지 한 줄로 묶는다. 기사 페이지도 넓혀 읽어 같게 센다.
-        // 최근 기사에는 C만 있어 C가 따로 묶여도, A의 묶음에 든 C는 '다른 기사'에 넣지 않는다
+        // A의 묶음에 든 C는 '다른 기사'에 넣지 않는다
         String title = "노시환 MLB 포스팅 공시";
-        NewsArticle a = article(1L, "노시환", title, "마이데일리", "2026-11-08T00:00:00Z");
-        NewsArticle b = article(2L, "노시환", title, "스포츠조선", "2026-11-09T12:00:00Z"); // A에서 36시간
-        NewsArticle c = article(3L, "노시환", title, "조선일보", "2026-11-11T00:00:00Z"); // A에서 72시간, B에서 36시간
-        NewsArticle other = article(4L, "노시환", "노시환 美 구단 관심", "마이데일리", "2026-11-12T04:00:00Z");
-        when(news.findById(1L)).thenReturn(Optional.of(a));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(other, c));
+        NewsArticle a = article(1, "노시환", title, "마이데일리", "2026-11-08T00:00:00Z");
+        NewsArticle b = article(2, "노시환", title, "스포츠조선", "2026-11-09T12:00:00Z"); // A에서 36시간
+        NewsArticle c = article(3, "노시환", title, "조선일보", "2026-11-11T00:00:00Z"); // A에서 72시간, B에서 36시간
+        NewsArticle other = article(4, "노시환", "노시환 美 구단 관심", "마이데일리", "2026-11-12T04:00:00Z");
         stored(a, b, c, other);
 
         // when
-        NewsPageResponse page = finder.find(1L);
+        NewsPageResponse page = finder.find(a.getId());
 
         // then
         assertThat(SameArticles.group(List.of(a, b, c)).getFirst().alsoBy()).containsExactly("스포츠조선", "조선일보");
         assertThat(page.alsoBy()).containsExactly("스포츠조선", "조선일보"); // 목록 한 줄과 같다
-        assertThat(page.more()).extracting(PostingSummary.Headline::id).containsExactly(4L);
+        assertThat(page.more()).extracting(PostingSummary.Headline::id).containsExactly(other.getId());
     }
 
     @Test
     @DisplayName("같은 제목의 기사가 끝없이 이어지면 정해진 횟수까지만 찾고 멈춘다")
     void readingAroundStopsAtTheLimitForAnEndlessChain() {
         // given
-        // 같은 제목이 36시간마다 이어진다(연재 등). 읽을 때마다 하나씩 더 닿지만 MAX_SAME_READS번에서 멈춘다
+        // 같은 제목이 36시간마다 이어진다(연재 등). 읽을 때마다 하나씩 더 닿지만 네 번 읽고 멈춘다(앞뒤 48시간씩 넓혀 4번째 기사까지)
         List<NewsArticle> chain = new ArrayList<>();
         Instant start = Instant.parse("2026-10-01T00:00:00Z");
-        for (int i = 0; i <= NewsPageFinder.MAX_SAME_READS + 1; i++) {
-            // 마지막에 닿는 기사는 스포츠조선, 닿지 않는 그다음 기사는 조선일보, 나머지는 이 기사와 같은 마이데일리
-            String publisher = i == NewsPageFinder.MAX_SAME_READS ? "스포츠조선"
-                    : i == NewsPageFinder.MAX_SAME_READS + 1 ? "조선일보" : "마이데일리";
+        for (int i = 0; i <= 5; i++) {
+            // 네 번째 읽기에서 마지막으로 닿는 기사는 스포츠조선, 닿지 않는 그다음 기사는 조선일보, 나머지는 이 기사와 같은 마이데일리
+            String publisher = i == 4 ? "스포츠조선" : i == 5 ? "조선일보" : "마이데일리";
             chain.add(article(i + 1, "김혜성", "김혜성 다저스 소식", publisher,
                     start.plus(Duration.ofHours(36L * i)).toString()));
         }
-        when(news.findById(1L)).thenReturn(Optional.of(chain.getFirst()));
-        when(news.findLatest(eq("김혜성"), any())).thenReturn(chain.reversed());
         stored(chain.toArray(NewsArticle[]::new));
 
-        // when
-        NewsPageResponse page = finder.find(1L);
-
-        // then
-        assertThat(page.alsoBy()).containsExactly("스포츠조선");
-        verify(news, times(NewsPageFinder.MAX_SAME_READS)).findPublishedBetween(eq("김혜성"), any(), any());
+        // when // then
+        assertThat(finder.find(chain.getFirst().getId()).alsoBy()).containsExactly("스포츠조선");
     }
 
     @Test
@@ -189,18 +185,15 @@ class NewsPageFinderTest {
         // given
         // 목록에는 요약이 붙은 스포츠조선 기사가 대표로 보이지만 옛 링크로 마이데일리 사본을 열 수도 있다
         String title = "노시환 MLB 포스팅 공시";
-        NewsArticle first = article(1L, "노시환", title, "마이데일리", "2026-11-12T00:50:00Z");
-        NewsArticle lead = article(2L, "노시환", title, "스포츠조선", "2026-11-12T01:10:00Z");
+        NewsArticle first = article(1, "노시환", title, "마이데일리", "2026-11-12T00:50:00Z");
+        NewsArticle lead = article(2, "노시환", title, "스포츠조선", "2026-11-12T01:10:00Z");
         lead.enriched(null, null, "한화가 노시환을 포스팅했다.", "claude-haiku-5-5/v4", Instant.parse("2026-11-12T01:20:00Z"));
-        NewsArticle late = article(3L, "노시환", title, "조선일보", "2026-11-12T02:00:00Z");
-        when(news.findById(1L)).thenReturn(Optional.of(first));
-        when(news.findById(2L)).thenReturn(Optional.of(lead));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(late, lead, first));
+        NewsArticle late = article(3, "노시환", title, "조선일보", "2026-11-12T02:00:00Z");
         stored(first, lead, late);
 
         // when // then
-        assertThat(finder.find(2L).alsoBy()).containsExactly("마이데일리", "조선일보"); // 대표: 목록 한 줄과 같다
-        assertThat(finder.find(1L).alsoBy()).containsExactly("스포츠조선", "조선일보");
+        assertThat(finder.find(lead.getId()).alsoBy()).containsExactly("마이데일리", "조선일보"); // 대표: 목록 한 줄과 같다
+        assertThat(finder.find(first.getId()).alsoBy()).containsExactly("스포츠조선", "조선일보");
     }
 
     @Test
@@ -213,15 +206,14 @@ class NewsPageFinderTest {
             String publisher = i == 2 ? "뉴시스" : "마이데일리";
             latest.add(article(i, "노시환", "노시환 MLB 소식 " + i, publisher, "2026-11-10T0" + (8 - i) + ":00:00Z"));
         }
-        when(news.findById(1L)).thenReturn(Optional.of(latest.get(1)));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(latest);
         stored(latest.toArray(NewsArticle[]::new));
 
         // when
-        NewsPageResponse page = finder.find(1L);
+        NewsPageResponse page = finder.find(latest.get(1).getId());
 
         // then
-        assertThat(page.more()).extracting(PostingSummary.Headline::id).containsExactly(0L, 3L, 4L, 5L, 6L);
+        assertThat(page.more()).extracting(PostingSummary.Headline::id).containsExactly(latest.get(0).getId(),
+                latest.get(3).getId(), latest.get(4).getId(), latest.get(5).getId(), latest.get(6).getId());
         assertThat(page.more().getFirst().title()).isEqualTo("노시환 MLB 소식 0");
     }
 
@@ -230,21 +222,19 @@ class NewsPageFinderTest {
     void moreLeavesOutCopiesOfThisArticleAndFoldsCopiesIntoOneLine() {
         // given
         // 1번(이 기사)과 0번은 언론사만 다른 같은 글, 2·3번도 같은 글이다(이슈 #113)
-        NewsArticle original = article(0L, "노시환", "노시환이 유격수? 美 소문", "MLB Trade Rumors", "2026-11-12T00:50:00Z");
-        NewsArticle current = article(1L, "노시환", "노시환이 유격수? 美 소문", "마이데일리", "2026-11-12T02:00:00Z");
-        NewsArticle a = article(2L, "노시환", "노시환 수비 美 호평", "마이데일리", "2026-11-12T03:00:00Z");
-        NewsArticle aCopy = article(3L, "노시환", "노시환 수비 美 호평", "MLB Trade Rumors", "2026-11-12T03:30:00Z");
-        NewsArticle b = article(4L, "노시환", "노시환 타격 MLB 분석", "마이데일리", "2026-11-11T23:00:00Z");
-        when(news.findById(1L)).thenReturn(Optional.of(current));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(aCopy, a, current, original, b));
+        NewsArticle original = article(0, "노시환", "노시환이 유격수? 美 소문", "MLB Trade Rumors", "2026-11-12T00:50:00Z");
+        NewsArticle current = article(1, "노시환", "노시환이 유격수? 美 소문", "마이데일리", "2026-11-12T02:00:00Z");
+        NewsArticle a = article(2, "노시환", "노시환 수비 美 호평", "마이데일리", "2026-11-12T03:00:00Z");
+        NewsArticle aCopy = article(3, "노시환", "노시환 수비 美 호평", "MLB Trade Rumors", "2026-11-12T03:30:00Z");
+        NewsArticle b = article(4, "노시환", "노시환 타격 MLB 분석", "마이데일리", "2026-11-11T23:00:00Z");
         stored(aCopy, a, current, original, b);
 
         // when
-        NewsPageResponse page = finder.find(1L);
+        NewsPageResponse page = finder.find(current.getId());
 
         // then
         assertThat(page.alsoBy()).containsExactly("MLB Trade Rumors");
-        assertThat(page.more()).extracting(PostingSummary.Headline::id).containsExactly(2L, 4L);
+        assertThat(page.more()).extracting(PostingSummary.Headline::id).containsExactly(a.getId(), b.getId());
         assertThat(page.more().getFirst().alsoBy()).containsExactly("MLB Trade Rumors");
         assertThat(page.more().get(1).alsoBy()).isEmpty();
     }
@@ -253,18 +243,19 @@ class NewsPageFinderTest {
     @DisplayName("최근 목록에 없는 기사를 열어도 그 사본은 '다른 기사' 목록에 없다")
     void anOldArticleStillHidesItsCopiesFromMore() {
         // given
-        // 이 기사가 최근 목록(MORE * 4건) 밖이어도(기사가 몰린 날) 하루 뒤 같은 글을 실은 최근 기사는 '다른 기사'에 넣지 않는다
-        NewsArticle old = article(9L, "노시환", "노시환이 유격수? 美 소문", "마이데일리", "2026-11-11T00:00:00Z");
-        NewsArticle copy = article(10L, "노시환", "노시환이 유격수? 美 소문", "MLB Trade Rumors", "2026-11-12T00:00:00Z");
-        when(news.findById(9L)).thenReturn(Optional.of(old));
-        when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(copy));
+        // 기사가 몰린 날: 하루 뒤 같은 글을 실은 사본 뒤로 기사가 19건 이어져 이 기사는 최근 목록(20건) 밖이다.
+        // 최근 목록에 든 사본은 '다른 기사'에 넣지 않는다
+        NewsArticle old = article(9, "노시환", "노시환이 유격수? 美 소문", "마이데일리", "2026-11-11T00:00:00Z");
+        NewsArticle copy = article(10, "노시환", "노시환이 유격수? 美 소문", "MLB Trade Rumors", "2026-11-12T00:00:00Z");
         stored(old, copy);
+        List<NewsArticle> later = storedStories("노시환", 19, "2026-11-12T01:00:00Z");
 
         // when
-        NewsPageResponse page = finder.find(9L);
+        NewsPageResponse page = finder.find(old.getId());
 
         // then
-        assertThat(page.more()).isEmpty();
+        assertThat(page.more()).extracting(PostingSummary.Headline::id)
+                .containsExactlyElementsOf(latestIds(later, 5));
         assertThat(page.alsoBy()).containsExactly("MLB Trade Rumors");
     }
 
@@ -272,12 +263,12 @@ class NewsPageFinderTest {
     @DisplayName("없는 번호이거나 수집을 그만둔 언론사의 기사는 찾을 수 없다")
     void unknownIdOrDroppedPublisherIsNotFound() {
         // given
-        when(news.findById(1L)).thenReturn(Optional.empty());
-        when(news.findById(2L)).thenReturn(Optional.of(article(2L, "노시환", "노시환 MLB 소식", "뉴시스", "2026-11-10T03:00:00Z")));
+        NewsArticle dropped = article(2, "노시환", "노시환 MLB 소식", "뉴시스", "2026-11-10T03:00:00Z");
+        stored(dropped);
 
         // when // then
-        assertThatThrownBy(() -> finder.find(1L)).isInstanceOf(NewsNotFoundException.class);
-        assertThatThrownBy(() -> finder.find(2L)).isInstanceOf(NewsNotFoundException.class);
+        assertThatThrownBy(() -> finder.find(-1L)).isInstanceOf(NewsNotFoundException.class);
+        assertThatThrownBy(() -> finder.find(dropped.getId())).isInstanceOf(NewsNotFoundException.class);
     }
 
     @Test
@@ -285,34 +276,35 @@ class NewsPageFinderTest {
     void existsReadsOnlyTheArticleItself() {
         // given
         // HEAD /api/news/{id}: find와 같은 기준(없는 번호·뺀 언론사면 없음)으로 기사 한 줄만 읽는다. 웹이 기사 화면을 열 때마다
-        // 부르므로 같은 기사 묶음(findPublishedBetween)·다른 기사(findLatest)는 찾지 않는다
-        when(news.findById(1L)).thenReturn(Optional.of(article(1L, "노시환", "노시환 MLB 소식", "마이데일리", "2026-11-10T03:00:00Z")));
-        when(news.findById(2L)).thenReturn(Optional.of(article(2L, "노시환", "노시환 MLB 소식", "뉴시스", "2026-11-10T03:00:00Z")));
-        when(news.findById(3L)).thenReturn(Optional.empty());
+        // 부르므로 같은 기사 묶음(findPublishedBetween)·다른 기사(findLatest)는 찾지 않는다.
+        // 무엇을 읽었는지 보려고 실제 리포지토리에 부르는 기록만 붙인다(돌려주는 값은 DB 그대로)
+        NewsArticle kept = article(1, "노시환", "노시환 MLB 소식", "마이데일리", "2026-11-10T03:00:00Z");
+        NewsArticle dropped = article(2, "노시환", "노시환 MLB 소식", "뉴시스", "2026-11-10T03:00:00Z");
+        stored(kept, dropped);
+        NewsArticleRepository recorded = mock(NewsArticleRepository.class, delegatesTo(news));
+        NewsPageFinder recordedFinder = new NewsPageFinder(recorded, postings, photos, NEWS);
 
         // when // then
-        assertThat(finder.exists(1L)).isTrue();
-        assertThat(finder.exists(2L)).isFalse(); // 뺀 언론사
-        assertThat(finder.exists(3L)).isFalse(); // 없는 번호
+        assertThat(recordedFinder.exists(kept.getId())).isTrue();
+        assertThat(recordedFinder.exists(dropped.getId())).isFalse(); // 뺀 언론사
+        assertThat(recordedFinder.exists(-1L)).isFalse(); // 없는 번호
 
-        verify(news).findById(1L);
-        verify(news).findById(2L);
-        verify(news).findById(3L);
-        verifyNoMoreInteractions(news);
+        verify(recorded).findById(kept.getId());
+        verify(recorded).findById(dropped.getId());
+        verify(recorded).findById(-1L);
+        verifyNoMoreInteractions(recorded);
     }
 
     @Test
     @DisplayName("이번 겨울 포스팅 선수가 아니면 선수 사진은 비고 기사 첫머리는 나온다")
     void playerOutsideThisWintersPostingsHasNoPhoto() {
         // given
-        NewsArticle old = article(3L, "김혜성", "김혜성 소식", "마이데일리", "2026-11-10T03:00:00Z");
+        NewsArticle old = article(3, "김혜성", "김혜성 소식", "마이데일리", "2026-11-10T03:00:00Z");
         old.fillIfEmpty("김혜성이 다저스와 계약했다.", null);
-        when(news.findById(3L)).thenReturn(Optional.of(old));
-        when(news.findLatest(eq("김혜성"), any())).thenReturn(List.of(old));
         stored(old);
 
         // when
-        NewsPageResponse page = finder.find(3L);
+        NewsPageResponse page = finder.find(old.getId());
 
         // then
         assertThat(page.playerPhotoUrl()).isNull();
@@ -320,24 +312,30 @@ class NewsPageFinderTest {
         assertThat(page.lead()).isEqualTo("김혜성이 다저스와 계약했다.");
     }
 
-    /** DB에 이 기사들이 있다고 본다: findPublishedBetween은 쿼리처럼 그 선수의, 양 끝을 포함한 범위의 기사를 낸 순으로 준다 */
+    /** 기사들을 DB에 저장한다(번호는 DB가 매긴다) */
     private void stored(NewsArticle... articles) {
-        when(news.findPublishedBetween(any(), any(), any())).thenAnswer(call -> {
-            String subject = call.getArgument(0);
-            Instant from = call.getArgument(1);
-            Instant to = call.getArgument(2);
-            return Stream.of(articles)
-                    .filter(a -> a.getSubject().equals(subject))
-                    .filter(a -> !a.getPublishedAt().isBefore(from) && !a.getPublishedAt().isAfter(to))
-                    .sorted(Comparator.comparing(NewsArticle::getPublishedAt).thenComparing(NewsArticle::getId))
-                    .toList();
-        });
+        news.saveAll(List.of(articles));
     }
 
-    private static NewsArticle article(long id, String subject, String title, String publisher, String publishedAt) {
-        NewsArticle article = new NewsArticle(subject, "https://news.example/" + id, "h" + id, title, publisher,
+    /** 그 선수의 서로 다른 기사 count건을 first부터 한 시간마다 저장한다(제목이 모두 달라 묶이지 않는다) */
+    private List<NewsArticle> storedStories(String subject, int count, String first) {
+        List<NewsArticle> stories = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            stories.add(article(100 + i, subject, subject + " MLB 다른 소식 " + i, "마이데일리",
+                    Instant.parse(first).plus(Duration.ofHours(i)).toString()));
+        }
+        stored(stories.toArray(NewsArticle[]::new));
+        return stories;
+    }
+
+    /** 저장한 기사 가운데 늦게 난 n건의 번호(늦은 순) */
+    private static List<Long> latestIds(List<NewsArticle> articles, int n) {
+        return articles.reversed().stream().limit(n).map(NewsArticle::getId).toList();
+    }
+
+    /** 저장하지 않은 기사. 주소는 n으로 만든다 */
+    private static NewsArticle article(long n, String subject, String title, String publisher, String publishedAt) {
+        return new NewsArticle(subject, "https://news.example/" + n, "h" + n, title, publisher,
                 Instant.parse(publishedAt), Instant.parse(publishedAt).plusSeconds(600));
-        ReflectionTestUtils.setField(article, "id", id);
-        return article;
     }
 }
