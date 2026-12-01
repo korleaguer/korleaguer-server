@@ -31,13 +31,8 @@ class SharedYearByYear {
 
     /** 이번 실행에서 이미 받았으면 그 응답, 아니면 MLB에 묻는다. MLB 오류는 그대로 던진다 */
     synchronized List<MlbSeasonSplit> get(long mlbId, MlbClient.Group group) {
-        Key key = new Key(mlbId, group);
-        List<MlbSeasonSplit> splits = received.get(key);
-        if (splits == null) {
-            splits = Collections.unmodifiableList(client.getYearByYear(mlbId, group));
-            received.put(key, splits);
-        }
-        return splits;
+        return received.computeIfAbsent(new Key(mlbId, group),
+                key -> Collections.unmodifiableList(client.getYearByYear(key.mlbId(), key.group())));
     }
 
     /** 실행이 끝나면 담아 둔 응답을 버린다 */
