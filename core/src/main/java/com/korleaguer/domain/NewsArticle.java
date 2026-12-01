@@ -90,10 +90,6 @@ public class NewsArticle {
         return leadText;
     }
 
-    public void setLeadText(String leadText) {
-        this.leadText = leadText;
-    }
-
     public String getImageUrl() {
         return imageUrl;
     }
@@ -125,18 +121,26 @@ public class NewsArticle {
         }
     }
 
-    public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
+    /**
+     * 기사 첫머리·대표 사진을 비어 있는 칸에만 채운다. 있던 값은 그대로 두고, null로 온 값은 넣지 않는다.
+     * 피드에서 받을 때(NewsCollector)와 기사 페이지를 읽을 때(pageRead) 같은 규칙을 쓴다. 칸을 하나라도 채웠으면 true
+     */
+    public boolean fillIfEmpty(String leadText, String imageUrl) {
+        boolean filled = false;
+        if (this.leadText == null && leadText != null) {
+            this.leadText = leadText;
+            filled = true;
+        }
+        if (this.imageUrl == null && imageUrl != null) {
+            this.imageUrl = imageUrl;
+            filled = true;
+        }
+        return filled;
     }
 
     /** 기사 페이지를 읽었다. 피드가 주지 않은 앞부분·사진만 채운다(있던 값은 그대로) */
     public void pageRead(String leadText, String imageUrl, Instant at) {
-        if (this.leadText == null) {
-            this.leadText = leadText;
-        }
-        if (this.imageUrl == null) {
-            this.imageUrl = imageUrl;
-        }
+        fillIfEmpty(leadText, imageUrl);
         this.pageReadAt = at;
     }
 

@@ -296,7 +296,7 @@ class PostingFinderTest {
                 Instant.parse("2026-11-10T03:20:00Z"));
         NewsArticle mydaily = new NewsArticle("노시환", "https://news.example.kr/2", "h2", "노시환 MLB 소식", "마이데일리",
                 Instant.parse("2026-11-10T02:00:00Z"), Instant.parse("2026-11-10T02:10:00Z"));
-        mydaily.setLeadText("노시환이 협상을 시작했다.");
+        mydaily.fillIfEmpty("노시환이 협상을 시작했다.", null);
         when(news.findLatest(eq("노시환"), any())).thenReturn(List.of(mlbtr, mydaily));
 
         // when
