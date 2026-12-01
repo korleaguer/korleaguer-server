@@ -58,6 +58,8 @@ tasks.named('bootJar') {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 스프링을 띄우는 테스트가 많아(56개) 띄운 문맥이 캐시에 쌓인다. Gradle 기본 힙(512MB)으로는 CI에서 메모리 부족으로 멈췄다(#431)
+	maxHeapSize = '1g'
 	// KORLEAGUER_TEST_DB=mysql이면 여러 테스트가 함께 쓰는 DB를 운영과 같은 MySQL(Testcontainers, Docker 필요)로 바꾼다.
 	// CI가 켠다(ci.yml). 로컬은 빠른 H2다. 클래스마다 자기 H2 이름을 적은 테스트는 늘 H2다. 판은 MySqlCompatibilityTest와 같게 둔다.
 	// OPENAPI_UPDATE=1이면 OpenApiSpecTest가 명세 파일(저장소 맨 위 openapi.json)을 다시 쓴다. 명세 파일도 입력으로 적어야
