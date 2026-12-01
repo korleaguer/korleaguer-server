@@ -197,7 +197,7 @@ class FeedParserTest {
         // when // then
         assertThat(Texts.title("<b>굵은</b>&nbsp;제목 &#39;따옴표&#39; &amp; 끝")).isEqualTo("굵은 제목 '따옴표' & 끝");
         assertThat(Texts.title("  ")).isNull();
-        assertThat(Texts.title("가".repeat(400))).hasSize(FeedParser.MAX_TITLE);
+        assertThat(Texts.title("가".repeat(400))).hasSize(Texts.MAX_TITLE);
     }
 
     @Test

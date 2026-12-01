@@ -4,8 +4,10 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** 제목 다듬기: HTML 태그를 빼고 HTML 엔티티를 풀고 공백을 하나로. 비면 null */
+/** 피드와 기사 페이지에서 꺼낸 HTML 조각을 화면에 쓸 글자로 다듬는다: 제목, 첫머리, 사진 주소, HTML 엔티티 */
 final class Texts {
+
+    static final int MAX_TITLE = 300;
 
     private static final Pattern TAG = Pattern.compile("<[^>]{0,200}>");
     private static final Pattern ENTITY = Pattern.compile("&(#x[0-9a-fA-F]{1,6}|#[0-9]{1,7}|[a-zA-Z]{2,8});");
@@ -18,6 +20,7 @@ final class Texts {
     private Texts() {
     }
 
+    /** 제목 다듬기: HTML 태그를 빼고 HTML 엔티티를 풀고 공백을 하나로. 비면 null */
     static String title(String raw) {
         if (raw == null) {
             return null;
@@ -27,7 +30,7 @@ final class Texts {
         if (text.isEmpty()) {
             return null;
         }
-        return text.length() > FeedParser.MAX_TITLE ? text.substring(0, FeedParser.MAX_TITLE - 1) + "…" : text;
+        return text.length() > MAX_TITLE ? text.substring(0, MAX_TITLE - 1) + "…" : text;
     }
 
     static final int MAX_LEAD = 200;

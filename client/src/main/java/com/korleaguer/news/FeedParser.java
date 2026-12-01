@@ -26,7 +26,6 @@ import javax.xml.stream.XMLStreamReader;
  */
 public final class FeedParser {
 
-    static final int MAX_TITLE = 300;
     static final int MAX_LINK = 1000;
 
     private static final String ATOM = "http://www.w3.org/2005/Atom";
