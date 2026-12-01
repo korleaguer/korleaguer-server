@@ -197,6 +197,19 @@ gunzip -c backups/korleaguer-…-before-sha-1a2b3c4.sql.gz \
 
 백업은 서버 안에만 있으니 외장 디스크·클라우드로도 복사해 두는 것을 권한다.
 
+## 느린 쿼리 보기
+
+MySQL은 0.2초 넘게 걸린 쿼리를 볼륨 안 `/var/lib/mysql/slow.log`에 남긴다. 설정은 `compose.yaml`의 mysql `command`다.
+
+```bash
+sudo -iu deploy
+cd /srv/korleaguer
+docker compose exec mysql tail -n 50 /var/lib/mysql/slow.log
+docker compose exec mysql sh -c ': > /var/lib/mysql/slow.log'   # 비우기(파일을 굴리지 않으므로 커지면 비운다)
+```
+
+쿼리 종류별 횟수·시간은 `performance_schema.events_statements_summary_by_digest`에 있다. 쿼리 모양(`DIGEST_TEXT`, 값을 `?`로 바꾼 글)은 4,096바이트까지 보고 가르므로 긴 JPA 쿼리가 섞이지 않는다. 실제 값이 든 예시(`QUERY_SAMPLE_TEXT`)는 지금처럼 1,024바이트에서 잘린다. 종류는 2,000개까지 센다. MySQL을 다시 띄우면 0부터 다시 센다.
+
 ## 관리용 API
 
 API는 밖에 열려 있지 않다. 서버에 SSH로 들어가 컨테이너 안에서 부른다(토큰은 `api.env`의 `KORLEAGUER_ADMIN_TOKEN`).
