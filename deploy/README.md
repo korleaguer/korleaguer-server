@@ -121,7 +121,10 @@ cd /srv/korleaguer
 docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}'   # 멈춘 옛 자리까지 보려면 docker ps -a
 grep -E '_LIVE=|_TAG=' .env                               # 지금 받는 자리와 태그
 docker logs -f korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2)
+ls -lt container-logs | head                             # 지난 컨테이너의 로그(아래)
 ```
+
+- **지난 로그:** 컨테이너를 새로 만들면 그 Docker 로그도 지워진다. 그래서 배포 스크립트가 쉬던 자리를 새로 만들거나 실패한 새 자리를 지우기 직전에 그 로그를 `/srv/korleaguer/container-logs/<컨테이너>-<옮긴 날>.log`로 옮겨 둔다(2026-12부터, 줄마다 시각이 붙는다). 30일이 지난 파일은 배포 때 지운다(`KORLEAGUER_LOG_KEEP_DAYS`). 예: `grep -h ' ERROR ' container-logs/korleaguer-api-*.log | tail`
 
 ## 블루-그린(자리 둘)
 
