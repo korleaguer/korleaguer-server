@@ -48,10 +48,12 @@ class GameBuzzRulesTest {
     @Test
     @DisplayName("데뷔 시즌 첫 홈런이면 메이저 첫 홈런이라고 알린다")
     void debutSeasonFirstHomeRunIsMajorFirst() {
-        // when
+        // given
         // 송성문 7/2: 데뷔 시즌, 앞 경기에 홈런 없음
-        GameBuzzRules.Game twoHits = GameLine.atBats(4).hits(2).homeRuns(1).rbi(1).totalBases(5).build();
-        Optional<GameBuzz> buzz = find(season(30, twoHits), false, true);
+        GameBuzzRules.Game firstHomeRun = GameLine.atBats(4).hits(2).homeRuns(1).rbi(1).totalBases(5).build();
+
+        // when
+        Optional<GameBuzz> buzz = find(season(30, firstHomeRun), false, true);
 
         // then
         assertThat(buzz).get().satisfies(b -> {
@@ -210,8 +212,8 @@ class GameBuzzRulesTest {
         assertThat(find(season(10, six), false, false)).get().extracting(GameBuzz::kind)
                 .isEqualTo(GameBuzz.Kind.SEASON_BEST);
         // 루타 4 + 타점 1 + 볼넷 1(0.5) = 5.5점
-        GameBuzzRules.Game fiveAndHalf = GameLine.atBats(4).hits(3).rbi(1).walks(1).totalBases(4).build();
-        assertThat(find(season(10, fiveAndHalf), false, false)).isEmpty();
+        assertThat(find(season(10, GameLine.atBats(4).hits(3).rbi(1).walks(1).totalBases(4).build()), false, false))
+                .isEmpty();
         // 앞 경기가 9개면 아직 비교하지 않는다
         assertThat(find(season(9, six), false, false)).isEmpty();
 
