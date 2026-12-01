@@ -53,6 +53,11 @@ public class NewsCollector {
     private static final Logger log = LoggerFactory.getLogger(NewsCollector.class);
 
     static final Duration OLDEST = Duration.ofDays(30);
+    /**
+     * 피드가 이만큼 이어서 비어야 경고한다. 밤사이 비는 피드가 있어서다(Korea Times, 파이낸셜뉴스는 한국 시간 0시~9시쯤
+     * 항목이 없다, 12-01 운영). 짧게 빈 것까지 경고하면 30분마다 같은 경고가 쌓여 진짜 경고가 묻힌다.
+     */
+    static final Duration EMPTY_WARN_AFTER = Duration.ofHours(24);
     private static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Seoul");
 
     private final NewsProperties properties;
@@ -66,6 +71,9 @@ public class NewsCollector {
     private final Clock clock;
     // 출처(피드 주소)별 마지막으로 받으러 간 시각. 서버가 다시 뜨면 비어 첫 번에 다시 받는다.
     private final Map<String, Instant> lastVisited = new HashMap<>();
+    // 출처(피드 주소)별 비기 시작한 시각과 마지막으로 경고한 시각. 항목이 다시 나오면 지운다. 서버가 다시 뜨면 처음부터 센다.
+    private final Map<String, Instant> emptySince = new HashMap<>();
+    private final Map<String, Instant> emptyWarned = new HashMap<>();
 
     /**
      * @param fetcher   앞부분만 쓰는 출처용(robots.txt를 우리 이름으로 본다)
@@ -152,6 +160,25 @@ public class NewsCollector {
         return List.copyOf(out.values());
     }
 
+    /**
+     * 빈 피드를 적어 둔다. 하루(EMPTY_WARN_AFTER) 넘게 이어서 비면 경고하고, 그 뒤로는 하루에 한 번만 다시 경고한다.
+     * 피드·사이트맵 모양이 바뀌었거나(색인 파일, 이름 공간 등) 주소가 죽은 것이다. 그러면 sources.yml을 고친다.
+     */
+    private void noteEmpty(NewsProperties.Source source, Instant now) {
+        String url = source.feedUrl();
+        Instant since = emptySince.computeIfAbsent(url, key -> now);
+        Instant warned = emptyWarned.get(url);
+        boolean longEmpty = !now.isBefore(since.plus(EMPTY_WARN_AFTER));
+        boolean warnedToday = warned != null && now.isBefore(warned.plus(EMPTY_WARN_AFTER));
+        if (longEmpty && !warnedToday) {
+            log.warn("news: no items in the feed of {} for {} hours ({})", source.publisher(),
+                    Duration.between(since, now).toHours(), url);
+            emptyWarned.put(url, now);
+        } else {
+            log.debug("news: no items in the feed of {} ({})", source.publisher(), url);
+        }
+    }
+
     private int collect(NewsProperties.Source source, List<Subject> watched, Instant now) {
         URI uri;
         try {
@@ -172,10 +199,11 @@ public class NewsCollector {
             return 0;
         }
         if (items.isEmpty()) {
-            // 피드·사이트맵 모양이 바뀌었거나(색인 파일, 이름 공간 등) 비었다. 0건이 이어지면 sources.yml을 고친다
-            log.warn("news: no items in the feed of {} ({})", source.publisher(), source.feedUrl());
+            noteEmpty(source, now);
             return 0;
         }
+        emptySince.remove(source.feedUrl());
+        emptyWarned.remove(source.feedUrl());
         int saved = 0;
         for (FeedParser.Item item : items) {
             for (Subject subject : watched) {
@@ -204,30 +232,22 @@ public class NewsCollector {
                          Instant now) {
         String url = NewsUrls.normalize(item.link());
         String hash = NewsUrls.sha256(url);
-        if (articles.existsBySubjectAndUrlHash(subject, hash)) {
-            // 첫머리·사진을 넣기 전에 모은 기사는 피드에 아직 있으면 채운다
-            boolean leadToFill = source.lead() && item.lead() != null;
-            if (leadToFill || item.imageUrl() != null) {
-                articles.findBySubjectAndUrlHash(subject, hash)
-                        .filter(a -> (leadToFill && a.getLeadText() == null) || (item.imageUrl() != null && a.getImageUrl() == null))
-                        .ifPresent(a -> {
-                            if (leadToFill && a.getLeadText() == null) {
-                                a.setLeadText(item.lead());
-                            }
-                            if (item.imageUrl() != null && a.getImageUrl() == null) {
-                                a.setImageUrl(item.imageUrl());
-                            }
-                            articles.save(a);
-                        });
+        // 첫머리는 앞부분을 허락한 출처만 둔다(news/sources.yml preview)
+        String lead = source.lead() ? item.lead() : null;
+        // 이미 모은 기사인지 묻는 조회와 빈 칸을 채우려고 읽는 조회를 한 번으로 한다(이슈 #387).
+        // 피드 기사 대부분이 사진·첫머리를 들고 와서, 따로 물으면 거의 늘 두 번 읽었다
+        Optional<NewsArticle> existing = articles.findBySubjectAndUrlHash(subject, hash);
+        if (existing.isPresent()) {
+            // 첫머리·사진을 넣기 전에 모은 기사는 피드에 아직 있으면 빈 칸만 채운다
+            NewsArticle article = existing.get();
+            if (article.fillIfEmpty(lead, item.imageUrl())) {
+                articles.save(article);
             }
             return false;
         }
         try {
             NewsArticle article = new NewsArticle(subject, url, hash, item.title(), source.publisher(), published, now);
-            if (source.lead()) {
-                article.setLeadText(item.lead());
-            }
-            article.setImageUrl(item.imageUrl());
+            article.fillIfEmpty(lead, item.imageUrl());
             articles.save(article);
             return true;
         } catch (DataIntegrityViolationException e) {

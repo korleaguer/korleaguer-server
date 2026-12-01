@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * (maxSentences)를 정해 기사 날짜와 함께 요청에 넣고, 넘긴 문장은 버린다(tidy). 모델에게 분량 판단만 맡기면 기사 길이와
  * 상관없이 5~9문장을 써서(운영 기사 30건 시험, 이슈 #103) 짧은 기사까지 부풀렸고, 3~7문장으로 늘리자 "전체적으로
  * 너무 길어졌다"는 의견이 나와(이슈 #111) 예전(대개 3문장)에서 긴 기사만 한 문장 늘렸다.
- * 모델은 korleaguer.news.summary-model(기본 claude-haiku-5-5: 요약처럼 단순한 일에 가장 싸고 빠르다).
+ * 모델은 korleaguer.news.summary-model(기본값은 application.properties. 요약처럼 단순한 일에 가장 싸고 빠른 모델을 쓴다).
  * 깊이 생각할 일이 아니라 effort는 low에 생각(thinking)은 끄고, 답 길이는 1500토큰까지. 기사 한 건에 약 0.001달러 안쪽.
  * 키가 거절되면(401·403) 서버를 다시 띄울 때까지 요약을 끈다(키를 고치면 어차피 다시 띄운다).
  */
