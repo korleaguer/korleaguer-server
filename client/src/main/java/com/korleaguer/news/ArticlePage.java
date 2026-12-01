@@ -63,7 +63,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
         }
         candidates.add(title);
         // 짧은 후보(본제목)부터 본다. 긴 후보에는 꼬리·경로가 붙어 있다
-        java.util.List<String> cleaned = candidates.stream().map(FeedParser.Texts::title).filter(Objects::nonNull)
+        java.util.List<String> cleaned = candidates.stream().map(Texts::title).filter(Objects::nonNull)
                 .distinct().sorted(java.util.Comparator.comparingInt(String::length)).toList();
         if (cleaned.contains(stored)) {
             return null; // 이미 이 페이지의 제목이다
@@ -144,7 +144,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
             image = meta(page, "twitter:image", "twitter:image:src");
         }
         return new ArticlePage(image, body(page),
-                FeedParser.Texts.lead(meta(page, "og:description", "description")), meta(page, "og:title"));
+                Texts.lead(meta(page, "og:description", "description")), meta(page, "og:title"));
     }
 
     /** 페이지 앞부분의 meta charset(EUC-KR 등). 없거나 모르는 이름이면 UTF-8 */
@@ -167,7 +167,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
 
     /**
      * 처음 나온 이름의 meta 값(property나 name). 사진 이름(og:image…)이면 화면에 쓸 수 있는 https 주소로 다듬는다
-     * (FeedParser.Texts.imageUrl: http는 https로). 없으면 null
+     * (Texts.imageUrl: http는 https로). 없으면 null
      */
     private static String meta(String page, String... names) {
         java.util.List<String> wanted = java.util.List.of(names);
@@ -182,12 +182,12 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
                 if (name.equals("property") || name.equals("name")) {
                     property = value.trim().toLowerCase(Locale.ROOT);
                 } else if (name.equals("content")) {
-                    content = FeedParser.Texts.decode(value.trim());
+                    content = Texts.decode(value.trim());
                 }
             }
             if (property != null && wanted.contains(property) && content != null && !content.isBlank()) {
                 if (property.contains("image")) {
-                    String url = FeedParser.Texts.imageUrl(content);
+                    String url = Texts.imageUrl(content);
                     if (url != null) {
                         return url;
                     }
@@ -298,7 +298,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
         Matcher p = PARAGRAPH.matcher(clean);
         while (p.find()) {
             paragraphs++;
-            String line = FeedParser.Texts.decode(TAG.matcher(p.group()).replaceAll(" ")).replaceAll("[\\s\\u00A0]+", " ").trim();
+            String line = Texts.decode(TAG.matcher(p.group()).replaceAll(" ")).replaceAll("[\\s\\u00A0]+", " ").trim();
             if (firstStop < 0 && BODY_STOP.matcher(line).find()) {
                 firstStop = paragraphs;
             }
@@ -315,7 +315,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
         while (block.find()) {
             Matcher q = PARAGRAPH.matcher(block.group());
             while (q.find()) {
-                String line = FeedParser.Texts.decode(TAG.matcher(q.group()).replaceAll(" ")).replaceAll("[\\s\\u00A0]+", " ").trim();
+                String line = Texts.decode(TAG.matcher(q.group()).replaceAll(" ")).replaceAll("[\\s\\u00A0]+", " ").trim();
                 if (line.length() >= LONG_PARAGRAPH) {
                     longInArticles++;
                 }
@@ -374,7 +374,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
             if (text.length() >= MAX_TEXT) {
                 break;
             }
-            String line = FeedParser.Texts.decode(TAG.matcher(raw).replaceAll(" ")).replaceAll("[\\s\\u00A0]+", " ").trim();
+            String line = Texts.decode(TAG.matcher(raw).replaceAll(" ")).replaceAll("[\\s\\u00A0]+", " ").trim();
             if (line.isEmpty()) {
                 continue;
             }
@@ -446,7 +446,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
         StringBuilder text = new StringBuilder();
         Matcher p = PARAGRAPH.matcher(html);
         while (p.find() && text.length() < MAX_TEXT) {
-            String line = FeedParser.Texts.decode(TAG.matcher(p.group()).replaceAll(" "))
+            String line = Texts.decode(TAG.matcher(p.group()).replaceAll(" "))
                     .replaceAll("[\\s\\u00A0]+", " ").trim();
             if (BODY_STOP.matcher(line).find() || (text.length() >= MIN_BODY_TEXT && RELATED.matcher(line).find())) {
                 break; // 본문이 끝났다(저작권·관련 기사)

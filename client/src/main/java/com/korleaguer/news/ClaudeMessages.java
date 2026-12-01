@@ -8,6 +8,7 @@ import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.StopReason;
+import com.anthropic.models.messages.TextBlock;
 import com.anthropic.models.messages.ThinkingConfigDisabled;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,7 +83,7 @@ final class ClaudeMessages {
         Optional<StopReason> stop = message.stopReason();
         String text = message.content().stream()
                 .flatMap(block -> block.text().stream())
-                .map(t -> t.text())
+                .map(TextBlock::text)
                 .collect(Collectors.joining("\n"));
         return new Reply(text, stop.filter(StopReason.REFUSAL::equals).isPresent(),
                 stop.filter(StopReason.MAX_TOKENS::equals).isPresent());
