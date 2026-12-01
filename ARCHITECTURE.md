@@ -104,7 +104,7 @@ member(앞으로) ─▶ api, core
 
 - 응답 캐시(Caffeine)와 캐시 채우기(`CacheWarmer`)
 - DB에 쓴 횟수 세기(`DataChanges`의 static 값)
-- 수집 한 번에 하나만 돌기(`IngestService`의 잠금). 하이라이트 제목 번역의 대기 줄과 쉬는 시각(`HighlightTitleIngest`)도 수집 안에서만 쓰는 메모리다
+- 수집 한 번에 하나만 돌기(`IngestLock`). 하이라이트 제목 번역의 대기 줄과 쉬는 시각(`HighlightTitleIngest`)도 수집 안에서만 쓰는 메모리다
 - 스케줄 셋(수집 12분, 기사 30분, 사진 10분. 사진은 빠진 것이 없으면 DB만 보고 끝나고, 원본에 바뀌었는지 묻는 것은 7일마다다)
 - MLB 요청 제한(`RateLimiter`)
 
