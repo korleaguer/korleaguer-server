@@ -67,8 +67,7 @@ final class LeaguePositions {
         Map<Long, PitcherLine> result = new HashMap<>();
         byPlayer(seasonLines).forEach((mlbId, season) -> {
             MlbSeasonSplit.Stat s = saber.get(mlbId);
-            Integer outs = BaseballMath.outsFromInnings(season.inningsPitched());
-            result.put(mlbId, new PitcherLine(mlbId, outs == null ? 0 : outs,
+            result.put(mlbId, new PitcherLine(mlbId, orZero(BaseballMath.outsFromInnings(season.inningsPitched())),
                     s == null ? null : s.eraMinus(), s == null ? null : s.fipMinus(), s == null ? null : s.war(),
                     rate(season.strikeOuts(), season.battersFaced()), rate(season.baseOnBalls(), season.battersFaced())));
         });

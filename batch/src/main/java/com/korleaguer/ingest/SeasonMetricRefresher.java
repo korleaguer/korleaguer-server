@@ -158,8 +158,7 @@ public class SeasonMetricRefresher {
             int started = 0;
             for (MlbSeasonSplit line : used) {
                 plateAppearances += orZero(line.stat().plateAppearances());
-                Integer lineOuts = BaseballMath.outsFromInnings(line.stat().inningsPitched());
-                outs += lineOuts == null ? 0 : lineOuts;
+                outs += orZero(BaseballMath.outsFromInnings(line.stat().inningsPitched()));
                 started += orZero(line.stat().gamesStarted());
             }
             result.put(year, Totals.of(role, plateAppearances, outs, started));
