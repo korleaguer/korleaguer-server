@@ -45,7 +45,8 @@ public class MinorGameLinesTest {
     private static final long DSL_LAD_BAUTISTA = 611L; // 루키 도미니칸 서머 리그: 표에 없다
     private static final Batting TWO_HITS = BattingLine.atBats(4).runs(1).hits(2).doubles(1).homeRuns(1)
             .rbi(3).walks(1).strikeouts(1).build();
-    private static final Pitching RELIEF_WIN = new Pitching(4, 1, 1, 0, 1, 3, 0, 22, 1, 0, 0);
+    private static final Pitching RELIEF_WIN = PitchingLine.outs(4).hitsAllowed(1).runsAllowed(1).walksAllowed(1)
+            .strikeouts(3).pitchCount(22).wins(1).build();
 
     @Test
     @DisplayName("최근 경기가 먼저 나오고 같은 날이면 늦게 시작한 경기가 앞에 온다")
