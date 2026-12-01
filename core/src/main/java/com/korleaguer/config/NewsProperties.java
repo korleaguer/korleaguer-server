@@ -22,12 +22,14 @@ import java.util.stream.Collectors;
  * @param aiRobotsAgents 영어 출처(preview: ai)를 받을 때 더 확인할 이름(Claude 계열). 앞부분 출처는 우리 이름만 본다.
  *                       2026-11-11 사용자 결정으로 앞부분 출처의 기사도 우리 수집기가 받은 본문을 Claude로 요약한다
  * @param sources        기사를 받을 피드(RSS·Atom·뉴스 사이트맵). robots.txt가 허용한 곳만 적는다
+ * @param summaryModel   기사 요약, 행선지 구단 고르기, 하이라이트 제목 번역에 쓰는 Claude 모델.
+ *                       기본값은 application.properties 한 곳에만 둔다
  */
 @Validated
 @ConfigurationProperties("korleaguer.news")
 public record NewsProperties(boolean enabled, @NotBlank String cron, @NotBlank String userAgent,
                              List<String> robotsAgents, List<String> aiRobotsAgents,
-                             List<@Valid Source> sources) {
+                             List<@Valid Source> sources, @NotBlank String summaryModel) {
 
     @ConstructorBinding
     public NewsProperties {
@@ -38,7 +40,7 @@ public record NewsProperties(boolean enabled, @NotBlank String cron, @NotBlank S
 
     public NewsProperties(boolean enabled, String cron, String userAgent, List<String> robotsAgents,
                           List<Source> sources) {
-        this(enabled, cron, userAgent, robotsAgents, List.of(), sources);
+        this(enabled, cron, userAgent, robotsAgents, List.of(), sources, null);
     }
 
     /** 지금 기사를 받는 언론사 이름. 목록에서 뺀 언론사의 예전 기사는 화면에 내지 않는다 */
