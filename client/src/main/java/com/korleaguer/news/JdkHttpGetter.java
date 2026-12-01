@@ -12,9 +12,8 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
@@ -29,9 +28,9 @@ public class JdkHttpGetter implements HttpGetter {
     /**
      * 본문 읽기 마감에 스트림을 닫는 타이머. {@code HttpRequest.timeout}은 응답 머리가 올 때까지만 재서,
      * 머리만 보내고 본문을 멈춘 사이트를 만나면 읽기가 끝없이 막힌다. 닫으면 막힌 읽기가 IOException으로 풀린다.
+     * 제때 다 읽어 취소한 타이머는 대기열에서 바로 빼서, 끝난 응답 스트림을 마감 시각까지 붙잡지 않는다.
      */
-    private static final ScheduledExecutorService BODY_DEADLINES = Executors.newSingleThreadScheduledExecutor(
-            Thread.ofPlatform().name("http-body-deadline").daemon().factory());
+    private static final ScheduledThreadPoolExecutor BODY_DEADLINES = bodyDeadlines();
 
     private final HttpClient client;
     private final String userAgent;
@@ -101,6 +100,13 @@ public class JdkHttpGetter implements HttpGetter {
                 deadline.cancel(false);
             }
         }
+    }
+
+    private static ScheduledThreadPoolExecutor bodyDeadlines() {
+        ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1,
+                Thread.ofPlatform().name("http-body-deadline").daemon().factory());
+        timer.setRemoveOnCancelPolicy(true);
+        return timer;
     }
 
     private static void closeQuietly(InputStream in) {
