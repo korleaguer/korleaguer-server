@@ -752,7 +752,8 @@ class SeasonReportsTest {
     }
 
     private static Pitching pitchingLine(Integer outs, int runs, int earnedRuns, int strikeouts, boolean win) {
-        return new Pitching(outs, 0, runs, earnedRuns, 0, strikeouts, 0, 80, win ? 1 : 0, 0, 0);
+        return PitchingLine.outs(outs).runsAllowed(runs).earnedRuns(earnedRuns).strikeouts(strikeouts).pitchCount(80)
+                .wins(win ? 1 : 0).build();
     }
 
     /** 숫자 칸(웹 SeasonReportCard Numbers)과 그 아래 다른 단계 한 줄에 나오는 숫자가 제목에 없는지 */
@@ -798,7 +799,8 @@ class SeasonReportsTest {
     /** 구원 등판 한 번(삼진 1개, 세이브면 saves 1) */
     private static GameDay relief(LocalDate date, String level, int outs, int earnedRuns, boolean save) {
         return new GameDay(date, level, "토론토", "보스턴", null,
-                new Pitching(outs, 0, earnedRuns, earnedRuns, 0, 1, 0, 15, 0, 0, save ? 1 : 0), false, null);
+                PitchingLine.outs(outs).runsAllowed(earnedRuns).earnedRuns(earnedRuns).strikeouts(1).pitchCount(15)
+                        .saves(save ? 1 : 0).build(), false, null);
     }
 
     /** total을 n경기에 고르게 나눈다(경기마다 0 이상, 합이 total) */

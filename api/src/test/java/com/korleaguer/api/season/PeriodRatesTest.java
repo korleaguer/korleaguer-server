@@ -68,7 +68,8 @@ class PeriodRatesTest {
     void pitcherEraPlusUsesLeagueEra() {
         // given
         // 9이닝 7자책: ERA 7.00 → 4.2 ÷ 7 × 100 = 60.0
-        Appearance start = pitched(new Pitching(27, 9, 7, 7, 2, 5, 1, 90, 0, 1, 0));
+        Appearance start = pitched(PitchingLine.outs(27).hitsAllowed(9).runsAllowed(7).earnedRuns(7)
+                .walksAllowed(2).strikeouts(5).homeRunsAllowed(1).pitchCount(90).losses(1).build());
 
         // when // then
         assertThat(PeriodRates.eraPlus(List.of(start), LEAGUE)).isEqualTo(60.0);
@@ -78,13 +79,14 @@ class PeriodRatesTest {
     @DisplayName("기간 ERA+는 300을 넘지 않고, 아웃 수를 모르거나 등판이 없으면 내지 않는다")
     void pitcherEraPlusIsCappedAndNull() {
         // given
-        Appearance scoreless = pitched(new Pitching(9, 1, 0, 0, 0, 3, 0, 30, 0, 0, 0));
+        Appearance scoreless = pitched(PitchingLine.outs(9).hitsAllowed(1).strikeouts(3).pitchCount(30).build());
 
         // when // then
         assertThat(PeriodRates.eraPlus(List.of(scoreless), LEAGUE)).isEqualTo(300.0);
 
         // given
-        Appearance outsUnknown = pitched(new Pitching(null, 1, 0, 0, 0, 3, 0, 30, 0, 0, 0));
+        Appearance outsUnknown = pitched(PitchingLine.outsUnknown().hitsAllowed(1).strikeouts(3).pitchCount(30)
+                .build());
 
         // when // then
         assertThat(PeriodRates.eraPlus(List.of(outsUnknown), LEAGUE)).isNull();
