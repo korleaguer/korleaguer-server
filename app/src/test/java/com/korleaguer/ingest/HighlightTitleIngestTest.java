@@ -1,5 +1,9 @@
 package com.korleaguer.ingest;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.korleaguer.config.DataMode;
 import com.korleaguer.domain.GameDetail;
 import com.korleaguer.domain.HighlightTitle;
@@ -12,10 +16,13 @@ import com.korleaguer.news.HighlightTitleTranslator;
 import com.korleaguer.news.Summarizer;
 import com.korleaguer.support.CommittedDbTest;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.domain.Limit;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,6 +41,7 @@ import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -42,7 +50,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * 하이라이트 제목 번역 수집(HighlightTitleIngest, 이슈 #237): 번역 대상 고르기, 실행당 상한, 한 번만 옮기기, 규칙 판이 바뀌면 다시 옮기기,
- * 못 옮긴 제목·AI 장애 때 쉬기, 번역기 꺼짐·샘플 모드, 서버를 다시 띄운 뒤 이어 가기, 밀린 것이 없으면 저장된 상세를 다시 읽지 않기.
+ * 못 옮긴 제목·AI 장애·DB 오류 때 쉬기, 번역기 꺼짐·샘플 모드, 서버를 다시 띄운 뒤 이어 가기, 밀린 것이 없으면 저장된 상세를 다시 읽지 않기.
  * 번역기는 가짜다. 저장된 상세(player_game_detail)는 테스트마다 직접 넣는다(샘플 데이터의 상세에는 하이라이트가 없다).
  * 리포지토리는 부른 것을 세려고 진짜에 넘기는 mock으로 감쌌다.
  */
@@ -67,6 +75,8 @@ class HighlightTitleIngestTest {
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-19T00:00:00Z"));
     private final FakeTranslator translator = new FakeTranslator();
+    private final Logger ingestLog = (Logger) LoggerFactory.getLogger(HighlightTitleIngest.class);
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     private HighlightTitleRepository titles;
     private PlayerGameDetailRepository details;
     private Player lee;
@@ -84,6 +94,13 @@ class HighlightTitleIngestTest {
         kim = players.findByNameKo("김하성").orElseThrow();
         assertThat(lee.getNameEn()).isNotNull();
         assertThat(kim.getNameEn()).isNotNull();
+        logs.start();
+        ingestLog.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ingestLog.detachAppender(logs);
     }
 
     @Test
@@ -248,6 +265,9 @@ class HighlightTitleIngestTest {
         // 첫 호출이 실패하면 그 실행은 더 부르지 않는다. 예외를 밖으로 던지지 않는다(수집의 다른 단계를 멈추지 않게)
         assertThat(ingest.translate(10)).isEmpty();
         assertThat(translator.asked).hasSize(1);
+        // 원인이 AI 서비스에 있으므로 경고는 메시지 한 줄만 남긴다
+        assertThat(pauseWarnings()).singleElement()
+                .satisfies(event -> assertThat(event.getThrowableProxy()).isNull());
 
         // given
         translator.fail = false;
@@ -260,6 +280,40 @@ class HighlightTitleIngestTest {
         clock.advance(HighlightTitleIngest.PAUSE.plusSeconds(1));
 
         // when // then
+        assertThat(ingest.translate(10)).isEqualTo("하이라이트 제목 번역 3개");
+        assertThat(translator.asked).hasSize(4);
+        assertThat(realTitles.count()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("번역을 저장하다 DB 오류가 나면 실패한 줄을 경고에 남기고 모든 제목을 쉬었다가 이어서 번역한다")
+    void whenSavingFailsTheRunStopsWithAStackTraceAndEveryTitlePausesThenGoesOn() {
+        // given
+        saveDetail(lee, SOLO, CATCH, DOUBLE);
+        doThrow(new DataAccessResourceFailureException("db down"))
+                .doAnswer(delegatesTo(realTitles))
+                .when(titles).save(any());
+        HighlightTitleIngest ingest = ingest();
+
+        // when // then
+        // 예외를 밖으로 던지지 않고(수집의 다른 단계를 멈추지 않게) 그 실행을 멈춘다
+        assertThat(ingest.translate(10)).isEmpty();
+        assertThat(translator.asked).hasSize(1);
+        assertThat(realTitles.count()).isZero();
+        // 우리 쪽 실패라 고칠 줄을 찾게 스택 트레이스를 함께 남긴다
+        assertThat(pauseWarnings()).singleElement()
+                .satisfies(event -> assertThat(event.getThrowableProxy().getClassName())
+                        .isEqualTo(DataAccessResourceFailureException.class.getName()));
+
+        // when // then
+        assertThat(ingest.translate(10)).isEmpty();
+        assertThat(translator.asked).hasSize(1);
+
+        // given
+        clock.advance(HighlightTitleIngest.PAUSE.plusSeconds(1));
+
+        // when // then
+        // 저장하지 못한 번역은 들고 있지 않아, 쉬고 난 뒤 그 제목도 AI에 다시 묻는다(지금 동작)
         assertThat(ingest.translate(10)).isEqualTo("하이라이트 제목 번역 3개");
         assertThat(translator.asked).hasSize(4);
         assertThat(realTitles.count()).isEqualTo(3);
@@ -429,6 +483,13 @@ class HighlightTitleIngestTest {
 
         // then
         assertThat(ingest.waitingCount()).isZero();
+    }
+
+    private List<ILoggingEvent> pauseWarnings() {
+        return logs.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .filter(event -> event.getFormattedMessage().startsWith("highlight title translation failed"))
+                .toList();
     }
 
     private HighlightTitleIngest ingest() {

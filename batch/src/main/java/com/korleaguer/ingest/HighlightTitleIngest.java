@@ -9,6 +9,7 @@ import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.news.HighlightTitleTranslator;
+import com.korleaguer.news.Summarizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -124,10 +125,14 @@ public class HighlightTitleIngest {
                 waiting.remove(title);
                 done++;
             }
-        } catch (RuntimeException e) {
-            // Summarizer.Failure(AI 서비스가 답하지 못함)와 DB 오류. 이번 실행은 여기서 멈추고 잠시 모든 제목을 쉰다
+        } catch (Summarizer.Failure e) {
+            // AI 서비스가 답하지 못했다(원인은 밖). 이번 실행은 여기서 멈추고 잠시 모든 제목을 쉰다
             pausedUntil = clock.instant().plus(PAUSE);
             log.warn("highlight title translation failed, pausing {}: {}", PAUSE, e.getMessage());
+        } catch (RuntimeException e) {
+            // DB 오류나 우리 코드의 버그. 위와 같이 쉬되, 고칠 줄을 찾게 스택 트레이스를 남긴다
+            pausedUntil = clock.instant().plus(PAUSE);
+            log.warn("highlight title translation failed, pausing {}", PAUSE, e);
         }
         translated.addAndGet(done);
         return done == 0 ? "" : "하이라이트 제목 번역 " + done + "개";
@@ -147,8 +152,8 @@ public class HighlightTitleIngest {
             enqueue(found, true);
         } catch (RuntimeException e) {
             // 경기 상세 수집을 멈추지 않는다. 이 제목을 놓치지 않게 저장된 상세를 처음부터 다시 훑는다
-            log.warn("highlight titles of game {} could not be queued, scanning saved details again: {}",
-                    detail.gamePk(), e.getMessage());
+            log.warn("highlight titles of game {} could not be queued, scanning saved details again",
+                    detail.gamePk(), e);
             scanBefore = Long.MAX_VALUE;
             scanned = false;
         }
