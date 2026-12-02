@@ -13,7 +13,7 @@ import java.util.List;
  * 화면용 응답 캐시(홈·선수·내 선수·내 선수 카드·한국인 역대 기록·이동 연표·같은 경기·비교)를 지우는 곳. 데이터가 실제로 바뀌었을 때만, 바뀐 것이 나오는 캐시만 지운다.
  * <ul>
  *   <li>clearIfDataChanged: 지난번 확인 뒤 DB에 쓴 것(DataChanges)이 있으면 지운다. 모든 응답에 나오는 데이터면 모두,
- *       기사 표(homeVersion)뿐이면 기사가 나오는 홈·선수 페이지만(NEWS). 수집이 끝날 때(IngestService)와
+ *       기사 표(homeVersion)뿐이면 기사가 나오는 홈·선수 페이지만(NEWS). 수집이 끝날 때(IngestRunner)와
  *       12분마다(CacheWarmer, 기사처럼 수집 밖에서 쓴 것) 부른다.</li>
  *   <li>clearAll·clearHome: 그냥 지운다. 시각으로 바뀌는 값(날짜는 모두, 포스팅 상태는 홈만)이 바뀌었을 때 부른다.</li>
  * </ul>

@@ -1,43 +1,30 @@
 package com.korleaguer.ingest;
 
 import com.korleaguer.client.MlbBlockedException;
-import com.korleaguer.client.MlbClient;
 import com.korleaguer.config.CurrentSeason;
-import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.config.RosterProperties;
 import com.korleaguer.domain.IngestKind;
 import com.korleaguer.domain.IngestLog;
-import com.korleaguer.domain.IngestLogRepository;
-import com.korleaguer.domain.IngestStatus;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.PlayerSeasonRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * 수집 진입점. MLB 공식 Stats API는 여기(수집기)서만 부르고, 화면용 API는 DB만 읽는다(경기 상세·리그 평균·하이라이트 제목 번역도 수집이 미리 받는다).
- * - 실행마다 ingest_log에 한 줄을 남긴다(requestsUsed = MLB 요청 수). 끝나면 응답에 나오는 데이터를 실제로 바꿨을 때만
- *   홈·선수·내 선수 응답 캐시를 비운다(ResponseCaches. 같은 내용을 다시 받았으면 그대로 둔다).
- *   스케줄 실행(SCHEDULED)이 MLB를 한 번도 부르지 않았고 하이라이트 제목도 옮기지 않았으면 줄을 남기지 않는다.
- * - 한 번에 하나만 돈다(IngestLock). 이미 도는 중이면 IngestAlreadyRunningException을 던진다.
- * - 단계마다 받은 것을 저장한다. MLB가 403/429로 거절하면 그 실행의 남은 단계는 건너뛰고 BLOCKED로 끝난다.
+ * - 수집 종류마다 어떤 단계를 어떤 순서로 돌지 정한다. 돌리는 틀(잠금, ingest_log, 실패 처리, 끝날 때 정리와 캐시 비우기)은 IngestRunner다.
+ * - 단계마다 받은 것을 저장한다. 한 단계가 예외를 던지면 그 실행의 남은 단계는 건너뛴다(MLB 403/429면 BLOCKED, 그 밖은 FAILED).
  * - mlb와 sample이 같은 코드를 탄다(MlbClient 구현만 다르다).
  * - 시즌은 단계가 돌 때 CurrentSeason에 묻는다(개막일이 지나면 다시 띄우지 않아도 새 시즌을 받는다).
  */
 @Service
 public class IngestService {
 
-    private static final Logger log = LoggerFactory.getLogger(IngestService.class);
     /** 이 앞뒤 기간에 우리 팀 경기가 있으면 시즌 중으로 본다. */
     private static final int SEASON_MARGIN_DAYS = 3;
     /** 따라잡기 한 번에 선발·교체를 채우는 지난 경기 수(1초에 1회라 약 20초) */
@@ -51,7 +38,6 @@ public class IngestService {
      */
     static final int TITLES_PER_RUN = 10;
 
-    private final MlbClient client;
     private final PlayerWriter writer;
     private final PlayerRefresher playerRefresher;
     private final SeasonDatesRefresher seasonDatesRefresher;
@@ -62,25 +48,20 @@ public class IngestService {
     private final GameIngest gameIngest;
     private final GameDetailIngest gameDetailIngest;
     private final HighlightTitleIngest highlightTitleIngest;
-    private final SharedYearByYear yearByYear;
     private final PlayerRepository players;
     private final PlayerSeasonRepository seasons;
-    private final IngestLogRepository ingestLogs;
     private final RosterProperties roster;
     private final CurrentSeason currentSeason;
-    private final ResponseCaches responseCaches;
     private final Clock clock;
-    private final IngestLock ingestLock;
+    private final IngestRunner runner;
 
-    public IngestService(MlbClient client, PlayerWriter writer, PlayerRefresher playerRefresher,
+    public IngestService(PlayerWriter writer, PlayerRefresher playerRefresher,
                          SeasonDatesRefresher seasonDatesRefresher, SeasonMetricRefresher seasonMetricRefresher,
                          LeaguePositionRefresher leaguePositionRefresher, KoreanRecordsRefresher koreanRecordsRefresher,
                          LeagueAverageRefresher leagueAverageRefresher, GameIngest gameIngest,
                          GameDetailIngest gameDetailIngest, HighlightTitleIngest highlightTitleIngest,
-                         SharedYearByYear yearByYear, PlayerRepository players, PlayerSeasonRepository seasons,
-                         IngestLogRepository ingestLogs, RosterProperties roster, CurrentSeason currentSeason,
-                         ResponseCaches responseCaches, Clock clock, IngestLock ingestLock) {
-        this.client = client;
+                         PlayerRepository players, PlayerSeasonRepository seasons, RosterProperties roster,
+                         CurrentSeason currentSeason, Clock clock, IngestRunner runner) {
         this.writer = writer;
         this.playerRefresher = playerRefresher;
         this.seasonDatesRefresher = seasonDatesRefresher;
@@ -91,20 +72,17 @@ public class IngestService {
         this.gameIngest = gameIngest;
         this.gameDetailIngest = gameDetailIngest;
         this.highlightTitleIngest = highlightTitleIngest;
-        this.yearByYear = yearByYear;
         this.players = players;
         this.seasons = seasons;
-        this.ingestLogs = ingestLogs;
         this.roster = roster;
         this.currentSeason = currentSeason;
-        this.responseCaches = responseCaches;
         this.clock = clock;
-        this.ingestLock = ingestLock;
+        this.runner = runner;
     }
 
     /** 명단 선수를 만들고, 프로필·지금 팀·단계·이동 기록을 오늘 이미 받았어도 다시 받는다. */
     public IngestLog syncPlayers() {
-        return run(IngestKind.PLAYERS, steps -> {
+        return runner.run(IngestKind.PLAYERS, steps -> {
             ensureRoster();
             steps.add(() -> playersStep(true));
         });
@@ -112,7 +90,7 @@ public class IngestService {
 
     /** 명단 선수 전원의 한 시즌을 (받은 적이 있어도) 다시 받는다. */
     public IngestLog ingestSeason(int season) {
-        return run(IngestKind.SEASON, steps -> {
+        return runner.run(IngestKind.SEASON, steps -> {
             ensureRoster();
             steps.add(() -> playersStep(false));
             steps.add(() -> gameIngest.backfillSeason(players.findByMlbIdIsNotNull(), season));
@@ -121,7 +99,7 @@ public class IngestService {
 
     /** 미국 날짜 usDate와 그 전날의 우리 팀 경기를 다시 받는다(끝난 경기도 박스스코어를 다시 받는다). */
     public IngestLog ingestGames(LocalDate usDate) {
-        return run(IngestKind.GAMES, steps -> steps.add(() -> gameIngest.refreshGames(usDate.minusDays(1), usDate, true)));
+        return runner.run(IngestKind.GAMES, steps -> steps.add(() -> gameIngest.refreshGames(usDate.minusDays(1), usDate, true)));
     }
 
     /**
@@ -152,7 +130,7 @@ public class IngestService {
      * 비시즌에는 시즌 성적표에 쓸 시즌 합계·고급 지표도 받는다(정규시즌이 끝난 뒤 하루 한 번, SeasonMetricRefresher).
      */
     public IngestLog catchUp(boolean refreshGames, boolean lookAhead) {
-        return run(IngestKind.SCHEDULED, steps -> {
+        return runner.run(IngestKind.SCHEDULED, steps -> {
             ensureRoster();
             steps.add(seasonDatesRefresher::refresh);
             steps.add(() -> playersStep(false));
@@ -202,61 +180,5 @@ public class IngestService {
 
     private List<Player> withoutSeason(List<Player> candidates, int season) {
         return candidates.stream().filter(p -> !seasons.exists(p.getId(), season)).toList();
-    }
-
-    /**
-     * 수집 한 번. plan이 단계(Supplier: 남길 메시지)를 차례로 넣고, 여기서 하나씩 돌린다.
-     * 403/429가 나면 남은 단계는 건너뛴다. 그 밖의 예외는 FAILED로 남긴다.
-     * 단계들이 함께 쓴 선수 시즌별 기록(SharedYearByYear)은 끝날 때 버린다.
-     */
-    private IngestLog run(IngestKind kind, Consumer<List<Supplier<String>>> plan) {
-        ingestLock.acquire();
-        try {
-            IngestLog entry = ingestLogs.save(IngestLog.start(kind, clock.instant()));
-            long requestsBefore = client.requestCount();
-            long titlesBefore = highlightTitleIngest.translatedCount();
-            List<String> messages = new ArrayList<>();
-            IngestStatus status = IngestStatus.SUCCESS;
-            try {
-                List<Supplier<String>> steps = new ArrayList<>();
-                plan.accept(steps);
-                for (Supplier<String> step : steps) {
-                    String message = step.get();
-                    if (message != null && !message.isEmpty()) {
-                        messages.add(message);
-                    }
-                }
-            } catch (MlbBlockedException e) {
-                log.warn("ingest {} stopped: MLB refused ({})", kind, e.getMessage());
-                status = IngestStatus.BLOCKED;
-                messages.add("MLB가 요청을 거절해(403/429) 중단: " + e.getMessage());
-            } catch (RuntimeException e) {
-                log.error("ingest {} failed", kind, e);
-                status = IngestStatus.FAILED;
-                messages.add(e.getClass().getSimpleName() + ": " + e.getMessage());
-            }
-            int requestsUsed = (int) (client.requestCount() - requestsBefore);
-            String message = messages.isEmpty() ? "할 일 없음" : String.join(" · ", messages);
-            entry.finish(status, message, requestsUsed, clock.instant());
-            log.info("ingest {} {} ({} MLB requests): {}", kind, status, requestsUsed, message);
-            boolean titlesTranslated = highlightTitleIngest.translatedCount() != titlesBefore;
-            if (kind == IngestKind.SCHEDULED && status == IngestStatus.SUCCESS && requestsUsed == 0
-                    && !titlesTranslated) {
-                // 할 일이 없던 스케줄 실행은 남기지 않는다(12분마다 쌓이지 않게). 하이라이트 제목만 옮긴 실행은 남긴다(MLB 요청 0번).
-                ingestLogs.delete(entry);
-                return entry;
-            }
-            return ingestLogs.save(entry);
-        } finally {
-            try {
-                // 잠금을 쥔 채 버린다. 먼저 풀면 다음 수집이 채운 기록까지 지울 수 있다.
-                yearByYear.clear();
-            } finally {
-                // 버리기가 예외를 던져도 잠금은 푼다. 안 풀면 그 뒤 수집이 모두 막힌다.
-                ingestLock.release();
-                // 이번 수집이 응답에 나오는 데이터를 바꿨으면 캐시를 비운다. 잠금을 푼 뒤에 해서 다음 수집을 붙잡지 않는다.
-                responseCaches.clearIfDataChanged("수집 " + kind);
-            }
-        }
     }
 }

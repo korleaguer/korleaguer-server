@@ -309,7 +309,7 @@ com.korleaguer
 │            응답 캐시 비우기(ResponseCaches·DataChanges), 모듈 사이 이벤트(CatchUpFinished·ResponseCachesCleared)
 ├── client   (client) MLB 공식 API 호출(HttpMlbClient)과 샘플(SampleMlbClient), 응답 record, 데이터 출처에 맞는 클라이언트 고르기(ClientConfig), 요청 제한(RateLimiter),
 │            공 하나 영상 주소(SavantClips, Baseball Savant)와 그 조립(VideoConfig)
-├── ingest   (batch) 선수 정보·이동 기록(PlayerRefresher), 시즌 백필·경기 갱신(GameIngest), 진입점·잠금·기록(IngestService),
+├── ingest   (batch) 선수 정보·이동 기록(PlayerRefresher), 시즌 백필·경기 갱신(GameIngest), 진입점·단계 순서(IngestService), 실행 틀·기록(IngestRunner), 잠금(IngestLock),
 │            스케줄(IngestScheduler), 앱 시작 때 따라잡기(StartupIngest), 경기 상세 받기(GameDetailIngest),
 │            하이라이트 제목 번역(HighlightTitleIngest), 리그 평균 받기(LeagueAverageRefresher), DB 저장(PlayerWriter·MinorGameWriter·GameWriter·SeasonStatWriter·SeasonDatesWriter),
 │            사진 한 번 받아 저장·재확인(PhotoStore)·주기 작업(PhotoScheduler),

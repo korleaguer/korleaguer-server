@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 수집 한 번(IngestService.run) 동안 선수의 MLB 시즌별 기록(yearByYear)을 선수·묶음(타격·투구)마다 한 번만 받는다(이슈 #345).
+ * 수집 한 번(IngestRunner.run) 동안 선수의 MLB 시즌별 기록(yearByYear)을 선수·묶음(타격·투구)마다 한 번만 받는다(이슈 #345).
  * <ul>
  *   <li>비시즌 시즌 지표(SeasonMetricRefresher), MLB 안 위치(LeaguePositionRefresher), 한국인 역대 기록(KoreanRecordsRefresher)은
  *       같은 실행 안에서 차례로 돌며 선수마다 같은 응답을 쓴다. 따로 받으면 하루 첫 실행에서 같은 요청을 두세 번 한다.</li>
- *   <li>실행이 끝나면 비운다(IngestService.run). 실패한 갱신이 다음 실행에서 다시 물을 때는 전처럼 새로 받는다
+ *   <li>실행이 끝나면 비운다(IngestRunner.run). 실패한 갱신이 다음 실행에서 다시 물을 때는 전처럼 새로 받는다
  *       (시즌 중에는 몇 시간 뒤의 기록이 다르다).</li>
  *   <li>받은 응답만 담는다. 실패는 담지 않아서 같은 실행에서 다음에 부르는 곳은 다시 묻는다.</li>
  * </ul>
