@@ -233,12 +233,13 @@ class GameBuzzRulesTest {
         // given
         // 루타 4 + 타점 1 + 도루 1 = 6점. 도루를 세지 않으면 5점이라 시즌 최고가 아니다
         GameBuzzRules.Game withSteal = GameLine.atBats(4).hits(3).rbi(1).stolenBases(1).totalBases(4).build();
+        // 루타 3 + 타점 1 + 도루 1 = 5점. 도루를 2점 넘게 세면 6점을 넘어 시즌 최고가 된다
+        GameBuzzRules.Game shortOfTheBar = GameLine.atBats(4).hits(3).rbi(1).stolenBases(1).totalBases(3).build();
 
-        // when
-        Optional<GameBuzz> buzz = find(season(10, withSteal), false, false);
-
-        // then
-        assertThat(buzz).get().extracting(GameBuzz::kind).isEqualTo(GameBuzz.Kind.SEASON_BEST);
+        // when // then
+        assertThat(find(season(10, withSteal), false, false)).get().extracting(GameBuzz::kind)
+                .isEqualTo(GameBuzz.Kind.SEASON_BEST);
+        assertThat(find(season(10, shortOfTheBar), false, false)).isEmpty();
     }
 
     @Test
