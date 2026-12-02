@@ -68,7 +68,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * DB를 읽어 화면용 응답을 만든다. 홈과 선수 응답은 60초 캐시하고, 수집이 끝나면 IngestService가 비운다.
+ * DB를 읽어 화면용 응답을 만든다. 홈과 선수 응답은 60초 캐시하고, 수집이 끝나면 IngestRunner가 비운다.
  * 시즌은 응답을 만들 때마다 CurrentSeason에 한 번 묻는다(개막일이 지나면 다시 띄우지 않아도 새 시즌을 보인다).
  */
 @Service

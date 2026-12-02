@@ -4,6 +4,7 @@ import com.korleaguer.api.game.GameDetailService;
 import com.korleaguer.api.web.BaseballController;
 import com.korleaguer.ingest.AdminController;
 import com.korleaguer.ingest.HighlightTitleIngest;
+import com.korleaguer.ingest.IngestRunner;
 import com.korleaguer.ingest.IngestScheduler;
 import com.korleaguer.ingest.IngestService;
 import com.korleaguer.ingest.NewsCollector;
@@ -49,6 +50,7 @@ class DuplicateKeyOutsideTransactionTest {
                 // 하이라이트 제목 번역: 배포 중 겹쳐 뜬 옛 서버가 같은 제목을 먼저 저장할 때
                 Arguments.of(HighlightTitleIngest.class, "translate"),
                 Arguments.of(IngestService.class, "catchUp"),
+                Arguments.of(IngestRunner.class, "run"),
                 Arguments.of(IngestScheduler.class, "tick"),
                 Arguments.of(StartupIngest.class, "run"),
                 Arguments.of(AdminController.class, "catchUp"),
