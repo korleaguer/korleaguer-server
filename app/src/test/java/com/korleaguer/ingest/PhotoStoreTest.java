@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -495,12 +496,106 @@ class PhotoStoreTest {
         assertThat(repository.count()).isZero();
     }
 
+    @Test
+    @DisplayName("다시 물었을 때 두 선수가 똑같은 그림을 받으면 저장된 사진을 지키고 7일 뒤에 다시 묻는다")
+    void samePictureForTwoPlayersKeepsTheStoredPhotos() {
+        // given
+        reply(MLB, 200, "face", Map.of("content-type", "image/webp", "etag", "\"v1\""));
+        reply(MLB_NO_VALIDATORS, 200, "kim", Map.of("content-type", "image/webp"));
+        PhotoStore store = store(DataMode.MLB);
+        store.refresh();
+        reply(MLB, 200, "plate", Map.of("content-type", "image/webp", "etag", "\"plate\"")); // 직장폐쇄: 모두에게 같은 기본 그림
+        reply(MLB_NO_VALIDATORS, 200, "plate", Map.of("content-type", "image/webp"));
+        clock.advance(Duration.ofDays(8));
+        Instant askedFrom = clock.instant();
+
+        // when // then
+        assertThat(store.refresh()).isZero();
+        assertThat(new String(stored("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("face");
+        assertThat(new String(stored("mlb-808975").getData(), StandardCharsets.UTF_8)).isEqualTo("kim");
+        assertThat(stored("mlb-808982").getEtag()).isEqualTo("\"v1\""); // 기본 그림의 확인값을 저장본에 붙이지 않는다
+        assertThat(stored("mlb-808982").getCheckedAt()).isAfterOrEqualTo(askedFrom); // 7일 뒤에 다시 묻는다
+
+        // given
+        clock.advance(Duration.between(clock.instant(), askedFrom.plus(Duration.ofDays(7)).minusSeconds(1)));
+
+        // when
+        store.refresh();
+
+        // then
+        assertThat(requested.stream().filter(MLB::equals)).hasSize(2); // 7일이 차기 전에는 10분마다 다시 묻지 않는다
+
+        // given
+        clock.advance(Duration.ofSeconds(1));
+
+        // when
+        store.refresh();
+
+        // then
+        assertThat(requested.stream().filter(MLB::equals)).hasSize(3); // 7일이 차면 다시 묻는다
+    }
+
+    @Test
+    @DisplayName("다시 물었을 때 두 선수가 서로 다른 새 사진을 받으면 둘 다 새 사진으로 바뀐다")
+    void differentNewPicturesForTwoPlayersReplaceBothPhotos() {
+        // given
+        reply(MLB, 200, "face", Map.of("content-type", "image/webp"));
+        reply(MLB_NO_VALIDATORS, 200, "kim", Map.of("content-type", "image/webp"));
+        PhotoStore store = store(DataMode.MLB);
+        store.refresh();
+        reply(MLB, 200, "face2", Map.of("content-type", "image/webp"));
+        reply(MLB_NO_VALIDATORS, 200, "kim2", Map.of("content-type", "image/webp"));
+        clock.advance(Duration.ofDays(8));
+
+        // when // then
+        assertThat(store.refresh()).isEqualTo(2);
+        assertThat(new String(stored("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("face2");
+        assertThat(new String(stored("mlb-808975").getData(), StandardCharsets.UTF_8)).isEqualTo("kim2");
+    }
+
+    @Test
+    @DisplayName("사진이 없는 선수가 다른 선수의 저장된 사진과 같은 그림을 받으면 저장하지 않는다")
+    void newPictureEqualToAnotherPlayersStoredPhotoIsNotStored() {
+        // given
+        Photo lee = new Photo("mlb-808982");
+        lee.replace(MLB, "image/webp", "plate".getBytes(StandardCharsets.UTF_8),
+                Hashes.sha256("plate".getBytes(StandardCharsets.UTF_8)), null, null, clock.instant());
+        repository.save(lee); // 7일이 지나지 않아 이번에는 묻지 않는 사진
+        reply(MLB_NO_VALIDATORS, 200, "plate", Map.of("content-type", "image/webp"));
+        PhotoStore store = store(DataMode.MLB);
+
+        // when // then
+        assertThat(store.refresh()).isZero();
+        assertThat(repository.findById("mlb-808975")).isEmpty(); // 화면은 이름 첫 글자 원
+        assertThat(lastSources.mlbPath(808975L)).isEqualTo("/photos/mlb-808975");
+    }
+
+    @Test
+    @DisplayName("알려진 MLB 기본 그림은 한 선수만 받아도 저장하지 않는다")
+    void knownPlaceholderIsNeverStoredEvenForOnePlayer() {
+        // given
+        reply(MLB, 200, "face", Map.of("content-type", "image/webp"));
+        PhotoStore store = store(DataMode.MLB, Set.of(Hashes.sha256("plate".getBytes(StandardCharsets.UTF_8))));
+        store.refresh(); // 김혜성 사진은 원본에 없다(404): 이번에 그림을 받는 선수는 이정후 한 명뿐이다
+        reply(MLB, 200, "plate", Map.of("content-type", "image/webp"));
+        clock.advance(Duration.ofDays(8));
+
+        // when // then
+        assertThat(store.refresh()).isZero();
+        assertThat(new String(stored("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("face");
+        assertThat(repository.findById("mlb-808975")).isEmpty();
+    }
+
     /** DB에 저장된 사진을 다시 읽는다 */
     private Photo stored(String key) {
         return repository.findById(key).orElseThrow();
     }
 
     private PhotoStore store(DataMode mode) {
+        return store(mode, Set.of());
+    }
+
+    private PhotoStore store(DataMode mode, Set<String> knownPlaceholders) {
         HttpGetter http = (URI uri, Map<String, String> headers) -> {
             requested.add(uri.toString());
             sentHeaders.add(Map.copyOf(headers));
@@ -518,7 +613,7 @@ class PhotoStoreTest {
                 new KorleaguerProperties(null, null, null, null,
                         new KorleaguerProperties.Images(true, "https://img.example.com/people/{mlbId}/headshot", null), null));
         lastSources = sources;
-        return new PhotoStore(sources, repository, fetcher, mode, clock);
+        return new PhotoStore(sources, repository, fetcher, mode, clock, knownPlaceholders);
     }
 
     private PhotoStore storeWithOfficialPhotos(boolean on) {
