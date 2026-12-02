@@ -70,8 +70,8 @@ public class PostingFinder {
      * 마지막 자리에 넣는다(덜 찼으면 맨 뒤에 붙인다. 사용자가 원한 것이 영어 기사의 한국어 요약이다). 늦은 순은 그대로다.
      */
     private List<SameArticles.Group> headlines(String player) {
-        // 뺀 언론사의 기사와 같은 기사를 걸러 내고도 NEWS_PER_PLAYER건이 남도록 넉넉히 읽는다
-        List<NewsArticle> recent = kept(news.findLatest(player, PageRequest.of(0, NEWS_PER_PLAYER * 4)));
+        // 보일 기사만 DB에서 읽고(이슈 #424), 같은 기사 묶음과 MLB 이야기 거르기로 줄어도 NEWS_PER_PLAYER건이 남도록 넉넉히 읽는다
+        List<NewsArticle> recent = kept(news.findLatestShown(player, publishers, PageRequest.of(0, NEWS_PER_PLAYER * 4)));
         List<SameArticles.Group> picked = first(SameArticles.group(recent));
         if (picked.stream().anyMatch(g -> g.article().getSummary() != null)) {
             return picked;

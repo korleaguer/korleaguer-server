@@ -118,6 +118,31 @@ class SeasonReportFinderNewsTest {
     }
 
     @Test
+    @DisplayName("최근 기사에 관계없는 기사가 몰려 있어도 그보다 앞서 난 보일 기사로 정한 개수를 채운다")
+    void playerPageNewsFillsTheLimitPastManyRecentOffTopicArticles() {
+        // given
+        // 이슈 #424: 2026-12 이정후는 최근 40건 중 36건이 '주인공 아님'이라 선수 화면에 10건 중 4건만 나왔다
+        Instant offTopicDay = Instant.parse("2026-11-12T00:00:00Z");
+        for (int i = 0; i < 45; i++) {
+            NewsArticle offTopic = article("https://off.example/" + i, "다른 선수 소식 " + i, "마이데일리",
+                    offTopicDay.plus(Duration.ofMinutes(10L * i)));
+            offTopic.destinationsTagged("v1", NOW, true);
+            articles.save(offTopic);
+        }
+        Instant olderDay = Instant.parse("2026-11-01T00:00:00Z");
+        for (int i = 0; i < 3; i++) {
+            article("https://shown.example/" + i, "김하성 소식 " + i, "마이데일리", olderDay.plus(Duration.ofDays(i)));
+        }
+
+        // when
+        List<PostingSummary.Headline> headlines = finder.news("김하성", Instant.EPOCH, 2);
+
+        // then
+        assertThat(headlines).extracting(PostingSummary.Headline::url)
+                .containsExactly("https://shown.example/2", "https://shown.example/1");
+    }
+
+    @Test
     @DisplayName("선수 이름이 없으면 이번 겨울 기사가 없다")
     void noNameMeansNoArticles() {
         // given

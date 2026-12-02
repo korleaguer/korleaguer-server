@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 다시 요약할 기사 고르기(findOutdatedSummaries): 지금과 다른 판으로 요약했고, 시도가 남고, 오래되지 않은 기사만.
  * 기사 페이지가 같은 글을 찾는 범위 읽기(findPublishedBetween): 그 선수의, 양 끝을 포함한 시각 범위의 기사를 낸 순으로
+ * 보일 기사만 최근 순(findLatestShown): 그 언론사들의, 관계없다고 판정되지 않은 기사만
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -118,6 +119,27 @@ class NewsArticleRepositoryTest {
         // then
         assertThat(found).extracting(NewsArticle::getUrl)
                 .containsExactly("https://b.example/3", "https://b.example/4", "https://b.example/2");
+    }
+
+    @Test
+    @DisplayName("보일 기사만 읽기는 그 언론사들의 기사 중 관계없다고 판정된 것만 빼고 최근 순으로 준다")
+    void latestShownKeepsCollectedPublishersAndDropsOnlyOffTopic() {
+        // given
+        saved("노시환", "https://s.example/1", Instant.parse("2026-11-10T00:00:00Z")); // 아직 판정 안 함(보임)
+        NewsArticle aboutHim = saved("노시환", "https://s.example/2", Instant.parse("2026-11-11T00:00:00Z"));
+        aboutHim.destinationsTagged("v1", SINCE, false); // 주인공(보임)
+        news.save(aboutHim);
+        NewsArticle offTopic = saved("노시환", "https://s.example/3", Instant.parse("2026-11-12T00:00:00Z"));
+        offTopic.destinationsTagged("v1", SINCE, true); // 주인공 아님(뺀다)
+        news.save(offTopic);
+        otherPublisher("https://s.example/4"); // 다른 언론사(뺀다)
+        saved("이정후", "https://s.example/5", Instant.parse("2026-11-13T00:00:00Z")); // 다른 선수
+
+        // when
+        List<NewsArticle> found = news.findLatestShown("노시환", List.of("마이데일리"), PageRequest.of(0, 10));
+
+        // then
+        assertThat(found).extracting(NewsArticle::getUrl).containsExactly("https://s.example/2", "https://s.example/1");
     }
 
     private NewsArticle saved(String subject, String url, Instant publishedAt) {

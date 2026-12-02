@@ -14,7 +14,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
 
     /**
      * 화면에 보일 기사 조건: 선수와 관계없다고 판정된 기사(offTopic = true)를 뺀다. 아직 판정하지 않은 기사(null)는 보인다.
-     * 별칭이 a인 NewsArticle에만 붙인다. findPage·findPageMatching·findLatestBySubject와
+     * 별칭이 a인 NewsArticle에만 붙인다. findPage·findPageMatching·findLatestBySubject·findLatestShown과
      * 거론 구단(NewsDestinationRepository.findMentions)이 쓴다.
      * findLatest·findLatestSummarized·findPublishedBetween은 이 조건 없이 읽고 부르는 쪽이 ShownNews.isShown
      * (NewsArticle.isOffTopic)으로 거른다. 조건을 바꾸면 두 곳을 함께 바꾼다
@@ -28,6 +28,16 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     /** 그 선수의 최근 기사(발행 시각이 늦은 순, 같으면 늦게 받은 순) */
     @Query("select a from NewsArticle a where a.subject = :subject order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findLatest(@Param("subject") String subject, Pageable page);
+
+    /**
+     * findLatest와 같되 화면에 보일 기사만(그 언론사들의, 관계없다고 판정되지 않은 기사, ShownNews.isShown과 같은 뜻).
+     * 최근 기사를 넉넉히 읽은 뒤 자바에서 거르면, 관계없는 기사가 최근에 몰린 선수는 보일 기사가 있어도 모자라게
+     * 나왔다(이슈 #424, 2026-12 이정후 선수 화면 10건 중 4건). publishers는 비어 있으면 안 된다
+     */
+    @Query("select a from NewsArticle a where a.subject = :subject and a.publisher in :publishers and " + ON_TOPIC
+            + " order by a.publishedAt desc, a.id desc")
+    List<NewsArticle> findLatestShown(@Param("subject") String subject,
+                                      @Param("publishers") Collection<String> publishers, Pageable page);
 
     /**
      * 그 선수의 기사 가운데 from~to(양 끝 포함)에 나온 것(낸 순). 기사 페이지가 그 기사와 같은 글을 찾는다: 같은 글은
