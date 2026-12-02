@@ -76,7 +76,7 @@ public class PostingFinder {
         if (picked.stream().anyMatch(g -> g.article().getSummary() != null)) {
             return picked;
         }
-        NewsArticle summarized = kept(news.findLatestSummarized(player, PageRequest.of(0, NEWS_PER_PLAYER))).stream()
+        NewsArticle summarized = kept(news.findLatestSummarized(player, publishers, PageRequest.of(0, NEWS_PER_PLAYER))).stream()
                 .findFirst()
                 .orElse(null);
         if (summarized == null) {

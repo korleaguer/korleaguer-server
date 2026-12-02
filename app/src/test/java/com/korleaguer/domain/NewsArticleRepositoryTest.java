@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 다시 요약할 기사 고르기(findOutdatedSummaries): 지금과 다른 판으로 요약했고, 시도가 남고, 오래되지 않은 기사만.
  * 기사 페이지가 같은 글을 찾는 범위 읽기(findPublishedBetween): 그 선수의, 양 끝을 포함한 시각 범위의 기사를 낸 순으로
- * 보일 기사만 최근 순(findLatestShown): 그 언론사들의, 관계없다고 판정되지 않은 기사만
+ * 보일 기사만 최근 순(findLatestShown, 요약 기사는 findLatestSummarized): 그 언론사들의, 관계없다고 판정되지 않은 기사만
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -140,6 +140,24 @@ class NewsArticleRepositoryTest {
 
         // then
         assertThat(found).extracting(NewsArticle::getUrl).containsExactly("https://s.example/2", "https://s.example/1");
+    }
+
+    @Test
+    @DisplayName("요약 기사 읽기도 그 언론사들의 요약 기사 중 관계없다고 판정된 것만 뺀다")
+    void latestSummarizedKeepsCollectedPublishersAndDropsOffTopic() {
+        // given
+        NewsArticle shown = summarized("https://m.example/1", "마이데일리", CURRENT, "2026-11-10T00:00:00Z");
+        NewsArticle offTopic = summarized("https://m.example/2", "마이데일리", CURRENT, "2026-11-11T00:00:00Z");
+        offTopic.destinationsTagged("v1", SINCE, true);
+        news.save(offTopic);
+        summarized("https://m.example/3", "다른 언론사", CURRENT, "2026-11-12T00:00:00Z");
+        saved("노시환", "https://m.example/4", Instant.parse("2026-11-13T00:00:00Z")); // 요약 없음
+
+        // when
+        List<NewsArticle> found = news.findLatestSummarized("노시환", List.of("마이데일리"), PageRequest.of(0, 10));
+
+        // then
+        assertThat(found).extracting(NewsArticle::getUrl).containsExactly(shown.getUrl());
     }
 
     private NewsArticle saved(String subject, String url, Instant publishedAt) {
