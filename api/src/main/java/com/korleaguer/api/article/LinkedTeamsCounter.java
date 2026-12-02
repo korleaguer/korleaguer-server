@@ -68,7 +68,7 @@ public class LinkedTeamsCounter {
             return none();
         }
         // 같은 글을 실은 여러 언론사 기사(#113 묶음)는 한 번만 센다(사용자 11-13). 묶음은 목록과 같은 규칙
-        List<NewsArticle> recent = kept.apply(news.findLatest(player, PageRequest.of(0, ARTICLES_FOR_STORIES))).stream()
+        List<NewsArticle> recent = kept.apply(news.findLatestShown(player, publishers, PageRequest.of(0, ARTICLES_FOR_STORIES))).stream()
                 .filter(a -> !a.getPublishedAt().isBefore(since))
                 .toList();
         Map<Long, Long> storyOf = new HashMap<>();

@@ -277,7 +277,7 @@ class NewsPageFinderTest {
     void existsReadsOnlyTheArticleItself() {
         // given
         // HEAD /api/news/{id}: find와 같은 기준(없는 번호·뺀 언론사면 없음)으로 기사 한 줄만 읽는다. 웹이 기사 화면을 열 때마다
-        // 부르므로 같은 기사 묶음(findPublishedBetween)·다른 기사(findLatest)는 찾지 않는다.
+        // 부르므로 같은 기사 묶음(findPublishedBetween)·다른 기사(findLatestShown)는 찾지 않는다.
         // 무엇을 읽었는지 보려고 실제 리포지토리에 부르는 기록만 붙인다(돌려주는 값은 DB 그대로)
         NewsArticle kept = article(1, "노시환", "노시환 MLB 소식", "마이데일리", "2026-11-10T03:00:00Z");
         NewsArticle dropped = article(2, "노시환", "노시환 MLB 소식", "뉴시스", "2026-11-10T03:00:00Z");
