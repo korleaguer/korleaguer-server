@@ -163,8 +163,9 @@ public class NewsEnricher {
             article.retitle(page.betterTitle(article.getTitle()));
             return Outcome.DONE;
         } catch (RuntimeException e) {
-            // 연결 실패와 HTTP 상태는 위에서 상태 번호로 끝난다. 여기 오는 것은 저장된 주소나 받은 페이지를
-            // 다루는 우리 코드의 실패라 고칠 줄을 찾게 스택 트레이스를 남긴다
+            // 연결 실패와 HTTP 상태는 대부분 위에서 상태 번호로 끝난다. 여기 오는 것은 주로 저장된 주소나 받은
+            // 페이지를 다루는 우리 코드의 실패라 고칠 줄을 찾게 스택 트레이스를 남긴다(서버를 끄는 중 요청 간격을
+            // 기다리다 끊긴 경우도 드물게 여기 온다)
             log.warn("news: could not read the page {}", article.getUrl(), e);
             article.enrichFailed(now);
             return Outcome.FAILED;

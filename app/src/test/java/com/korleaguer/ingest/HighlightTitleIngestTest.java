@@ -313,6 +313,7 @@ class HighlightTitleIngestTest {
         clock.advance(HighlightTitleIngest.PAUSE.plusSeconds(1));
 
         // when // then
+        // 저장하지 못한 번역은 들고 있지 않아, 쉬고 난 뒤 그 제목도 AI에 다시 묻는다(지금 동작)
         assertThat(ingest.translate(10)).isEqualTo("하이라이트 제목 번역 3개");
         assertThat(translator.asked).hasSize(4);
         assertThat(realTitles.count()).isEqualTo(3);
