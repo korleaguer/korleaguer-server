@@ -281,7 +281,6 @@ cd /srv/korleaguer
 api=korleaguer-api-$(grep '^API_LIVE=' .env | cut -d= -f2)
 m() { docker exec "$api" curl -s "localhost:8080/actuator/metrics/$1"; echo; }
 m hikaricp.connections.pending        # DB 커넥션을 기다리는 요청 수. 0보다 크면 커넥션이 모자라다
-m tomcat.threads.busy                 # 지금 일하는 톰캣 스레드 수(최대는 tomcat.threads.config.max)
 m 'cache.gets?tag=result:hit'         # 캐시 적중 수. result:miss와 비교해 적중률을 본다(서버가 뜬 뒤부터 센다)
 m 'cache.gets?tag=cache:home&tag=result:miss'   # 캐시 하나만
 m jvm.memory.used                     # JVM 메모리
