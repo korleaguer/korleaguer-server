@@ -25,7 +25,7 @@ import static org.mockito.Mockito.doThrow;
  * 수집을 실제로 두 번 돌려 경기 줄을 다시 쓰므로 공용 DB가 아니라 전용 H2를 쓴다.
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:ingest-cleanup-failure-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
+        "spring.datasource.url=jdbc:h2:mem:ingest-cleanup-failure-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
 class IngestCleanupFailureTest {
 
