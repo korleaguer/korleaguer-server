@@ -339,7 +339,7 @@ public class SeasonReportFinder {
             return List.of();
         }
         return reads.read("news for " + nameKo, () -> {
-            List<NewsArticle> recent = news.findLatest(nameKo, PageRequest.of(0, limit * 4)).stream()
+            List<NewsArticle> recent = news.findLatestShown(nameKo, publishers, PageRequest.of(0, limit * 4)).stream()
                     .filter(a -> ShownNews.isShown(a, publishers) && !a.getPublishedAt().isBefore(since))
                     .toList();
             return SameArticles.group(recent).stream().limit(limit).map(PostingSummary.Headline::of).toList();

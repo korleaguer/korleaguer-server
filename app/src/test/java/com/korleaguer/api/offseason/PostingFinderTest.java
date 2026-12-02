@@ -375,7 +375,7 @@ class PostingFinderTest {
         // then
         assertThat(roh.news()).extracting(PostingSummary.Headline::url)
                 .containsExactly("https://news.example.kr/0", "https://mlb.example.com/roh");
-        verify(recorded).findLatestSummarized(any(), any());
+        verify(recorded).findLatestSummarized(any(), any(), any());
     }
 
     @Test
@@ -436,7 +436,7 @@ class PostingFinderTest {
             expected.add("https://news.example.kr/" + i);
         }
         assertThat(roh.news()).extracting(PostingSummary.Headline::url).containsExactlyElementsOf(expected);
-        verify(recorded, never()).findLatestSummarized(any(), any());
+        verify(recorded, never()).findLatestSummarized(any(), any(), any());
     }
 
     @Test

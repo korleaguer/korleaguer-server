@@ -53,10 +53,10 @@ public class NewsPageFinder {
         boolean posting = postings.current().stream().anyMatch(p -> p.nameKo().equals(article.getSubject()));
         SameArticles.Group same = sameAs(article, posting);
         Set<Long> sameIds = same.members().stream().map(NewsArticle::getId).collect(Collectors.toSet());
-        // 뺀 언론사의 기사와 이 기사(같은 글을 실은 다른 언론사 기사 포함)를 걸러 내고도 MORE건이 남도록 넉넉히 읽는다.
+        // 보일 기사만 DB에서 읽고(이슈 #424), 이 기사(같은 글을 실은 다른 언론사 기사 포함)를 걸러 내고도 MORE건이 남도록 넉넉히 읽는다.
         // 이 기사가 최근 목록 밖이어도 같은 기사를 알아보게 함께 묶는다(SameArticles, 이슈 #113)
         List<NewsArticle> recent = withArticle(article, kept(
-                news.findLatest(article.getSubject(), PageRequest.of(0, MORE * 4)), posting));
+                news.findLatestShown(article.getSubject(), publishers, PageRequest.of(0, MORE * 4)), posting));
         // 이 기사의 묶음에 든 사본은 '다른 기사'에 넣지 않는다. 최근 기사만으로는 이어 주는 기사가 빠져 따로 묶일 수 있는데,
         // 그러면 같은 언론사가 위 '같은 기사'(alsoBy)와 아래 '다른 기사'에 함께 보인다
         List<PostingSummary.Headline> more = SameArticles.group(recent).stream()

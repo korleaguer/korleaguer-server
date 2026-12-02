@@ -40,8 +40,8 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -208,7 +208,7 @@ class SeasonReportReadFailuresTest {
     @DisplayName("한 선수의 겨울 기사를 못 읽으면 그 선수의 기사만 빈다")
     void winterNewsFailsSoOnlyThatPlayersNewsIsEmpty() throws Exception {
         // given
-        doAnswer(failsInDatabase()).when(news).findLatest(eq("이정후"), any());
+        doAnswer(failsInDatabase()).when(news).findLatestShown(eq("이정후"), any(), any());
 
         // when // then
         mockMvc.perform(get("/api/home"))
@@ -240,7 +240,7 @@ class SeasonReportReadFailuresTest {
     @DisplayName("포스팅 선수의 기사를 못 읽으면 그 기사만 비고 포스팅 카드와 홈은 그대로 나온다")
     void postingNewsFailsSoOnlyTheArticlesAreEmpty() throws Exception {
         // given
-        doAnswer(failsInDatabase()).when(news).findLatest(eq("노시환"), argThat(page -> page.getPageSize() < 300));
+        doAnswer(failsInDatabase()).when(news).findLatestShown(eq("노시환"), any(), argThat(page -> page.getPageSize() < 300));
 
         // when // then
         mockMvc.perform(get("/api/home"))
