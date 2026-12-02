@@ -1,5 +1,7 @@
 package com.korleaguer.api.records;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.api.game.GameLine;
 
 import com.korleaguer.domain.KoreanMlbSeason;
@@ -71,8 +73,7 @@ final class KoreanRecords {
         }
 
         int of(KoreanMlbSeason.Counts counts) {
-            Integer v = counts == null ? null : value.apply(counts);
-            return v == null ? 0 : v;
+            return counts == null ? 0 : orZero(value.apply(counts));
         }
     }
 

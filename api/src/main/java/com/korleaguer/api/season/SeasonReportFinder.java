@@ -1,5 +1,7 @@
 package com.korleaguer.api.season;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.api.article.LinkedTeamsCounter;
 import com.korleaguer.api.article.PostingSummary;
 import com.korleaguer.api.article.SameArticles;
@@ -384,11 +386,11 @@ public class SeasonReportFinder {
 
     private static SeasonVerdict.Line line(PlayerSeasonMetric row, Role role) {
         if (role == Role.PITCHER) {
-            double innings = row.getInningsOuts() == null ? 0 : row.getInningsOuts() / 3.0;
-            int started = row.getGamesStarted() == null ? 0 : row.getGamesStarted();
+            double innings = orZero(row.getInningsOuts()) / 3.0;
+            int started = orZero(row.getGamesStarted());
             return new SeasonVerdict.Line(row.getSeason(), innings, started, row.getEraMinus(), row.getWar());
         }
-        double plateAppearances = row.getPlateAppearances() == null ? 0 : row.getPlateAppearances();
+        double plateAppearances = orZero(row.getPlateAppearances());
         return new SeasonVerdict.Line(row.getSeason(), plateAppearances, 0, row.getWrcPlus(), row.getWar());
     }
 
