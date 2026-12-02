@@ -31,6 +31,8 @@ class DataChangesTest {
             insert into highlight_title (created_at,prompt_version,title_en,title_ko) values (?,?,?,?); NONE
             update highlight_title set created_at=?,prompt_version=?,title_ko=? where id=?; NONE
             insert into photo (key) values (?); NONE
+            insert into mlb_ask (ask_key,asked_at,subject) values (?,?,?); NONE
+            update mlb_ask set ask_key=?,asked_at=?,subject=? where id=?; NONE
             update flyway_schema_history set success=?; NONE
             """)
     void sortsWritesByTheResponsesTheyChange(String sql, DataChanges.Scope expected) {
