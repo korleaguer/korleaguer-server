@@ -21,12 +21,14 @@ import java.util.zip.GZIPInputStream;
 /**
  * JDK HttpClient로 GET. 정직한 User-Agent를 붙이고, 리다이렉트는 따라가지 않으며(robots.txt를 다시 보려고),
  * gzip으로 받아(주고받는 양을 줄이려고) 풀고, 푼 본문 크기를 묶는다.
- * 읽기 시간 제한은 응답 머리를 기다릴 때와 본문을 읽을 때 따로 건다.
+ * 읽기 시간 제한은 요청을 보낸 때부터 응답 머리와 본문을 다 읽을 때까지 한 번으로 잰다(연결도 그 안에 든다).
+ * 머리가 늦게 오면 본문은 남은 시간만큼만 읽는다. 그래서 사람이 화면에서 기다리는 공 영상 주소 찾기도
+ * 머리와 본문을 합쳐 제한을 넘겨 기다리지 않는다.
  */
 public class JdkHttpGetter implements HttpGetter {
 
     /**
-     * 본문 읽기 마감에 스트림을 닫는 타이머. {@code HttpRequest.timeout}은 응답 머리가 올 때까지만 재서,
+     * 응답 마감에 본문 스트림을 닫는 타이머. {@code HttpRequest.timeout}은 응답 머리가 올 때까지만 재서,
      * 머리만 보내고 본문을 멈춘 사이트를 만나면 읽기가 끝없이 막힌다. 닫으면 막힌 읽기가 IOException으로 풀린다.
      * 제때 다 읽어 취소한 타이머는 대기열에서 바로 빼서, 끝난 응답 스트림을 마감 시각까지 붙잡지 않는다.
      */
@@ -49,6 +51,8 @@ public class JdkHttpGetter implements HttpGetter {
 
     @Override
     public Reply get(URI uri, Map<String, String> headers) throws IOException {
+        // 머리 기다리기(HttpRequest.timeout, 연결 포함)와 본문 읽기가 같은 마감을 쓴다
+        long deadline = System.nanoTime() + readTimeout.toNanos();
         HttpRequest.Builder request = HttpRequest.newBuilder(uri)
                 .GET()
                 .timeout(readTimeout)
@@ -65,7 +69,7 @@ public class JdkHttpGetter implements HttpGetter {
                     HttpResponse.BodyHandlers.ofInputStream());
             boolean gzip = response.headers().firstValue("Content-Encoding")
                     .map(v -> v.trim().equalsIgnoreCase("gzip")).orElse(false);
-            byte[] raw = readBody(response.body());
+            byte[] raw = readBody(response.body(), deadline);
             // 304처럼 본문이 없는 응답에도 Content-Encoding이 붙어 올 수 있어 빈 본문은 풀지 않는다.
             byte[] body = gzip && raw.length > 0 ? gunzip(raw) : raw;
             Map<String, String> replyHeaders = new LinkedHashMap<>();
@@ -81,25 +85,34 @@ public class JdkHttpGetter implements HttpGetter {
         }
     }
 
-    private byte[] readBody(InputStream body) throws IOException {
+    /** 본문을 마감(System.nanoTime 기준)까지만 읽는다. 머리를 받느라 마감이 이미 지났으면 읽지 않고 끝낸다. */
+    private byte[] readBody(InputStream body, long deadline) throws IOException {
         try (InputStream in = body) {
+            long left = deadline - System.nanoTime();
+            if (left <= 0) {
+                throw timedOut();
+            }
             // 닫기가 읽기를 깨우는 순간 타이머 작업은 아직 끝나지 않았을 수 있어, 닫기 전에 표시를 남긴다
             AtomicBoolean expired = new AtomicBoolean();
-            ScheduledFuture<?> deadline = BODY_DEADLINES.schedule(() -> {
+            ScheduledFuture<?> timer = BODY_DEADLINES.schedule(() -> {
                 expired.set(true);
                 closeQuietly(in);
-            }, readTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            }, left, TimeUnit.NANOSECONDS);
             try {
                 return in.readNBytes(maxBytes);
             } catch (IOException e) {
                 if (expired.get()) {
-                    throw new HttpTimeoutException("body not read within " + readTimeout);
+                    throw timedOut();
                 }
                 throw e;
             } finally {
-                deadline.cancel(false);
+                timer.cancel(false);
             }
         }
+    }
+
+    private HttpTimeoutException timedOut() {
+        return new HttpTimeoutException("response not read within " + readTimeout);
     }
 
     private static ScheduledThreadPoolExecutor bodyDeadlines() {

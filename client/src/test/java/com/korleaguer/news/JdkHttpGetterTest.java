@@ -23,11 +23,12 @@ import java.util.zip.GZIPOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * 실제 HTTP로 받는다(이 컴퓨터 안에 띄운 JDK 내장 서버). gzip으로 온 본문만 풀고, 그냥 온 본문은 그대로 둔다.
- * 본문을 보내다 멈춘 사이트는 읽기 시간 제한(여기서는 2초)에 끊는다.
+ * 본문을 보내다 멈춘 사이트는 읽기 시간 제한(여기서는 2초)에 끊는다. 제한은 머리와 본문을 합쳐 한 번만 잰다.
  */
 class JdkHttpGetterTest {
 
@@ -69,6 +70,20 @@ class JdkHttpGetterTest {
             out.write("<rss>".getBytes(StandardCharsets.UTF_8));
             out.flush();
             try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        // 머리를 1.5초 늦게 보내고, 본문은 앞부분만 보낸 뒤 테스트가 끝날 때까지 나머지를 보내지 않는다
+        server.createContext("/late-head-stall", exchange -> {
+            try {
+                Thread.sleep(1_500);
+                exchange.sendResponseHeaders(200, 1_000);
+                OutputStream out = exchange.getResponseBody();
+                out.write("<rss>".getBytes(StandardCharsets.UTF_8));
+                out.flush();
                 release.await();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -140,6 +155,22 @@ class JdkHttpGetterTest {
         assertTimeoutPreemptively(Duration.ofSeconds(6), () ->
                 assertThatThrownBy(() -> getter.get(uri("/stall"), Map.of()))
                         .isInstanceOf(HttpTimeoutException.class));
+    }
+
+    @Test
+    @DisplayName("머리를 늦게 보내고 본문도 멈춘 사이트는 머리와 본문을 합친 읽기 시간 제한 안에 끝난다")
+    void lateHeadAndStalledBodyFailWithinOneReadTimeout() {
+        // given
+        long start = System.nanoTime();
+
+        // when
+        Throwable thrown = catchThrowable(() -> getter.get(uri("/late-head-stall"), Map.of()));
+        Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+        // then
+        assertThat(thrown).isInstanceOf(HttpTimeoutException.class);
+        // 머리 1.5초 + 본문 2초(제한을 따로 걸 때)인 3.5초가 아니라 제한 2초 무렵에 끝나야 한다
+        assertThat(took).isLessThan(Duration.ofMillis(3_000));
     }
 
     @Test
