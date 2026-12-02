@@ -10,6 +10,7 @@ import com.korleaguer.support.Hashes;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -22,12 +23,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -41,6 +44,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>원본 주소가 바뀌면(명단·포스팅 파일 수정) 주기 작업이 새로 받는다. 새로 받기 전까지, 또 받기에 실패해도 옛 저장본을 그대로 준다.</li>
  *   <li>받기에 실패해도 저장본을 지우지 않는다. 빠진 사진이 있으면 경고 로그를 남기고 다음 주기에 다시 받는다
  *       (원본이 실패로 답했으면 PoliteFetcher가 그 사이트를 쉬게 한 시간이 지난 뒤).</li>
+ *   <li>사람 사진이 아닌 그림(알려진 MLB 기본 그림, 여러 선수가 똑같이 받은 그림)은 저장하지 않는다. 저장본을 그대로 주고
+ *       (다시 묻기였으면 7일 뒤 또 묻는다), 저장본이 없으면 빈 값이다. MLB는 사진을 내리면(2026-12 직장폐쇄) 모든 선수
+ *       주소에서 같은 기본 그림을 준다. 그래서 모두 받은 뒤 견주고 나서 저장한다.</li>
  *   <li>주기 작업은 지금 목록에 없는 이름의 행(사진 이름을 바꾸고 남은 옛 행)을 지운다. 목록이 정상일 때만(공식 사진을 켰고 목록이
  *       비지 않았을 때) 지운다. 끄면 목록이 통째로 비므로 지우지 않는다(다시 켰을 때 받은 사진을 또 받지 않게).</li>
  *   <li>요청 예절은 PoliteFetcher(robots.txt, 사이트당 1초 간격, 실패하면 쉬기)를 따른다. 사진만 받는다(image/*, 2MB까지).
@@ -57,6 +63,15 @@ public class PhotoStore implements PhotoLoader {
 
     static final Duration RECHECK_AFTER = Duration.ofDays(7);
     static final int MAX_BYTES = 2 * 1024 * 1024;
+    /**
+     * 사람 사진이 아닌 것으로 확인한 MLB 기본 그림의 sha256(우리 주소 틀 w_360·webp로 받았을 때, 2026-12-02 확인).
+     * 직장폐쇄로 선수 사진을 내린 자리에 모든 선수에게 같은 그림으로 주는 홈플레이트 무늬와, 사진이 없는 선수에게 주는
+     * 빈 실루엣(주소의 d_people:generic… 기본값)이다. 주소 틀이 바뀌면 바이트가 달라 맞지 않지만, 여러 선수가 같은 그림을
+     * 받으면 버리는 규칙(placeholders)이 그때도 잡는다. 선수 한 명만 다시 묻는 날을 위해 둔다
+     */
+    static final Set<String> KNOWN_PLACEHOLDERS = Set.of(
+            "295deccd6447d16f44aa17104fa1162b818c4678d91a18e018cd44fc95762ac5",
+            "8ea1fb13f3140270a550f4c3a26cfac994bd95bd17fbb579510b06c30163df47");
     // webp를 먼저 달라고 한다(MLB 사진 서버는 Accept에 맞춰 형식을 고른다). avif는 오래된 사파리가 못 읽어 빼 둔다.
     private static final String ACCEPT = "image/webp,image/png;q=0.9,image/jpeg;q=0.9,image/*;q=0.8";
 
@@ -66,17 +81,26 @@ public class PhotoStore implements PhotoLoader {
     private final DataMode dataMode;
     private final Clock clock;
     private final Object lock = new Object();
+    private final Set<String> knownPlaceholders;
     private final Map<String, Photo> bundled = new ConcurrentHashMap<>();
-    /** 마지막으로 로그에 알린 빠진 사진·옛 주소 사진. 같은 상태면 주기마다 다시 경고하지 않는다(lock 안에서만 쓴다) */
-    private List<String> reportedGaps = List.of();
+    /** 마지막으로 로그에 알린 빠진 사진·옛 주소 사진·기본 그림을 받은 사진. 같은 상태면 주기마다 다시 경고하지 않는다(lock 안에서만 쓴다) */
+    private List<List<String>> reportedGaps = List.of(List.of(), List.of(), List.of());
 
+    @Autowired
     public PhotoStore(PhotoSources sources, PhotoRepository photos, @Qualifier("photoFetcher") PoliteFetcher fetcher,
                       DataMode dataMode, Clock clock) {
+        this(sources, photos, fetcher, dataMode, clock, KNOWN_PLACEHOLDERS);
+    }
+
+    /** 알려진 기본 그림 목록을 바꿔 넣는다(테스트가 MLB 그림 파일 없이 '알려진 기본 그림' 규칙을 볼 수 있게) */
+    PhotoStore(PhotoSources sources, PhotoRepository photos, PoliteFetcher fetcher, DataMode dataMode, Clock clock,
+               Set<String> knownPlaceholders) {
         this.sources = sources;
         this.photos = photos;
         this.fetcher = fetcher;
         this.dataMode = dataMode;
         this.clock = clock;
+        this.knownPlaceholders = Set.copyOf(knownPlaceholders);
     }
 
     /**
@@ -120,7 +144,10 @@ public class PhotoStore implements PhotoLoader {
         int changed = 0;
         List<String> missing = new ArrayList<>();
         List<String> stale = new ArrayList<>();
+        List<String> notPeople = new ArrayList<>();
         synchronized (lock) {
+            // 먼저 모두 받고 나서 저장한다: 같은 그림이 여러 선수에게 왔는지 보려면 이번에 받은 것을 다 봐야 한다
+            List<Received> received = new ArrayList<>();
             for (Map.Entry<String, String> entry : sources.all().entrySet()) {
                 if (PhotoSources.bundled(entry.getValue())) {
                     continue; // 우리 파일이라 받을 것도 물을 것도 없다
@@ -128,8 +155,9 @@ public class PhotoStore implements PhotoLoader {
                 Instant now = clock.instant();
                 Optional<Photo> stored = photos.findById(entry.getKey());
                 if (stored.isEmpty() || !stored.get().getSourceUrl().equals(entry.getValue())) {
-                    if (download(entry.getKey(), entry.getValue(), stored.orElse(null), now).isPresent()) {
-                        changed++;
+                    Optional<Received> fetched = download(entry.getKey(), entry.getValue(), stored.orElse(null), now);
+                    if (fetched.isPresent()) {
+                        received.add(fetched.get());
                     } else if (stored.isEmpty()) {
                         missing.add(entry.getKey()); // 화면에는 사진 대신 이름 첫 글자 원이 나간다
                     } else {
@@ -138,14 +166,33 @@ public class PhotoStore implements PhotoLoader {
                 } else {
                     sources.remember(entry.getKey(), stored.get().getSha256());
                     if (!PhotoSources.seasonFixed(entry.getKey())
-                            && !now.isBefore(stored.get().getCheckedAt().plus(RECHECK_AFTER))
-                            && recheck(stored.get(), now)) {
-                        changed++;
+                            && !now.isBefore(stored.get().getCheckedAt().plus(RECHECK_AFTER))) {
+                        recheck(stored.get(), now).ifPresent(received::add);
                     }
                 }
             }
+            Set<String> placeholders = placeholders(received);
+            for (Received r : received) {
+                if (placeholders.contains(r.sha256())) {
+                    notPeople.add(r.key());
+                    if (r.recheck()) {
+                        r.old().confirm(null, null, r.at()); // 저장본을 지키고 7일 뒤에 다시 묻는다
+                        photos.save(r.old());
+                    } else if (r.old() == null) {
+                        missing.add(r.key());
+                    } else {
+                        stale.add(r.key());
+                    }
+                    continue;
+                }
+                String before = r.old() == null ? null : r.old().getSha256();
+                Photo saved = save(r.key(), r.source(), r.old(), r.fetched(), r.at());
+                if (!r.recheck() || !saved.getSha256().equals(before)) {
+                    changed++;
+                }
+            }
             removeUnlisted();
-            reportGaps(missing, stale);
+            reportGaps(missing, stale, notPeople);
         }
         if (changed > 0) {
             log.info("photos: {} photo(s) fetched or updated", changed);
@@ -153,20 +200,26 @@ public class PhotoStore implements PhotoLoader {
         return changed;
     }
 
-    /** 빠진 사진(저장본 없음)과 옛 주소 사진(새 주소에서 못 받음)을 알린다. 지난번과 같으면 다시 경고하지 않는다 */
-    private void reportGaps(List<String> missing, List<String> stale) {
-        List<String> gaps = new ArrayList<>(missing);
-        gaps.addAll(stale);
+    /**
+     * 빠진 사진(저장본 없음), 옛 주소 사진(새 주소에서 못 받음), 사람 사진이 아닌 그림을 받은 사진을 알린다.
+     * 지난번과 같으면 다시 경고하지 않는다
+     */
+    private void reportGaps(List<String> missing, List<String> stale, List<String> notPeople) {
+        List<List<String>> gaps = List.of(List.copyOf(missing), List.copyOf(stale), List.copyOf(notPeople));
         if (gaps.equals(reportedGaps)) {
             return;
         }
-        if (gaps.isEmpty()) {
-            log.info("photos: every listed photo is stored again");
+        if (!notPeople.isEmpty()) {
+            log.warn("photos: {} came back as a placeholder, not a person (a known MLB placeholder or the same picture"
+                    + " as another player); kept the stored photo or the initials", notPeople);
+        }
+        if (missing.isEmpty() && stale.isEmpty()) {
+            log.info("photos: every listed photo is stored");
         } else {
             log.warn("photos: still missing {} (served as initials), still on the old source {} (served as the old photo);"
                     + " will retry on the next runs", missing, stale);
         }
-        reportedGaps = List.copyOf(gaps);
+        reportedGaps = gaps;
     }
 
     /** 지금 목록에 없는 이름의 행을 지운다. 목록이 비었으면(공식 사진을 껐으면) 아무것도 지우지 않는다 */
@@ -183,8 +236,8 @@ public class PhotoStore implements PhotoLoader {
         }
     }
 
-    /** 원본에서 받는다(조건 없이). 같은 사진이면 확인 시각만 바꾼다. */
-    private Optional<Photo> download(String key, String source, Photo old, Instant now) {
+    /** 원본에서 받는다(조건 없이). 저장은 refresh가 사람 사진인지 본 뒤에 한다 */
+    private Optional<Received> download(String key, String source, Photo old, Instant now) {
         if (dataMode == DataMode.SAMPLE) {
             return Optional.empty();
         }
@@ -192,11 +245,11 @@ public class PhotoStore implements PhotoLoader {
         if (fetched.isEmpty() || !fetched.get().modified() || !usable(fetched.get(), source)) {
             return Optional.empty();
         }
-        return Optional.of(save(key, source, old, fetched.get(), now));
+        return Optional.of(new Received(key, source, old, fetched.get(), now, false));
     }
 
-    /** 바뀌었는지만 묻는다. 바뀌어서 본문을 바꿨으면 true */
-    private boolean recheck(Photo photo, Instant now) {
+    /** 바뀌었는지만 묻는다. 같으면(304) 확인 시각만 바꾸고, 새 본문이 왔으면 돌려준다(저장은 refresh가 한다) */
+    private Optional<Received> recheck(Photo photo, Instant now) {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Accept", ACCEPT);
         if (photo.getEtag() != null) {
@@ -207,19 +260,59 @@ public class PhotoStore implements PhotoLoader {
         }
         Optional<PoliteFetcher.Fetched> fetched = fetcher.getItem(URI.create(photo.getSourceUrl()), headers);
         if (fetched.isEmpty()) {
-            return false; // 원본이 안 되면 저장본을 그대로 두고 다음에 다시 묻는다
+            return Optional.empty(); // 원본이 안 되면 저장본을 그대로 두고 다음에 다시 묻는다
         }
         if (!fetched.get().modified()) {
             photo.confirm(fetched.get().etag(), fetched.get().lastModified(), now);
             photos.save(photo);
-            return false;
+            return Optional.empty();
         }
         if (!usable(fetched.get(), photo.getSourceUrl())) {
-            return false;
+            return Optional.empty();
         }
-        String before = photo.getSha256();
-        save(photo.getPhotoKey(), photo.getSourceUrl(), photo, fetched.get(), now);
-        return !before.equals(photo.getSha256());
+        return Optional.of(new Received(photo.getPhotoKey(), photo.getSourceUrl(), photo, fetched.get(), now, true));
+    }
+
+    /**
+     * 사람 사진이 아닌 그림의 해시. 알려진 MLB 기본 그림과, MLB 사진 가운데 두 선수 이상이 똑같이 가진 그림이다
+     * (이번에 받은 것과 저장본을 함께 본다). 선수 사진은 사람마다 다르므로, 같은 그림이 여러 선수에게 오면
+     * 사진을 내린 자리에 MLB가 넣은 기본 그림이다. MLB 사진(mlb-{선수 번호})만 견준다: 이름 하나가 선수 한 명이다
+     * (KBO 시즌 사진은 같은 선수의 다른 시즌이 같은 사진일 수 있다)
+     */
+    private Set<String> placeholders(List<Received> received) {
+        Set<String> result = new HashSet<>(knownPlaceholders);
+        if (received.stream().noneMatch(r -> mlbPhoto(r.key()))) {
+            return result;
+        }
+        Map<String, Set<String>> owners = new HashMap<>();
+        for (Object[] row : photos.findAllHashes()) {
+            if (mlbPhoto((String) row[0])) {
+                owners.computeIfAbsent((String) row[1], sha -> new HashSet<>()).add((String) row[0]);
+            }
+        }
+        for (Received r : received) {
+            if (mlbPhoto(r.key())) {
+                owners.computeIfAbsent(r.sha256(), sha -> new HashSet<>()).add(r.key());
+            }
+        }
+        owners.forEach((sha, keys) -> {
+            if (keys.size() > 1) {
+                result.add(sha);
+            }
+        });
+        return result;
+    }
+
+    private static boolean mlbPhoto(String key) {
+        return key.startsWith("mlb-");
+    }
+
+    /** 원본에서 받았지만 아직 저장하지 않은 사진. recheck면 같은 주소의 저장본(old)이 바뀌었는지 물은 결과다 */
+    private record Received(String key, String source, Photo old, PoliteFetcher.Fetched fetched, Instant at,
+                            boolean recheck) {
+        String sha256() {
+            return Hashes.sha256(fetched.body());
+        }
     }
 
     private Photo save(String key, String source, Photo old, PoliteFetcher.Fetched fetched, Instant now) {
