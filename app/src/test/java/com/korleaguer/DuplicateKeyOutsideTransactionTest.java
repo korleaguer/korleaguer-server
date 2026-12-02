@@ -12,6 +12,7 @@ import com.korleaguer.ingest.NewsScheduler;
 import com.korleaguer.ingest.PhotoScheduler;
 import com.korleaguer.ingest.PhotoStore;
 import com.korleaguer.ingest.StartupIngest;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -65,11 +66,14 @@ class DuplicateKeyOutsideTransactionTest {
 
     @ParameterizedTest(name = "{0}.{1}")
     @MethodSource("pathsToDuplicateKeyCatches")
+    @DisplayName("같은 행을 동시에 저장할 때 키 중복 오류를 잡고 넘어가는 곳과 거기까지 부르는 경로에는 트랜잭션이 걸리지 않는다")
     void runsWithoutAnOuterTransaction(Class<?> type, String name) {
+        // when
         List<Method> methods = Arrays.stream(type.getDeclaredMethods())
                 .filter(m -> m.getName().equals(name) && Modifier.isPublic(m.getModifiers()) && !m.isSynthetic())
                 .toList();
 
+        // then
         assertThat(methods).as("%s.%s (renamed? update this list)", type.getSimpleName(), name).isNotEmpty();
         for (Method method : methods) {
             assertThat(TRANSACTIONS.getTransactionAttribute(method, type))
