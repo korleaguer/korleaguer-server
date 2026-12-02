@@ -228,6 +228,20 @@ class GameBuzzRulesTest {
     }
 
     @Test
+    @DisplayName("도루도 한 개에 1점으로 세어 시즌 최고 경기 점수에 넣는다")
+    void stolenBasesCountTowardTheSeasonBestScore() {
+        // given
+        // 루타 4 + 타점 1 + 도루 1 = 6점. 도루를 세지 않으면 5점이라 시즌 최고가 아니다
+        GameBuzzRules.Game withSteal = GameLine.atBats(4).hits(3).rbi(1).stolenBases(1).totalBases(4).build();
+
+        // when
+        Optional<GameBuzz> buzz = find(season(10, withSteal), false, false);
+
+        // then
+        assertThat(buzz).get().extracting(GameBuzz::kind).isEqualTo(GameBuzz.Kind.SEASON_BEST);
+    }
+
+    @Test
     @DisplayName("첫 홈런도 연속 안타도 시즌 최고도 아닌 날은 화제 문구가 없다")
     void ordinaryDayHasNoBuzz() {
         // given
