@@ -163,7 +163,9 @@ public class NewsEnricher {
             article.retitle(page.betterTitle(article.getTitle()));
             return Outcome.DONE;
         } catch (RuntimeException e) {
-            log.warn("news: could not read the page {}: {}", article.getUrl(), e.getMessage());
+            // 연결 실패와 HTTP 상태는 위에서 상태 번호로 끝난다. 여기 오는 것은 저장된 주소나 받은 페이지를
+            // 다루는 우리 코드의 실패라 고칠 줄을 찾게 스택 트레이스를 남긴다
+            log.warn("news: could not read the page {}", article.getUrl(), e);
             article.enrichFailed(now);
             return Outcome.FAILED;
         }
@@ -297,7 +299,9 @@ public class NewsEnricher {
             log.warn("news: summary service failed for {}: {}", article.getUrl(), e.getMessage());
             return Outcome.WAIT;
         } catch (RuntimeException e) {
-            log.warn("news: could not summarize {}: {}", article.getUrl(), e.getMessage());
+            // 요약 서비스의 실패는 위에서 잡았다. 여기 오는 것은 페이지나 답을 다루는 우리 코드의 실패라
+            // 고칠 줄을 찾게 스택 트레이스를 남긴다
+            log.warn("news: could not summarize {}", article.getUrl(), e);
             article.enrichFailed(now);
             return Outcome.FAILED;
         }
