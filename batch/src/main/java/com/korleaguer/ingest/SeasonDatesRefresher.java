@@ -96,8 +96,10 @@ public class SeasonDatesRefresher {
             log.warn("[mlb] season {} dates failed, will retry next ingest ({})", target, e.getMessage());
             return "시즌 날짜 실패 " + target;
         }
+        boolean saved = season != null && writer.saveSeasonDates(target, season, now);
+        // 저장한 뒤에 적는다(저장이 실패하면 다음 실행에서 다시 묻는다)
         asks.markAsked(MlbAsk.Subject.SEASON_DATES, String.valueOf(target), now);
-        if (season != null && writer.saveSeasonDates(target, season, now)) {
+        if (saved) {
             if (target == year) {
                 // 새 개막일을 바로 쓰도록 기억한 시즌을 버린다(내년 날짜는 지금 시즌을 바꾸지 못한다).
                 currentSeason.forget();

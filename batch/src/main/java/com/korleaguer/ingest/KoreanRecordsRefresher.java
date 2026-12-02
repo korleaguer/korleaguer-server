@@ -103,8 +103,9 @@ public class KoreanRecordsRefresher {
             try {
                 Map<Integer, KoreanMlbSeason.Counts> counts = seasonCounts(
                         yearByYear.get(target.mlbId(), MlbClient.Group.of(target.role())), target.role());
-                asks.markAsked(MlbAsk.Subject.KOREAN_RECORDS, target.askKey(), now);
                 writer.save(target.mlbId(), PlayerSeasonMetric.Group.of(target.role()), counts, now);
+                // 저장한 뒤에 적는다. 저장이 실패했는데 '답을 받음'만 남으면 명단 밖 선수를 다시는 묻지 않게 된다
+                asks.markAsked(MlbAsk.Subject.KOREAN_RECORDS, target.askKey(), now);
                 done++;
             } catch (MlbBlockedException e) {
                 throw e;
