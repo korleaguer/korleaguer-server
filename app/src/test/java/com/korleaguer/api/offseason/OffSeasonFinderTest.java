@@ -74,6 +74,7 @@ class OffSeasonFinderTest {
     @DisplayName("우리 선수 구단이 이번 주에 경기했으면 비시즌이 아니다")
     void ourTeamsPlayedThisWeekSoInSeason() {
         // given
+        assertNoSampleGamesBeforeNov11();
         ourGame(NOV_11.minus(Duration.ofDays(3)));
 
         // when // then
@@ -89,6 +90,7 @@ class OffSeasonFinderTest {
     @DisplayName("7일 전에 시작한 경기까지 시즌 중으로 보고, 그보다 이른 경기와 아직 시작하지 않은 경기는 보지 않는다")
     void onlyGamesStartedWithinTheLastSevenDaysCount(String label, Duration before, boolean inSeason) {
         // given
+        assertNoSampleGamesBeforeNov11();
         ourGame(NOV_11.minus(before));
 
         // when // then
@@ -167,6 +169,14 @@ class OffSeasonFinderTest {
         // when // then
         // 개막일(미국 날짜)이 되면 지금 시즌이 2027로 넘어가고 정규시즌 기간이라, 첫 경기 전이어도 시즌 중이다
         assertThat(finderAt(openingDay).find(roster(1L), openingDay)).isNull();
+    }
+
+    /**
+     * 전제: 공용 DB의 샘플 경기가 11/11 앞 일주일에 없다. 샘플에 그 무렵 경기가 생기면 이 테스트가 넣은 경기가 없어도 시즌 중이라
+     * '이번 주에 경기했으면 시즌 중'을 확인하지 못하고 통과한다.
+     */
+    private void assertNoSampleGamesBeforeNov11() {
+        assertThat(finderAt(NOV_11).inSeason(NOV_11)).isFalse();
     }
 
     /** 지금 시즌을 운영처럼 now와 저장된 개막일로 정하는 OffSeasonFinder */
