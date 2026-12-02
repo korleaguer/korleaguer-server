@@ -1,5 +1,7 @@
 package com.korleaguer.ingest;
 
+import com.korleaguer.domain.IngestLog;
+import com.korleaguer.domain.IngestStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -70,9 +73,11 @@ class CatchUpStepOrderTest {
     @DisplayName("경기 갱신과 앞 일정 보기를 켠 따라잡기는 열세 단계를 정해진 순서로 한 번씩 돈다")
     void catchUpRunsEveryStepInOrder() {
         // when
-        ingestService.catchUp(true, true);
+        IngestLog log = ingestService.catchUp(true, true);
 
         // then
+        // 앞 단계가 예외를 던지면 남은 단계를 건너뛰므로, 순서보다 먼저 실행이 성공했는지 본다
+        assertThat(log.getStatus()).as(log.getMessage()).isEqualTo(IngestStatus.SUCCESS);
         InOrder order = inOrder(seasonDates, playerRefresher, gameIngest, gameDetails, highlightTitles, seasonMetrics,
                 leaguePositions, koreanRecords, leagueAverages);
         order.verify(seasonDates).refresh();
@@ -94,9 +99,10 @@ class CatchUpStepOrderTest {
     @DisplayName("경기 갱신과 앞 일정 보기를 끈 따라잡기는 그 네 단계만 빼고 같은 순서로 돈다")
     void plainCatchUpSkipsGamesAndLookAhead() {
         // when
-        ingestService.catchUp(false, false);
+        IngestLog log = ingestService.catchUp(false, false);
 
         // then
+        assertThat(log.getStatus()).as(log.getMessage()).isEqualTo(IngestStatus.SUCCESS);
         InOrder order = inOrder(seasonDates, playerRefresher, gameIngest, gameDetails, highlightTitles, seasonMetrics,
                 leaguePositions, koreanRecords, leagueAverages);
         order.verify(seasonDates).refresh();
