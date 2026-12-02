@@ -12,6 +12,8 @@ import com.korleaguer.domain.LeagueAverage;
 import com.korleaguer.domain.LeagueAverageRepository;
 import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.MinorSeasonLevel;
+import com.korleaguer.domain.MlbAsk;
+import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.support.CommittedDbTest;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.AfterEach;
@@ -40,7 +42,9 @@ import static org.mockito.Mockito.when;
  * 리그 평균은 실제 DB에 저장하고 DB에서 다시 읽어 본다(저장을 되돌리지 않는다). MLB는 가짜다.
  * 우리 기록이 있는 시즌·단계(경기 기록·마이너 기록 조회)와 지금 시즌은 mock으로 준다. 조건 없이 모두 읽는 조회라 mock이 조건을
  * 가리지 않고, 함께 쓰는 DB에는 샘플 수집이 남긴 기록이 있어 실제로 읽으면 받을 조합이 테스트마다 달라진다.
- * 함께 쓰는 DB에서 이 클래스가 쓰는 시즌(2026·2027) 줄만 앞뒤로 지운다.
+ * 리그 평균 표는 샘플 수집이 줄을 넣지 않아 테스트 앞뒤로 통째로 비운다. 물은 기록(mlb_ask)은 샘플 수집도 줄을 넣으므로
+ * 리그 평균의 두 표시(빈 값, 실패)만 앞뒤로 지운다. 샘플 수집이 적은 '2026 MLB'·'2026 AAA' 빈 값 표시도 이 클래스가 쓰는 열쇠라
+ * 지운다(남기면 같은 날 묻지 않아 테스트가 시작부터 어긋난다). 지워도 다른 클래스는 다음 수집에서 다시 물을 뿐이다.
  */
 @CommittedDbTest
 class LeagueAverageRefresherTest {
@@ -64,20 +68,31 @@ class LeagueAverageRefresherTest {
     @Autowired
     private LeagueAverageRepository averages;
 
+    @Autowired
+    private MlbAskRepository asks;
+
     @BeforeEach
     void setUp() {
-        averages.deleteAll(stored());
+        clearStored();
         when(currentSeason.current()).thenReturn(2026);
         // 메이저 기록은 2026, 마이너는 2026 트리플A·더블A
         when(appearances.findSeasons()).thenReturn(List.of(2026));
         when(minorGameLogs.findSeasonLevels()).thenReturn(List.of(new MinorSeasonLevel(2026, 2026, "AAA"),
                 new MinorSeasonLevel(2026, 2026, "AA")));
-        refresher = new LeagueAverageRefresher(client(), averages, appearances, minorGameLogs, currentSeason, clock);
+        refresher = new LeagueAverageRefresher(client(), averages, appearances, minorGameLogs, currentSeason, asks, clock);
     }
 
     @AfterEach
     void tearDown() {
-        averages.deleteAll(stored());
+        clearStored();
+    }
+
+    private void clearStored() {
+        averages.deleteAllInBatch();
+        asks.deleteAll(asks.findAll().stream()
+                .filter(ask -> ask.getSubject() == MlbAsk.Subject.LEAGUE_AVERAGE_EMPTY
+                        || ask.getSubject() == MlbAsk.Subject.LEAGUE_AVERAGE_FAILED)
+                .toList());
     }
 
     @Test
@@ -270,6 +285,27 @@ class LeagueAverageRefresherTest {
     }
 
     @Test
+    @DisplayName("빈 합계를 받은 날과 실패한 뒤 쉬는 동안은 앱을 다시 띄워도 다시 묻지 않는다")
+    void emptyAndFailedCombinationsAreNotAskedAgainAfterRestart() {
+        // given
+        // 더블A는 합계가 비어 오고, 트리플A는 실패한다
+        empty.add("2026 12");
+        failing.add("2026 11 hitting");
+        refresher.refresh(false);
+        // 앱을 다시 띄운 상황: 수집기를 새로 만든다. 같은 날, 쉬는 시간(RETRY_AFTER) 안이다
+        LeagueAverageRefresher restarted = new LeagueAverageRefresher(client(), averages, appearances, minorGameLogs,
+                currentSeason, asks, clock);
+        empty.clear();
+        failing.clear();
+        asked.clear();
+        clock.advance(Duration.ofMinutes(12));
+
+        // when // then
+        assertThat(restarted.refresh(false)).isEmpty();
+        assertThat(asked).isEmpty();
+    }
+
+    @Test
     @DisplayName("다시 받다 실패하면 저장된 평균을 그대로 둔다")
     void failedRefreshKeepsTheStoredRow() {
         // given
@@ -334,7 +370,7 @@ class LeagueAverageRefresherTest {
         // given
         // 샘플 클라이언트는 팀 합계를 주지 않는다. 저장하지 않으므로 화면 계산은 표준값을 쓴다(샘플 모드의 테스트 기대값이 그대로다)
         SampleMlbClient sample = new SampleMlbClient(SampleMlbClient.Data.empty());
-        refresher = new LeagueAverageRefresher(sample, averages, appearances, minorGameLogs, currentSeason, clock);
+        refresher = new LeagueAverageRefresher(sample, averages, appearances, minorGameLogs, currentSeason, asks, clock);
 
         // when // then
         assertThat(refresher.refresh(true)).isEmpty();

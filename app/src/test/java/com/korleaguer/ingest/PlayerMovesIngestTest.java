@@ -2,21 +2,24 @@ package com.korleaguer.ingest;
 
 import com.korleaguer.client.MlbTransaction;
 import com.korleaguer.client.SampleMlbClient;
+import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.domain.IngestLog;
 import com.korleaguer.domain.Level;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerMove;
 import com.korleaguer.domain.PlayerMoveRepository;
 import com.korleaguer.domain.PlayerRepository;
+import com.korleaguer.support.FreshStart;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,14 +34,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 샘플 모드 수집이 MLB 단계·이동 기록을 저장하는지, 하루 한 번만 묻는지, 같은 줄을 다시 받아도 늘지 않는지(upsert) 확인한다.
  * 앱이 뜰 때(2026-11-01) 따라잡기 수집이 한 번 돈다.
  * <p>
- * 테스트마다 빈 DB에서 앱을 새로 띄운다. 수집기는 '오늘 이미 물었다'를 DB뿐 아니라 메모리에도 들고 있어(시즌 날짜,
- * 한국인 역대 기록, 앞 일정, 리그 평균) 표만 비워서는 막 뜬 앱으로 돌아가지 않는다. DB 주소에 DB_CLOSE_DELAY를 두지 않아
- * 앱이 닫히면 DB도 함께 사라진다.
+ * 테스트마다 앱은 그대로 두고 표를 비운 뒤 앱이 뜰 때의 수집을 다시 돌려 막 뜬 앱과 같은 상태에서 시작한다(FreshStart).
+ * 수집기의 '오늘 이미 물었다'가 DB(mlb_ask)에 있어 표만 비우면 된다(이슈 #460).
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:moves-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
+        "spring.datasource.url=jdbc:h2:mem:moves-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class PlayerMovesIngestTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
@@ -57,6 +58,15 @@ class PlayerMovesIngestTest {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private StartupIngest startup;
+
+    @Autowired
+    private ResponseCaches responseCaches;
 
     /** 이동 기록 설명 글 뒤에 글자를 붙일 수 있는 샘플 클라이언트(MLB가 같은 번호의 줄을 고쳐 준 상황) */
     static class EditableMlbClient extends SampleMlbClient {
@@ -90,6 +100,12 @@ class PlayerMovesIngestTest {
         EditableMlbClient editableMlbClient(JsonMapper jsonMapper) {
             return new EditableMlbClient(jsonMapper);
         }
+    }
+
+    @BeforeEach
+    void startFresh() {
+        client.suffix = "";
+        FreshStart.reset(jdbc, clock, START, responseCaches, startup);
     }
 
     @Test

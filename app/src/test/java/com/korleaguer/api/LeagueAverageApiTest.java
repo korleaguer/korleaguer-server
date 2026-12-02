@@ -12,16 +12,19 @@ import com.korleaguer.domain.IngestLog;
 import com.korleaguer.domain.LeagueAverage;
 import com.korleaguer.domain.LeagueAverageRepository;
 import com.korleaguer.ingest.IngestService;
+import com.korleaguer.ingest.StartupIngest;
+import com.korleaguer.support.FreshStart;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
@@ -41,13 +44,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 리그 평균을 수집이 받아 DB에 두고 화면용 API는 DB만 읽는다(이슈 #233). 샘플 데이터에 팀 합계(teams/stats)만 더한 가짜
  * 클라이언트로 앱 전체를 띄워 확인한다. 지금은 2026-11-01(비시즌).
  * 샘플 클라이언트는 팀 합계를 주지 않아 다른 테스트에서는 줄이 생기지 않고 화면 계산은 표준값을 쓴다.
- * 테스트마다 빈 DB에서 앱을 새로 띄우고, 팀 합계 요청 수도 그 앱의 클라이언트가 처음부터 센다(까닭은 PlayerMovesIngestTest 주석).
+ * 테스트마다 팀 합계 요청 수를 0으로 되돌리고 표를 비운 뒤 앱이 뜰 때의 수집을 다시 돌려 막 뜬 앱과 같은 상태에서 시작한다(FreshStart).
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:league-average-api-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
+        "spring.datasource.url=jdbc:h2:mem:league-average-api-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class LeagueAverageApiTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
@@ -72,6 +74,12 @@ class LeagueAverageApiTest {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private StartupIngest startup;
 
     @Autowired
     private ResponseCaches responseCaches;
@@ -108,6 +116,12 @@ class LeagueAverageApiTest {
         TeamTotalsClient withTeamTotals(JsonMapper jsonMapper) {
             return new TeamTotalsClient(jsonMapper);
         }
+    }
+
+    @BeforeEach
+    void startFresh() {
+        client.totalsCalls.set(0);
+        FreshStart.reset(jdbc, clock, START, responseCaches, startup);
     }
 
     @Test
