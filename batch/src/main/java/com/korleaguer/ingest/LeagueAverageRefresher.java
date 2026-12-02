@@ -13,6 +13,8 @@ import com.korleaguer.domain.LeagueAverage;
 import com.korleaguer.domain.LeagueAverageRepository;
 import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.MinorSeasonLevel;
+import com.korleaguer.domain.MlbAsk;
+import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.support.Woba;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +23,6 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -30,7 +31,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 리그 단계별 한 시즌 평균(리그 wOBA·타석당 득점·평균자책점)을 받아 league_average에 저장한다(이슈 #233).
@@ -43,9 +43,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *       지난 시즌 줄과 비시즌의 지금 시즌 줄은 한 번 받으면 다시 받지 않는다(끝난 시즌 값은 바뀌지 않는다).</li>
  *   <li>조합 하나에 MLB 요청 2번(teams/stats 타격·투구 합계). 한 번 실행은 많아야 받을 조합 수 × 2번이다.</li>
  *   <li>값이 안 나오는 응답(타석이나 아웃이 0: 개막 전, 샘플 모드)은 저장하지 않고 그날(UTC)은 다시 묻지 않는다.
- *       그날 물었다는 것은 앱이 떠 있는 동안만 기억한다(다시 띄우면 한 번 더 묻는다).</li>
+ *       물은 날은 mlb_ask(LEAGUE_AVERAGE_EMPTY)에 적어 서버를 다시 띄워도 이어진다.</li>
  *   <li>403/429면 그대로 던져 그 실행을 멈춘다. 다른 오류는 그 조합만 건너뛰고(있던 줄은 그대로 둔다) RETRY_AFTER 뒤에 다시 묻는다
- *       (계속 실패하는 조합을 수집 때마다 다시 묻지 않게. 앱이 떠 있는 동안만 기억한다).</li>
+ *       (계속 실패하는 조합을 수집 때마다 다시 묻지 않게. 실패한 시각은 mlb_ask(LEAGUE_AVERAGE_FAILED)에 적는다).</li>
  * </ul>
  */
 @Component
@@ -61,6 +61,11 @@ public class LeagueAverageRefresher {
 
     /** 리그 평균 한 줄의 자리 */
     record Key(int season, String level) {
+
+        /** mlb_ask에 적는 열쇠: '시즌 단계' */
+        String askKey() {
+            return season + " " + level;
+        }
     }
 
     private final MlbClient client;
@@ -68,19 +73,18 @@ public class LeagueAverageRefresher {
     private final AppearanceRepository appearances;
     private final MinorGameLogRepository minorGameLogs;
     private final CurrentSeason currentSeason;
+    private final MlbAskRepository asks;
     private final Clock clock;
-    // 값이 안 나온 조합 → 물은 날(UTC 날짜). 같은 날 다시 묻지 않으려고 둔다. 앱이 떠 있는 동안만 기억한다.
-    private final Map<Key, LocalDate> emptyOn = new ConcurrentHashMap<>();
-    // 받다 실패한 조합 → 실패한 시각. RETRY_AFTER 동안 다시 묻지 않으려고 둔다. 앱이 떠 있는 동안만 기억한다.
-    private final Map<Key, Instant> failedAt = new ConcurrentHashMap<>();
 
     public LeagueAverageRefresher(MlbClient client, LeagueAverageRepository averages, AppearanceRepository appearances,
-                                  MinorGameLogRepository minorGameLogs, CurrentSeason currentSeason, Clock clock) {
+                                  MinorGameLogRepository minorGameLogs, CurrentSeason currentSeason,
+                                  MlbAskRepository asks, Clock clock) {
         this.client = client;
         this.averages = averages;
         this.appearances = appearances;
         this.minorGameLogs = minorGameLogs;
         this.currentSeason = currentSeason;
+        this.asks = asks;
         this.clock = clock;
     }
 
@@ -94,8 +98,7 @@ public class LeagueAverageRefresher {
     public String refresh(boolean inSeason) {
         int season = currentSeason.current();
         Instant now = clock.instant();
-        LocalDate utcToday = UtcDay.of(now);
-        Instant startOfDay = UtcDay.start(utcToday);
+        Instant startOfDay = UtcDay.startOf(now);
         Map<Key, LeagueAverage> saved = new HashMap<>();
         for (LeagueAverage row : averages.findAll()) {
             saved.put(new Key(row.getSeason(), row.getLevel()), row);
@@ -106,10 +109,10 @@ public class LeagueAverageRefresher {
             LeagueAverage row = saved.get(key);
             boolean due = row == null
                     || (key.season() == season && inSeason && row.getFetchedAt().isBefore(startOfDay));
-            if (!due || utcToday.equals(emptyOn.get(key))) {
+            if (!due || asks.askedSince(MlbAsk.Subject.LEAGUE_AVERAGE_EMPTY, key.askKey(), startOfDay)) {
                 continue;
             }
-            Instant lastFailure = failedAt.get(key);
+            Instant lastFailure = asks.lastAsked(MlbAsk.Subject.LEAGUE_AVERAGE_FAILED, key.askKey()).orElse(null);
             if (lastFailure != null && now.isBefore(lastFailure.plus(RETRY_AFTER))) {
                 continue;
             }
@@ -119,7 +122,7 @@ public class LeagueAverageRefresher {
                         client.getTeamSeasonTotals(sportId, MlbClient.Group.HITTING, key.season()),
                         client.getTeamSeasonTotals(sportId, MlbClient.Group.PITCHING, key.season()));
                 if (values == null) {
-                    emptyOn.put(key, utcToday);
+                    asks.markAsked(MlbAsk.Subject.LEAGUE_AVERAGE_EMPTY, key.askKey(), now);
                     log.info("[mlb] league average {} {}: no totals yet, will ask again tomorrow", key.level(),
                             key.season());
                     continue;
@@ -127,14 +130,13 @@ public class LeagueAverageRefresher {
                 LeagueAverage target = row != null ? row : new LeagueAverage(key.season(), key.level());
                 target.update(values, now);
                 averages.save(target);
-                failedAt.remove(key);
                 done++;
             } catch (MlbBlockedException e) {
                 throw e;
             } catch (MlbApiException e) {
                 log.warn("[mlb] league average {} {} failed, will retry in {} ({})", key.level(), key.season(),
                         RETRY_AFTER, e.getMessage());
-                failedAt.put(key, now);
+                asks.markAsked(MlbAsk.Subject.LEAGUE_AVERAGE_FAILED, key.askKey(), now);
                 failed++;
             }
         }

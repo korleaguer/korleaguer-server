@@ -11,6 +11,8 @@ import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.AppearanceRepository;
 import com.korleaguer.domain.Game;
 import com.korleaguer.domain.GameRepository;
+import com.korleaguer.domain.MlbAsk;
+import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.SeasonType;
@@ -51,7 +53,8 @@ import java.util.stream.Stream;
  *   <li>선발·교체: 박스스코어를 받는 경기는 그때 같이 채우고, 지난 경기는 fillLineups로 조금씩 채운다.</li>
  *   <li>경기 상세(타석별 기록·하이라이트): 박스스코어를 받는 경기는 그때 같이 받는다(GameDetailIngest.refresh).
  *       지난 경기는 GameDetailIngest.fill이 조금씩 채운다.</li>
- *   <li>앞 일정 보기(비시즌): 하루 한 번 앞으로 7일 일정만 받아 저장한다(포스트시즌 경기가 잡혔는지 보려고).</li>
+ *   <li>앞 일정 보기(비시즌): 하루 한 번 앞으로 7일 일정만 받아 저장한다(포스트시즌 경기가 잡혔는지 보려고).
+ *       받은 날은 mlb_ask(LOOK_AHEAD)에 적어 서버를 다시 띄워도 그날 다시 받지 않는다.</li>
  * </ul>
  * 403/429(MlbBlockedException)는 그대로 던져 그 실행을 멈추게 한다. 다른 오류는 그 건만 건너뛴다.
  */
@@ -73,13 +76,13 @@ public class GameIngest {
     private final AppearanceRepository appearances;
     private final GameDetailIngest gameDetails;
     private final TrackedTeamGames trackedTeams;
+    private final MlbAskRepository asks;
     private final Clock clock;
-    // 앞 일정을 마지막으로 받은 날(UTC 날짜). 앱이 떠 있는 동안만 기억한다.
-    private volatile LocalDate lookedAheadOn;
 
     public GameIngest(MlbClient client, GameWriter writer, PlayerRepository players,
                       AffiliationRepository affiliations, GameRepository games, AppearanceRepository appearances,
-                      GameDetailIngest gameDetails, TrackedTeamGames trackedTeams, Clock clock) {
+                      GameDetailIngest gameDetails, TrackedTeamGames trackedTeams, MlbAskRepository asks,
+                      Clock clock) {
         this.client = client;
         this.writer = writer;
         this.players = players;
@@ -88,6 +91,7 @@ public class GameIngest {
         this.appearances = appearances;
         this.gameDetails = gameDetails;
         this.trackedTeams = trackedTeams;
+        this.asks = asks;
         this.clock = clock;
     }
 
@@ -258,8 +262,7 @@ public class GameIngest {
      */
     public String lookAhead() {
         Instant now = clock.instant();
-        LocalDate utcToday = UtcDay.of(now);
-        if (utcToday.equals(lookedAheadOn)) {
+        if (asks.askedSince(MlbAsk.Subject.LOOK_AHEAD, "", UtcDay.startOf(now))) {
             return "";
         }
         List<Long> teamIds = trackedTeams.teamIds();
@@ -268,7 +271,7 @@ public class GameIngest {
         }
         LocalDate today = usDate(now);
         List<Long> saved = writer.saveGames(client.getSchedule(teamIds, today, today.plusDays(LOOK_AHEAD_DAYS)), now);
-        lookedAheadOn = utcToday;
+        asks.markAsked(MlbAsk.Subject.LOOK_AHEAD, "", now);
         return "앞으로 " + LOOK_AHEAD_DAYS + "일 경기 " + (saved.isEmpty() ? "없음" : saved.size() + "개");
     }
 

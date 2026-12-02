@@ -4,20 +4,23 @@ import com.korleaguer.api.screen.BaseballQueryService;
 import com.korleaguer.api.season.SeasonReport;
 import com.korleaguer.api.season.SeasonTier;
 import com.korleaguer.client.MlbClient;
+import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.domain.IngestLog;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.PlayerSeasonMetric;
 import com.korleaguer.domain.PlayerSeasonMetricRepository;
+import com.korleaguer.support.FreshStart;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Duration;
@@ -30,12 +33,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 비시즌 따라잡기(lookAhead)가 시즌 성적표용 시즌 합계·고급 지표를 받는지, 하루 한 번만 묻는지 확인한다(샘플 모드).
  * 앱이 뜰 때의 따라잡기(lookAhead 없음)는 받지 않는다.
- * 테스트마다 빈 DB에서 앱을 새로 띄운다(까닭은 PlayerMovesIngestTest 주석). 비시즌 따라잡기가 먼저 필요한 테스트는 그 안에서 부른다.
+ * 테스트마다 표를 비우고 앱이 뜰 때의 수집을 다시 돌려 막 뜬 앱과 같은 상태에서 시작한다(FreshStart).
+ * 비시즌 따라잡기가 먼저 필요한 테스트는 그 안에서 부른다.
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:season-metric-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
+        "spring.datasource.url=jdbc:h2:mem:season-metric-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class SeasonMetricIngestTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
@@ -56,6 +59,15 @@ class SeasonMetricIngestTest {
     private MutableClock clock;
 
     @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private StartupIngest startup;
+
+    @Autowired
+    private ResponseCaches responseCaches;
+
+    @Autowired
     private BaseballQueryService queryService;
 
     @TestConfiguration
@@ -66,6 +78,11 @@ class SeasonMetricIngestTest {
         MutableClock mutableClock() {
             return new MutableClock(START);
         }
+    }
+
+    @BeforeEach
+    void startFresh() {
+        FreshStart.reset(jdbc, clock, START, responseCaches, startup);
     }
 
     @Test

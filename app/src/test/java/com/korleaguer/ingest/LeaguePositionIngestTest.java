@@ -1,6 +1,7 @@
 package com.korleaguer.ingest;
 
 import com.korleaguer.client.MlbClient;
+import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.domain.IngestLog;
 import com.korleaguer.domain.PlayerCareerSeason;
 import com.korleaguer.domain.PlayerCareerSeasonRepository;
@@ -8,15 +9,17 @@ import com.korleaguer.domain.PlayerLeaguePosition;
 import com.korleaguer.domain.PlayerLeaguePositionRepository;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.PlayerSeasonMetric;
+import com.korleaguer.support.FreshStart;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Duration;
@@ -29,12 +32,11 @@ import static org.assertj.core.api.Assertions.offset;
 /**
  * 따라잡기가 하루 한 번 MLB 안 위치와 시즌별 기록을 받는지 확인한다(샘플 모드, 이슈 #133).
  * 샘플 리그는 우리 선수의 2026 MLB 값과 지어낸 선수 240명씩이라 위치는 실제와 조금 다르다(실제 값은 LeaguePositionsTest 주석).
- * 테스트마다 빈 DB에서 앱을 새로 띄운다(까닭은 PlayerMovesIngestTest 주석).
+ * 테스트마다 표를 비우고 앱이 뜰 때의 수집을 다시 돌려 막 뜬 앱과 같은 상태에서 시작한다(FreshStart).
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:league-position-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE")
+        "spring.datasource.url=jdbc:h2:mem:league-position-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class LeaguePositionIngestTest {
 
     private static final Instant START = Instant.parse("2026-11-01T11:00:00Z");
@@ -60,6 +62,15 @@ class LeaguePositionIngestTest {
     @Autowired
     private MutableClock clock;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private StartupIngest startup;
+
+    @Autowired
+    private ResponseCaches responseCaches;
+
     @TestConfiguration
     static class Scenario {
 
@@ -68,6 +79,11 @@ class LeaguePositionIngestTest {
         MutableClock mutableClock() {
             return new MutableClock(START);
         }
+    }
+
+    @BeforeEach
+    void startFresh() {
+        FreshStart.reset(jdbc, clock, START, responseCaches, startup);
     }
 
     @Test
