@@ -14,7 +14,8 @@ import java.time.Duration;
 /**
  * 경기 상세의 공 하나 영상(Baseball Savant). 뉴스 수집과 따로 PoliteFetcher를 둔다:
  * PoliteFetcher는 한 번에 하나씩만 받아서, 뉴스를 받는 동안 사용자 요청이 기다리지 않게 한다.
- * 영상 페이지는 크지 않아(90KB 안팎) 본문을 512KB까지만 받는다. 연결 3초·읽기 5초(사람이 기다리는 요청이라 짧게).
+ * 영상 페이지는 크지 않아(90KB 안팎) 본문을 512KB까지만 받는다. 사람이 기다리는 요청이라 짧게,
+ * 연결은 3초 안에 맺고 요청 하나는 연결부터 본문을 다 읽을 때까지 5초 안에 끝낸다.
  */
 @Configuration
 public class VideoConfig {
