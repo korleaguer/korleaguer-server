@@ -9,6 +9,8 @@ import com.korleaguer.client.MlbSeasonSplit;
 import com.korleaguer.config.KoreanMlbProperties;
 import com.korleaguer.domain.KoreanMlbSeason;
 import com.korleaguer.domain.KoreanMlbSeasonRepository;
+import com.korleaguer.domain.MlbAsk;
+import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.PlayerSeasonMetric;
@@ -19,14 +21,12 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 한국인 메이저리거 역대 기록(기록 탭, 이슈 #177)에 쓰는 시즌별 개수 기록을 받는다. 따라잡기(IngestService.catchUp)의 맨 뒤 단계다.
@@ -34,9 +34,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>대상: 지금 명단(baseball.yml) 중 MLB 번호가 있는 선수 + korean-mlb.yml의 명단 밖 선수(은퇴·국내 복귀). 번호가 겹치면 한 번만.</li>
  *   <li>명단 선수는 하루(UTC 날짜)에 한 번 yearByYear 1번(지금 시즌 기록이 바뀐다). 명단 밖 선수는 저장한 줄이 없을 때만
  *       (처음 한 번. 지난 기록은 바뀌지 않는다). 같은 수집 실행에서 다른 갱신이 이미 받은 응답이 있으면 그것을 쓴다(SharedYearByYear).</li>
- *   <li>이미 물었던 선수는 결과(실패·빈 기록 포함)와 상관없이 다시 묻지 않는다: 명단 선수는 그날, 명단 밖 선수는 서버가 켜져 있는 동안
- *       (12분마다 같은 요청을 되풀이하지 않게. MLB에 기록이 없는 번호를 날마다 묻지도 않게).</li>
- *   <li>403/429면 그대로 던져 그 실행을 멈춘다. 그 밖의 실패는 그 선수만 건너뛴다(명단 선수는 다음 날, 명단 밖 선수는 서버를 다시 띄운 뒤 다시 묻는다).</li>
+ *   <li>이미 물었던 선수는 결과(실패·빈 기록 포함)와 상관없이 다시 묻지 않는다: 명단 선수는 그날, 명단 밖 선수는 답을 받았으면 다시는
+ *       (12분마다 같은 요청을 되풀이하지 않게. MLB에 기록이 없는 번호를 날마다 묻지도 않게). 답을 받은 날은 mlb_ask(KOREAN_RECORDS),
+ *       실패한 날은 mlb_ask(KOREAN_RECORDS_FAILED)에 적어 서버를 다시 띄워도 이어진다.</li>
+ *   <li>403/429면 그대로 던져 그 실행을 멈춘다. 그 밖의 실패는 그 선수만 건너뛰고 다음 날 다시 묻는다.</li>
  * </ul>
  */
 @Component
@@ -49,23 +50,28 @@ public class KoreanRecordsRefresher {
     private final KoreanMlbSeasonRepository seasons;
     private final KoreanRecordsWriter writer;
     private final KoreanMlbProperties past;
+    private final MlbAskRepository asks;
     private final Clock clock;
-    /** MLB 번호 → 마지막으로 물은 날(UTC). 서버를 다시 띄우면 비지만, 그때는 위 기준으로 한 번 더 묻기만 한다 */
-    private final Map<Long, LocalDate> asked = new ConcurrentHashMap<>();
 
     public KoreanRecordsRefresher(SharedYearByYear yearByYear, PlayerRepository players,
                                   KoreanMlbSeasonRepository seasons, KoreanRecordsWriter writer, KoreanMlbProperties past,
-                                  Clock clock) {
+                                  MlbAskRepository asks, Clock clock) {
         this.yearByYear = yearByYear;
         this.players = players;
         this.seasons = seasons;
         this.writer = writer;
         this.past = past;
+        this.asks = asks;
         this.clock = clock;
     }
 
     /** 받을 선수 한 명(명단 선수면 current) */
     record Target(long mlbId, String nameKo, Role role, boolean current) {
+
+        /** mlb_ask에 적는 열쇠: MLB 선수 번호 */
+        String askKey() {
+            return String.valueOf(mlbId);
+        }
     }
 
     /**
@@ -76,14 +82,17 @@ public class KoreanRecordsRefresher {
      */
     public String refresh() {
         Instant now = clock.instant();
-        LocalDate today = UtcDay.of(now);
-        Instant startOfDay = UtcDay.start(today);
+        Instant startOfDay = UtcDay.startOf(now);
         Set<Long> saved = Set.copyOf(seasons.findMlbIds());
         Set<Long> freshToday = Set.copyOf(seasons.findMlbIdsFetchedSince(startOfDay));
+        Set<String> answered = Set.copyOf(asks.findKeys(MlbAsk.Subject.KOREAN_RECORDS));
+        Set<String> answeredToday = Set.copyOf(asks.findKeysAskedSince(MlbAsk.Subject.KOREAN_RECORDS, startOfDay));
+        Set<String> failedToday = Set.copyOf(asks.findKeysAskedSince(MlbAsk.Subject.KOREAN_RECORDS_FAILED, startOfDay));
         List<Target> due = targets().stream()
+                .filter(t -> !failedToday.contains(t.askKey()))
                 .filter(t -> t.current()
-                        ? !today.equals(asked.get(t.mlbId())) && !freshToday.contains(t.mlbId())
-                        : !asked.containsKey(t.mlbId()) && !saved.contains(t.mlbId()))
+                        ? !answeredToday.contains(t.askKey()) && !freshToday.contains(t.mlbId())
+                        : !answered.contains(t.askKey()) && !saved.contains(t.mlbId()))
                 .toList();
         if (due.isEmpty()) {
             return "";
@@ -91,16 +100,17 @@ public class KoreanRecordsRefresher {
         int done = 0;
         int failed = 0;
         for (Target target : due) {
-            asked.put(target.mlbId(), today);
             try {
                 Map<Integer, KoreanMlbSeason.Counts> counts = seasonCounts(
                         yearByYear.get(target.mlbId(), MlbClient.Group.of(target.role())), target.role());
+                asks.markAsked(MlbAsk.Subject.KOREAN_RECORDS, target.askKey(), now);
                 writer.save(target.mlbId(), PlayerSeasonMetric.Group.of(target.role()), counts, now);
                 done++;
             } catch (MlbBlockedException e) {
                 throw e;
             } catch (MlbApiException e) {
                 log.warn("[mlb] {}: korean records failed, will retry tomorrow ({})", target.nameKo(), e.getMessage());
+                asks.markAsked(MlbAsk.Subject.KOREAN_RECORDS_FAILED, target.askKey(), now);
                 failed++;
             }
         }

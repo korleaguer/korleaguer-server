@@ -5,6 +5,8 @@ import com.korleaguer.client.MlbBlockedException;
 import com.korleaguer.client.MlbSeason;
 import com.korleaguer.client.SampleMlbClient;
 import com.korleaguer.config.CurrentSeason;
+import com.korleaguer.domain.MlbAsk;
+import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.SeasonDates;
 import com.korleaguer.domain.SeasonDatesRepository;
 import com.korleaguer.support.CommittedDbTest;
@@ -33,7 +35,8 @@ import static org.mockito.Mockito.when;
  * 시즌 날짜 받기: 올해 개막일 전에는 올해 날짜, 정규시즌이 끝난 뒤에는 내년 날짜를 하루 한 번. 시즌 중·오늘 받은 뒤엔 묻지 않음,
  * 발표 전인 해, 실패하면 다음 실행에 다시, 403/429 중단, 시즌을 고정하면 묻지 않음.
  * 시즌 날짜는 실제 DB에 저장하고 DB에서 다시 읽어 본다(저장을 되돌리지 않는다). MLB만 가짜다.
- * 지금 시즌(CurrentSeason)은 기억한 값을 버리는지 보려고 mock으로 둔다. 함께 쓰는 DB에서 이 클래스가 쓰는 해(2026·2027) 줄만 앞뒤로 지운다.
+ * 지금 시즌(CurrentSeason)은 기억한 값을 버리는지 보려고 mock으로 둔다. 시즌 날짜 표는 샘플 수집이 줄을 넣지 않아(샘플은 시즌을 고정한다)
+ * 테스트 앞뒤로 통째로 비우고, 물은 기록(mlb_ask)은 시즌 날짜 표시만 앞뒤로 지운다.
  */
 @CommittedDbTest
 class SeasonDatesRefresherTest {
@@ -44,6 +47,9 @@ class SeasonDatesRefresherTest {
     private static final MlbSeason SEASON_2027 = new MlbSeason("2027", "2027-03-25", "2027-09-26", "2027-10-31");
 
     private static final List<Integer> YEARS = List.of(2026, 2027);
+
+    @Autowired
+    private MlbAskRepository asks;
 
     private final MutableClock clock = new MutableClock(NOW);
     private final CurrentSeason currentSeason = mock(CurrentSeason.class);
@@ -64,13 +70,18 @@ class SeasonDatesRefresherTest {
 
     @BeforeEach
     void setUp() {
-        seasonDates.deleteAllById(YEARS);
-        refresher = new SeasonDatesRefresher(client, seasonDates, writer, currentSeason, clock);
+        clearStored();
+        refresher = new SeasonDatesRefresher(client, seasonDates, writer, currentSeason, asks, clock);
     }
 
     @AfterEach
     void tearDown() {
-        seasonDates.deleteAllById(YEARS);
+        clearStored();
+    }
+
+    private void clearStored() {
+        seasonDates.deleteAllInBatch();
+        asks.deleteAll(asks.findAll().stream().filter(ask -> ask.getSubject() == MlbAsk.Subject.SEASON_DATES).toList());
     }
 
     @Test
@@ -179,7 +190,7 @@ class SeasonDatesRefresherTest {
     void unannouncedYearIsNotSavedAndNotAskedAgainToday() {
         // given
         client = client(List.of(SEASON_2026));
-        refresher = new SeasonDatesRefresher(client, seasonDates, writer, currentSeason, clock);
+        refresher = new SeasonDatesRefresher(client, seasonDates, writer, currentSeason, asks, clock);
 
         // when // then
         assertThat(refresher.refresh()).isEqualTo("시즌 날짜 발표 전 2027");
@@ -191,6 +202,29 @@ class SeasonDatesRefresherTest {
         // when // then
         assertThat(refresher.refresh()).isEmpty();
         assertThat(asked).containsExactly(2027);
+    }
+
+    @Test
+    @DisplayName("발표 전인 해를 물은 날은 앱을 다시 띄워도 그날 다시 묻지 않는다")
+    void unannouncedYearIsNotAskedAgainAfterRestart() {
+        // given
+        client = client(List.of(SEASON_2026));
+        new SeasonDatesRefresher(client, seasonDates, writer, currentSeason, asks, clock).refresh();
+        // 앱을 다시 띄운 상황: 수집기를 새로 만든다
+        SeasonDatesRefresher restarted = new SeasonDatesRefresher(client, seasonDates, writer, currentSeason, asks, clock);
+        clock.advance(Duration.ofHours(1));
+
+        // when // then
+        assertThat(restarted.refresh()).isEmpty();
+        assertThat(asked).containsExactly(2027);
+
+        // given
+        // 다음 날(UTC)에는 다시 묻는다
+        clock.set(Instant.parse("2027-01-16T00:00:00Z"));
+
+        // when // then
+        assertThat(restarted.refresh()).isEqualTo("시즌 날짜 발표 전 2027");
+        assertThat(asked).containsExactly(2027, 2027);
     }
 
     @Test
