@@ -248,10 +248,15 @@ public class IngestService {
             }
             return ingestLogs.save(entry);
         } finally {
-            yearByYear.clear();
-            ingestLock.release();
-            // 이번 수집이 응답에 나오는 데이터를 바꿨으면 캐시를 비운다. 잠금을 푼 뒤에 해서 다음 수집을 붙잡지 않는다.
-            responseCaches.clearIfDataChanged("수집 " + kind);
+            try {
+                // 잠금을 쥔 채 버린다. 먼저 풀면 다음 수집이 채운 기록까지 지울 수 있다.
+                yearByYear.clear();
+            } finally {
+                // 버리기가 예외를 던져도 잠금은 푼다. 안 풀면 그 뒤 수집이 모두 막힌다.
+                ingestLock.release();
+                // 이번 수집이 응답에 나오는 데이터를 바꿨으면 캐시를 비운다. 잠금을 푼 뒤에 해서 다음 수집을 붙잡지 않는다.
+                responseCaches.clearIfDataChanged("수집 " + kind);
+            }
         }
     }
 }
