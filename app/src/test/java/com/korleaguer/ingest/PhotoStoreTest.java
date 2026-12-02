@@ -517,14 +517,22 @@ class PhotoStoreTest {
         assertThat(stored("mlb-808982").getCheckedAt()).isAfterOrEqualTo(askedFrom); // 7일 뒤에 다시 묻는다
 
         // given
-        int asked = requested.size();
-        clock.advance(Duration.ofDays(1));
+        clock.advance(Duration.between(clock.instant(), askedFrom.plus(Duration.ofDays(7)).minusSeconds(1)));
 
         // when
         store.refresh();
 
         // then
-        assertThat(requested).hasSize(asked); // 기본 그림이 오는 동안 10분마다 다시 묻지 않는다
+        assertThat(requested.stream().filter(MLB::equals)).hasSize(2); // 7일이 차기 전에는 10분마다 다시 묻지 않는다
+
+        // given
+        clock.advance(Duration.ofSeconds(1));
+
+        // when
+        store.refresh();
+
+        // then
+        assertThat(requested.stream().filter(MLB::equals)).hasSize(3); // 7일이 차면 다시 묻는다
     }
 
     @Test
