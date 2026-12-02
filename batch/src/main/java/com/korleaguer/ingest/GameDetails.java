@@ -1,5 +1,7 @@
 package com.korleaguer.ingest;
 
+import static com.korleaguer.support.BaseballMath.orZero;
+
 import com.korleaguer.client.MlbGameContent;
 import com.korleaguer.client.MlbPlayByPlay;
 import com.korleaguer.domain.GameDetail.GameHighlight;
@@ -91,7 +93,7 @@ public final class GameDetails {
                 about != null && "top".equals(about.halfInning()),
                 resultKo(play, last),
                 play.result().eventType(),
-                play.result().rbi() == null ? 0 : play.result().rbi(),
+                orZero(play.result().rbi()),
                 opponent == null ? null : opponent.fullName(),
                 count == null ? null : count.balls(),
                 count == null ? null : count.strikes(),
