@@ -58,6 +58,13 @@ posting:
       # 주소 끝 숫자(69737)는 KBO 선수 번호. 두 사진 서버 모두 robots.txt가 없다. 권리는 KBO·한화 이글스에 있다.
       photo-season: 2026
       photo-url: https://sports-phinf.pstatic.net/player/kbo/default/69737.png
+      # 마감까지 계약 없이 끝나 한화 이글스에 남는다(2026-12-03 원문으로 확인).
+      # 마감 뒤 확정: 연합 기사(2026-12-02) "no MLB team signed him during his 30-day posting window"
+      #   https://www.koreajoongangdaily.com/sports/posted-eagles-slugger-roh-sihwan-to-remain-in-kbo-after-finding-no-mlb-taker/13001318
+      # 마감 전날 잔류 예상: MLB Trade Rumors(2026-11-30, ESPN 보도 인용)
+      #   https://www.mlbtraderumors.com/2026/11/si-hwan-roh-expected-to-remain-in-kbo.html
+      result:
+        outcome: NO_DEAL
   history:
     - name-ko: 송성문
       kbo-id: 65357

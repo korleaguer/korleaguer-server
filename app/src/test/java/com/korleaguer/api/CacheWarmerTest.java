@@ -10,6 +10,8 @@ import com.korleaguer.api.screen.PlayerPageResponse;
 import com.korleaguer.config.CatchUpFinished;
 import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.ingest.IngestService;
+import com.korleaguer.posting.PostingProperties;
+import com.korleaguer.posting.Postings;
 import com.korleaguer.support.MutableClock;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,6 +80,21 @@ class CacheWarmerTest {
         @Primary
         MutableClock mutableClock() {
             return new MutableClock(START);
+        }
+
+        /**
+         * posting.yml에서 결과만 지운 포스팅 자료. 실제 파일에는 결과(노시환 결렬)를 적어 상태가 시각에 따라 바뀌지 않으므로,
+         * 협상이 시작돼 상태가 바뀌는 때를 시험하려고 결과 없는 일정만 쓴다.
+         */
+        @Bean
+        @Primary
+        Postings postingsWithoutResults(PostingProperties real) {
+            List<PostingProperties.Current> current = real.current().stream()
+                    .map(c -> new PostingProperties.Current(c.nameKo(), c.slug(), c.kboTeam(), c.positionKo(),
+                            c.birthYear(), c.searchNames(), c.windowOpens(), c.deadline(), c.source(), c.photoSeason(),
+                            c.photoUrl(), null))
+                    .toList();
+            return new Postings(new PostingProperties(current, real.history()));
         }
     }
 
