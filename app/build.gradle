@@ -47,7 +47,7 @@ dependencies {
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 	testImplementation 'org.testcontainers:testcontainers-mysql'
 	// 응답 모양 명세(openapi.json)를 뽑는 데만 쓴다. 운영 실행 파일에는 넣지 않는다(OpenApiSpecTest)
-	testImplementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0'
+	testImplementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
