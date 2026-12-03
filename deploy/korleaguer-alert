@@ -37,6 +37,18 @@ send() {
   local level="$1" title="$2" body="$3" urgent=0
   [ "$level" = 심각 ] && urgent=1
   say "알림($level, $ALERT_CHANNEL): $title — $body"
+  # 받을 곳 칸이 빠졌으면 보내지 않고 로그에 남긴다(set -u로 점검 전체가 멈추지 않게)
+  local need
+  case "$ALERT_CHANNEL" in
+    ntfy) need="${NTFY_URL:-}" ;;
+    telegram) need="${TELEGRAM_BOT_TOKEN:-}${TELEGRAM_CHAT_ID:+x}" ;;
+    slack) need="${SLACK_WEBHOOK_URL:-}" ;;
+    *) need=x ;;
+  esac
+  if [ -z "$need" ] || { [ "$ALERT_CHANNEL" = telegram ] && [ -z "${TELEGRAM_CHAT_ID:-}" ]; }; then
+    say "보내지 못함: alert.env에 $ALERT_CHANNEL 칸이 빠졌습니다"
+    return 0
+  fi
   case "$ALERT_CHANNEL" in
     ntfy)
       curl -fsS -m 15 -o /dev/null \
@@ -109,7 +121,8 @@ logs_count() {
 }
 logs_first() {
   curl -fsS -m 10 "$LOGS_URL/select/logsql/query" --data-urlencode "query=$1 | sort by (_time) | limit 1" 2> /dev/null \
-    | sed -n 's/.*"_msg":"\(.\{1,200\}\).*/\1/p' | head -n 1
+    | sed -n 's/.*"_msg":"\(\([^"\\]\|\\.\)*\)".*/\1/p' | head -n 1 | cut -c1-200 \
+    | sed "s/\\\\u0027/'/g; s/\\\\\"/\"/g; s/\\\\\\\\/\\\\/g"
 }
 
 if [ "${1:-}" = --test ]; then
