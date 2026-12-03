@@ -10,6 +10,8 @@ import com.korleaguer.api.screen.PlayerPageResponse;
 import com.korleaguer.config.CatchUpFinished;
 import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.ingest.IngestService;
+import com.korleaguer.posting.PostingProperties;
+import com.korleaguer.posting.Postings;
 import com.korleaguer.support.MutableClock;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,6 +80,22 @@ class CacheWarmerTest {
         @Primary
         MutableClock mutableClock() {
             return new MutableClock(START);
+        }
+    }
+
+    /**
+     * 결과 없는 포스팅 일정 한 건(미국 동부 11/2 08:00 ~ 12/1 17:00). 실제 posting.yml은 결과를 적으면 상태가 시각에 따라
+     * 바뀌지 않고 겨울마다 선수가 바뀌므로, 협상 시작으로 상태가 바뀌는 때는 이 일정으로 시험한다. 지난 기록은 실제 파일 그대로다.
+     */
+    @TestConfiguration
+    static class PostingSchedule {
+        @Bean
+        @Primary
+        Postings scheduledPosting(PostingProperties real) {
+            PostingProperties.Current roh = new PostingProperties.Current("노시환", null, "한화 이글스", "3루수", 2000,
+                    List.of("Si-Hwan Roh"), "2026-11-02T08:00:00-05:00", "2026-12-01T17:00:00-05:00", null, null, null,
+                    null);
+            return new Postings(new PostingProperties(List.of(roh), real.history()));
         }
     }
 
