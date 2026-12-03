@@ -1,0 +1,22 @@
+# Dependabot: 판을 손으로 적은 라이브러리만 한 달에 한 번 새 판을 확인해 PR 하나로 올린다(#475).
+# 나머지 라이브러리는 스프링 부트가 판을 정하므로 부트 판을 올릴 때 함께 오른다. 여기 넣으면 PR이 너무 많아진다.
+# 판을 손으로 적은 라이브러리를 새로 더하면 아래 allow에도 더한다.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    allow:
+      - dependency-name: com.anthropic:anthropic-java              # 기사 요약(client)
+      - dependency-name: org.springdoc:springdoc-openapi-starter-webmvc-api  # 응답 명세 테스트(app)
+      - dependency-name: com.tngtech.archunit:archunit-junit5      # 구조 규칙 테스트(api)
+      - dependency-name: io.swagger.core.v3:swagger-annotations-jakarta    # 응답 명세 주석(core, api)
+    groups:
+      hand-pinned:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
+    open-pull-requests-limit: 2
