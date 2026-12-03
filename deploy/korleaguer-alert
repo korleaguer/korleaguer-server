@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# 코리거 알람(서버의 /usr/local/bin/korleaguer-alert). cron이 5분마다 deploy 계정으로 부른다(server-setup.sh).
+# 서버가 죽거나 수집이 멈추면 휴대폰(또는 텔레그램·슬랙)으로 알린다. 문턱은 운영 기록으로 정했다(#480).
+#   심각(소리 켬): API·웹 컨테이너가 두 번 연속(10분) 비정상, 공개 주소가 두 번 연속 응답 없음,
+#                  MLB가 수집을 거절(BLOCKED), 수집이 두 번 연속 실패, 수집이 1시간 넘게 끝나지 않음
+#   경고(조용히): 최근 6시간에 요약을 포기한 기사 3건 이상, API 오류 로그·사진 받기 실패 로그(10분 안)
+# 같은 문제는 한 번만 알리고, 나으면 '복구'를 한 번 알린다(상태는 $DEPLOY_DIR/alert-state/).
+# 비시즌의 '수집 0건'은 정상이라 보지 않는다. 할 일이 없던 수집은 기록이 지워지므로 '마지막 성공 뒤 시간'도 보지 않는다.
+#
+# 받을 곳은 $DEPLOY_DIR/alert.env(저장소에 넣지 않음, 600)에 적는다. 없으면 보내지 않고 로그에만 남긴다.
+#   ALERT_CHANNEL=ntfy      NTFY_URL=https://ntfy.sh/<아무도 모를 긴 이름>
+#   ALERT_CHANNEL=telegram  TELEGRAM_BOT_TOKEN=…  TELEGRAM_CHAT_ID=…
+#   ALERT_CHANNEL=slack     SLACK_WEBHOOK_URL=https://hooks.slack.com/services/…
+#
+#   korleaguer-alert          # 한 번 점검(cron)
+#   korleaguer-alert --test   # 심각·경고 시험 알림을 하나씩 보낸다(받을 곳을 바꾼 뒤 확인용)
+set -uo pipefail
+
+DEPLOY_DIR="${KORLEAGUER_DIR:-/srv/korleaguer}"
+STATE_DIR="${KORLEAGUER_ALERT_STATE:-$DEPLOY_DIR/alert-state}"
+SITE_URL="${KORLEAGUER_SITE_URL:-https://pigeon.ddns.net}"
+LOGS_URL="${KORLEAGUER_LOGS_URL:-http://127.0.0.1:9428}"
+CONTAINER_PREFIX="${COMPOSE_PROJECT_NAME:-korleaguer}"
+
+ALERT_CHANNEL=none
+# shellcheck disable=SC1091
+[ -r "$DEPLOY_DIR/alert.env" ] && . "$DEPLOY_DIR/alert.env"
+
+mkdir -p "$STATE_DIR"
+exec 9> "$STATE_DIR/.lock"
+flock -n 9 || exit 0 # 앞 점검이 아직 돌면 이번은 건너뛴다
+
+say() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
+
+# send 심각|경고|복구 제목 본문
+send() {
+  local level="$1" title="$2" body="$3" urgent=0
+  [ "$level" = 심각 ] && urgent=1
+  say "알림($level, $ALERT_CHANNEL): $title — $body"
+  # 받을 곳 칸이 빠졌으면 보내지 않고 로그에 남긴다(set -u로 점검 전체가 멈추지 않게)
+  local need
+  case "$ALERT_CHANNEL" in
+    ntfy) need="${NTFY_URL:-}" ;;
+    telegram) need="${TELEGRAM_BOT_TOKEN:-}${TELEGRAM_CHAT_ID:+x}" ;;
+    slack) need="${SLACK_WEBHOOK_URL:-}" ;;
+    *) need=x ;;
+  esac
+  if [ -z "$need" ] || { [ "$ALERT_CHANNEL" = telegram ] && [ -z "${TELEGRAM_CHAT_ID:-}" ]; }; then
+    say "보내지 못함: alert.env에 $ALERT_CHANNEL 칸이 빠졌습니다"
+    return 0
+  fi
+  case "$ALERT_CHANNEL" in
+    ntfy)
+      curl -fsS -m 15 -o /dev/null \
+        -H "Title: [코리거 $level] $title" \
+        -H "Priority: $([ $urgent = 1 ] && echo urgent || echo low)" \
+        -H "Tags: $([ $urgent = 1 ] && echo rotating_light || echo information_source)" \
+        --data-binary "$body" "$NTFY_URL" || say "보내기 실패(ntfy)"
+      ;;
+    telegram)
+      curl -fsS -m 15 -o /dev/null "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+        --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+        --data-urlencode "text=[코리거 $level] $title
+$body" \
+        --data-urlencode "disable_notification=$([ $urgent = 1 ] && echo false || echo true)" \
+        || say "보내기 실패(telegram)"
+      ;;
+    slack)
+      local text
+      text="$(printf '[코리거 %s] %s\n%s' "$level" "$title" "$body" | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s\\n", $0}')"
+      curl -fsS -m 15 -o /dev/null -H 'Content-Type: application/json' \
+        --data "{\"text\":\"$text\"}" "$SLACK_WEBHOOK_URL" || say "보내기 실패(slack)"
+      ;;
+    *) ;; # none: 로그에만 남긴다
+  esac
+}
+
+# 계속되는 상태: problem 키 필요한횟수 수준 제목 본문 / fine 키 제목
+# 연속 n번 나쁘면 한 번 알리고, 알린 뒤 좋아지면 '복구'를 한 번 알린다.
+problem() {
+  local key="$1" need="$2" level="$3" title="$4" body="$5" n
+  n=$(($(cat "$STATE_DIR/$key.count" 2> /dev/null || echo 0) + 1))
+  echo "$n" > "$STATE_DIR/$key.count"
+  say "$key: 나쁨 ${n}번째 — $body"
+  if [ "$n" -ge "$need" ] && [ ! -e "$STATE_DIR/$key.sent" ]; then
+    send "$level" "$title" "$body"
+    touch "$STATE_DIR/$key.sent"
+  fi
+}
+fine() {
+  local key="$1" title="$2"
+  rm -f "$STATE_DIR/$key.count"
+  if [ -e "$STATE_DIR/$key.sent" ]; then
+    send 복구 "$title" "다시 정상입니다."
+    rm -f "$STATE_DIR/$key.sent"
+  fi
+}
+# 한때 일어난 일: once 키 다시알릴초 수준 제목 본문. 같은 키는 정한 시간 안에 다시 알리지 않는다.
+once() {
+  local key="$1" ttl="$2" level="$3" title="$4" body="$5" last now
+  now=$(date +%s)
+  last=$(cat "$STATE_DIR/$key.sent" 2> /dev/null || echo 0)
+  say "$key: $body"
+  if [ $((now - last)) -ge "$ttl" ]; then
+    send "$level" "$title" "$body"
+    echo "$now" > "$STATE_DIR/$key.sent"
+  fi
+}
+
+env_value() { sed -n "s/^$1=//p" "$DEPLOY_DIR/.env" | tail -n 1; }
+
+sql() {
+  docker exec "${CONTAINER_PREFIX}-mysql" sh -c \
+    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -B "$MYSQL_DATABASE" -e "$1"' _ "$1"
+}
+
+# VictoriaLogs에서 조건에 맞는 줄 수와 첫 줄 본문. 로그 저장소가 멈췄으면 빈 값.
+logs_count() {
+  curl -fsS -m 10 "$LOGS_URL/select/logsql/query" --data-urlencode "query=$1 | stats count() c" 2> /dev/null \
+    | sed -n 's/.*"c":"\([0-9]*\)".*/\1/p'
+}
+logs_first() {
+  curl -fsS -m 10 "$LOGS_URL/select/logsql/query" --data-urlencode "query=$1 | sort by (_time) | limit 1" 2> /dev/null \
+    | sed -n 's/.*"_msg":"\(\([^"\\]\|\\.\)*\)".*/\1/p' | head -n 1 | cut -c1-200 \
+    | sed "s/\\\\u0027/'/g; s/\\\\\"/\"/g; s/\\\\\\\\/\\\\/g"
+}
+
+if [ "${1:-}" = --test ]; then
+  send 심각 "시험 알림" "소리가 나는 알림입니다. 서버가 죽으면 이렇게 옵니다."
+  send 경고 "시험 알림" "조용한 알림입니다. 요약·사진 실패는 이렇게 옵니다."
+  exit 0
+fi
+
+# 1) 컨테이너: 지금 요청을 받는 API·웹 자리
+for svc in api web; do
+  slot="$(env_value "$(echo "$svc" | tr a-z A-Z)_LIVE")"
+  name="${CONTAINER_PREFIX}-${svc}-${slot:-blue}"
+  status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$name" 2> /dev/null || echo 없음)"
+  if [ "$status" = healthy ]; then
+    fine "$svc" "$svc 컨테이너"
+  else
+    problem "$svc" 2 심각 "$svc 컨테이너가 비정상" "$name 상태: $status (10분 넘게)"
+  fi
+done
+
+# 2) 공개 주소(Caddy·인터넷 연결까지)
+if curl -fsS -m 15 "$SITE_URL/healthz" 2> /dev/null | grep -q '^ok'; then
+  fine site "사이트"
+else
+  problem site 2 심각 "사이트가 응답하지 않음" "$SITE_URL/healthz 가 10분 넘게 ok를 주지 않습니다"
+fi
+
+# 3) 수집: 끝난 수집 기록 가운데 최근 둘, 그리고 1시간 넘게 RUNNING인 기록(최근 하루 안)
+if rows="$(sql "SELECT id, status FROM ingest_log WHERE status <> 'RUNNING' ORDER BY id DESC LIMIT 2;" 2> /dev/null)"; then
+  fine db "DB"
+  newest_id="$(echo "$rows" | sed -n '1p' | cut -f1)"
+  newest="$(echo "$rows" | sed -n '1p' | cut -f2)"
+  second="$(echo "$rows" | sed -n '2p' | cut -f2)"
+  if [ "$newest" = BLOCKED ]; then
+    problem ingest 1 심각 "MLB가 수집을 거절" "수집 기록 $newest_id: BLOCKED(403/429). 다음 수집까지 기다린 뒤에도 계속되면 요청 수를 줄여야 합니다"
+  elif [ "$newest" = FAILED ] && [ "$second" = FAILED ]; then
+    problem ingest 1 심각 "수집이 두 번 연속 실패" "수집 기록 $newest_id 까지 FAILED. 로그: service.name:api log.logger:IngestRunner"
+  else
+    fine ingest "수집"
+  fi
+  stuck="$(sql "SELECT COUNT(*) FROM ingest_log WHERE status = 'RUNNING' AND started_at BETWEEN UTC_TIMESTAMP() - INTERVAL 1 DAY AND UTC_TIMESTAMP() - INTERVAL 1 HOUR;" 2> /dev/null)"
+  if [ "${stuck:-0}" -gt 0 ]; then
+    problem stuck 1 심각 "수집이 끝나지 않음" "1시간 넘게 RUNNING인 수집 기록 ${stuck}건"
+  else
+    fine stuck "수집 멈춤"
+  fi
+
+  # 4) 요약을 포기한 기사(세 번 해도 안 됨). 11-10~12-03에는 11-28 하루(13건)뿐이었다
+  gave_up="$(sql "SELECT COUNT(*) FROM news_article WHERE summary IS NULL AND enrich_attempts >= 3 AND fetched_at > UTC_TIMESTAMP() - INTERVAL 6 HOUR;" 2> /dev/null)"
+  if [ "${gave_up:-0}" -ge 3 ]; then
+    once summary 21600 경고 "기사 요약이 계속 실패" "최근 6시간에 요약을 포기한 기사 ${gave_up}건. Claude API 키·잔액·장애를 확인하세요"
+  fi
+else
+  problem db 2 심각 "DB에 물을 수 없음" "${CONTAINER_PREFIX}-mysql 에 점검 쿼리가 두 번 연속 실패했습니다"
+fi
+
+# 5) API 오류 로그와 사진 받기 실패(최근 10분). 수집 실패는 3)에서 따로 알리므로 뺀다
+q='service.name:api _time:10m ((severity_text:ERROR -log.logger:IngestRunner) OR (log.logger:PhotoScheduler severity_text:WARN))'
+n="$(logs_count "$q")"
+if [ -n "$n" ] && [ "$n" -gt 0 ]; then
+  once errors 3600 경고 "API 오류 로그 ${n}건" "최근 10분. 첫 줄: $(logs_first "$q")"
+fi
+
+exit 0

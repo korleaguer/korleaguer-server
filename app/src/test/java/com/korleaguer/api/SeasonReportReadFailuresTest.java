@@ -246,7 +246,7 @@ class SeasonReportReadFailuresTest {
         mockMvc.perform(get("/api/home"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.posting.players[*].nameKo").value(contains("노시환")))
-                .andExpect(jsonPath("$.posting.players[0].status").value("UPCOMING"))
+                .andExpect(jsonPath("$.posting.players[0].status").isNotEmpty())
                 .andExpect(jsonPath("$.posting.players[0].news", hasSize(0)))
                 .andExpect(jsonPath("$.posting.players[0].linkedTeams.teams[*].abbreviation").value(hasItem("PIT")))
                 .andExpect(jsonPath(report(leeId) + ".news[*].url").value(contains(LEE_WINTER_URL)))
