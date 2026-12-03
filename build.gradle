@@ -1,6 +1,6 @@
 // 루트는 모듈을 묶기만 한다(ARCHITECTURE.md §3). 코드는 모듈에 있고, 실행 파일은 app 모듈이 만든다.
 // 플러그인 버전만 여기서 정한다(모듈은 버전 없이 id만 적는다).
 plugins {
-	id 'org.springframework.boot' version '4.1.2' apply false
+	id 'org.springframework.boot' version '4.1.3' apply false
 	id 'io.spring.dependency-management' version '1.1.7' apply false
 }
