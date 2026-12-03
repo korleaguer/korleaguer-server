@@ -13,7 +13,7 @@
 #  2) 배포 전용 계정 deploy(비밀번호 없음, sudo 없음, docker 그룹)
 #  3) /srv/korleaguer에 compose.yaml·Caddyfile·otelcol.yaml 복사, .env·api.env·mysql.env 만들기
 #     (DB 비밀번호·관리용 토큰은 임의로 만든다. 이미 있으면 건드리지 않는다)
-#  4) /usr/local/bin/korleaguer-deploy·korleaguer-backup 설치, 매일 04:30 DB 백업(cron)
+#  4) /usr/local/bin/korleaguer-deploy·korleaguer-backup·korleaguer-alert 설치, 매일 04:30 DB 백업, 5분마다 알람 점검(cron)
 #  5) deploy 계정 authorized_keys: 키마다 "배포 명령 하나만" 실행되게 제한
 #  6) GitHub variable DEPLOY_KNOWN_HOSTS에 넣을 한 줄과 서버 키 지문 출력
 #  --harden-ssh: 비밀번호 로그인과 root 로그인을 끈다. 지금 쓰는 계정이 SSH 키로 로그인되는지 먼저 확인할 것.
@@ -43,7 +43,7 @@ done
 
 say() { printf '\n== %s\n' "$*"; }
 [ "$(id -u)" -eq 0 ] || { echo "sudo로 실행하세요" >&2; exit 1; }
-for f in compose.yaml Caddyfile otelcol.yaml korleaguer-deploy korleaguer-backup; do
+for f in compose.yaml Caddyfile otelcol.yaml korleaguer-deploy korleaguer-backup korleaguer-alert; do
   [ -f "$HERE/$f" ] || { echo "$HERE/$f가 없습니다. deploy 폴더 통째로 서버에 복사한 뒤 실행하세요" >&2; exit 1; }
 done
 valid_key() { [[ "$1" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ .*)?$ ]]; }
@@ -188,11 +188,19 @@ chmod 640 "$DEPLOY_DIR/.env"
 # 4) 스크립트·백업
 install -m 755 "$HERE/korleaguer-deploy" /usr/local/bin/korleaguer-deploy
 install -m 755 "$HERE/korleaguer-backup" /usr/local/bin/korleaguer-backup
+install -m 755 "$HERE/korleaguer-alert" /usr/local/bin/korleaguer-alert
 cat > /etc/cron.d/korleaguer-backup <<EOF
 # 코리거 DB 매일 백업(매일 백업 14개, 배포 전·수동 백업 5개를 따로 보관)
 30 4 * * * ${DEPLOY_USER} /usr/local/bin/korleaguer-backup >> ${DEPLOY_DIR}/backups/backup.log 2>&1
 EOF
 chmod 644 /etc/cron.d/korleaguer-backup
+# 알람: 받을 곳은 alert.env(없으면 보내지 않고 logs/alert.log에만 남긴다, README '알람')
+install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$DEPLOY_DIR/alert-state"
+cat > /etc/cron.d/korleaguer-alert <<EOF
+# 코리거 알람 점검(서버·수집이 멈추면 알림)
+*/5 * * * * ${DEPLOY_USER} /usr/local/bin/korleaguer-alert >> ${DEPLOY_DIR}/logs/alert.log 2>&1
+EOF
+chmod 644 /etc/cron.d/korleaguer-alert
 
 # 5) 배포 키: 키마다 배포 명령 하나만
 ssh_dir="/home/${DEPLOY_USER}/.ssh"
