@@ -285,6 +285,7 @@ m 'cache.gets?tag=result:hit'         # 캐시 적중 수. result:miss와 비교
 m 'cache.gets?tag=cache:home&tag=result:miss'   # 캐시 하나만
 m jvm.memory.used                     # JVM 메모리
 docker exec "$api" curl -s localhost:8080/actuator/metrics   # 볼 수 있는 지표 이름 목록
+docker exec "$api" curl -s localhost:8080/actuator/info      # 지금 도는 커밋(build.commit)과 빌드 정보
 ```
 
 숫자는 서버가 뜬 뒤부터 센다. 배포하면 처음부터 다시 센다.
