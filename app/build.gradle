@@ -51,6 +51,18 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// 실행 파일에 빌드 정보(META-INF/build-info.properties)를 넣어 /actuator/info가 지금 도는 커밋을 답하게 한다(#476).
+// 커밋은 GitHub Actions가 주는 GITHUB_SHA이고, 로컬 빌드는 local이다. 빌드 시각은 넣지 않는다(넣으면 빌드할 때마다
+// 실행 파일이 달라져 Gradle이 '바뀐 것 없음'으로 건너뛰지 못한다).
+springBoot {
+	buildInfo {
+		excludes = ['time']
+		properties {
+			additional.put('commit', providers.environmentVariable('GITHUB_SHA').orElse('local'))
+		}
+	}
+}
+
 // 실행 파일 이름은 모듈을 나누기 전과 같게 둔다(korleaguer-server-0.1.0.jar)
 tasks.named('bootJar') {
 	archiveBaseName = 'korleaguer-server'
