@@ -153,12 +153,12 @@ sed -i 's/^API_LIVE=.*/API_LIVE=blue/' .env && docker stop korleaguer-api-green
 
 ## 서버 스크립트를 바꿨을 때
 
-`korleaguer-deploy`·`korleaguer-backup`을 고쳤으면 서버에 다시 설치한다. 배포 워크플로는 이 파일을 바꾸지 못한다
+`korleaguer-deploy`·`korleaguer-backup`·`korleaguer-alert`를 고쳤으면 서버에 다시 설치한다. 배포 워크플로는 이 파일을 바꾸지 못한다
 (배포 키는 배포 명령 하나만 실행할 수 있게 묶여 있다). 내 컴퓨터의 이 저장소 폴더에서:
 
 ```bash
-scp deploy/korleaguer-deploy deploy/korleaguer-backup 내계정@pigeon.ddns.net: && ssh -t 내계정@pigeon.ddns.net \
-  'sudo install -m 755 korleaguer-deploy korleaguer-backup /usr/local/bin/ && rm korleaguer-deploy korleaguer-backup && echo 설치 완료'
+scp deploy/korleaguer-deploy deploy/korleaguer-backup deploy/korleaguer-alert 내계정@pigeon.ddns.net: && ssh -t 내계정@pigeon.ddns.net \
+  'sudo install -m 755 korleaguer-deploy korleaguer-backup korleaguer-alert /usr/local/bin/ && rm korleaguer-deploy korleaguer-backup korleaguer-alert && echo 설치 완료'
 ```
 
 (누구나 쓸 수 있는 `/tmp` 대신 내 홈 폴더를 거친다.) 관리용 계정(아래)이 있으면 Claude Code가 `ssh korleaguer-admin`으로 같은 일을 한다.
@@ -288,6 +288,36 @@ docker exec "$api" curl -s localhost:8080/actuator/metrics   # 볼 수 있는 �
 ```
 
 숫자는 서버가 뜬 뒤부터 센다. 배포하면 처음부터 다시 센다.
+
+## 알람
+
+`korleaguer-alert`가 5분마다(cron, deploy 계정) 서버를 점검하고, 문제가 생기면 한 번 알리고 나으면 '복구'를 한 번 알린다(2026-12부터, #480).
+
+| 수준 | 언제 | 근거 |
+|---|---|---|
+| 심각(소리 켬) | 지금 받는 API·웹 컨테이너가 두 번 연속(10분) healthy가 아님 | 배포 중 잠깐 흔들리는 것은 넘긴다 |
+| 심각 | 공개 주소 `/healthz`가 두 번 연속 ok를 주지 않음 | Caddy·공유기·인터넷까지 본다 |
+| 심각 | 가장 최근 수집이 BLOCKED(MLB가 거절) | 11-10~12-03에 0번. 한 번이어도 요청 예절 문제다 |
+| 심각 | 가장 최근 수집 둘이 모두 FAILED | 같은 기간 실패 1번, 연속 실패 0번 |
+| 심각 | RUNNING인 채 1시간 넘은 수집(최근 하루 안) | 잠금이 안 풀리면 그 뒤 수집이 모두 막힌다 |
+| 심각 | DB 점검 쿼리가 두 번 연속 실패 | |
+| 경고(조용히) | 최근 6시간에 요약을 포기한 기사 3건 이상(6시간에 한 번) | 같은 기간 11-28 하루(13건)뿐 |
+| 경고 | API 오류 로그나 사진 받기 실패 로그(최근 10분, 한 시간에 한 번) | 수집 실패 로그는 위에서 따로 알려 뺀다 |
+
+- 비시즌의 '수집 0건'은 정상이라 보지 않는다. 할 일이 없던 수집은 기록을 지우므로 '마지막 성공 뒤 시간'도 보지 않는다.
+- 서버 자체가 꺼지거나 인터넷이 끊기면 이 스크립트도 못 보낸다. 그때는 알람이 오지 않는다.
+- **받을 곳:** `/srv/korleaguer/alert.env`(deploy 소유, 600, 저장소에 넣지 않음). 없으면 보내지 않고 `logs/alert.log`에만 남긴다.
+
+```bash
+# 셋 중 하나
+ALERT_CHANNEL=ntfy      NTFY_URL=https://ntfy.sh/<아무도 모를 긴 이름>
+ALERT_CHANNEL=telegram  TELEGRAM_BOT_TOKEN=…  TELEGRAM_CHAT_ID=…
+ALERT_CHANNEL=slack     SLACK_WEBHOOK_URL=https://hooks.slack.com/services/…
+```
+
+- **바꾼 뒤 시험:** `sudo -u deploy korleaguer-alert --test`(심각·경고 시험 알림 하나씩)
+- **기록:** `logs/alert.log`(문제가 있을 때만 줄이 생긴다), 상태 `alert-state/`(파일을 지우면 다음 점검에서 처음부터 센다)
+- **잠깐 끄기:** `sudo mv /etc/cron.d/korleaguer-alert /root/`(되돌리려면 다시 옮긴다)
 
 ## 알아 둘 것
 
