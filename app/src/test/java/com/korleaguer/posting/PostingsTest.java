@@ -35,7 +35,7 @@ class PostingsTest {
         assertThat(roh.slug()).isEqualTo("si-hwan-roh");
         assertThat(roh.photoSeason()).isEqualTo(2026);
         assertThat(roh.photoUrl()).isEqualTo("https://sports-phinf.pstatic.net/player/kbo/default/69737.png");
-        // 마감까지 계약 없이 끝났다(연합 2026-12-02)
+        // 마감까지 계약 없이 끝났다(연합뉴스 기사, 코리아중앙데일리 2026-12-02)
         assertThat(roh.result()).isEqualTo(PostingResult.noDeal());
 
         assertThat(postings.history()).extracting(PastPosting::nameKo, PastPosting::daysBeforeDeadline)
