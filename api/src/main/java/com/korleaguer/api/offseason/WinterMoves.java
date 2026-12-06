@@ -15,14 +15,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
 
 /**
  * 홈의 '이번 겨울 이적 소식'(GET /api/home의 moves, 이슈 #504). 비시즌에만 있다. 우리 선수 기사에서 AI가 고른 이적 소식
  * 종류(NewsArticle.MoveKind)와 거론 팀으로 만든다. 순수 계산이다(WinterMovesFinder가 DB에서 읽어 넘긴다).
  *
- * @param players 선수마다 최근 RECENT일 안의 가장 최근 소식(트레이드설·이적설·계약) 한 건, 소식이 늦은 순.
+ * @param players 선수마다 최근 RECENT일 안의 가장 최근 소식(트레이드설·이적설·계약) 한 건, 소식이 늦은 순. 팀 영입은 그
+ *                선수가 옮기는 소식이 아니라 창에만 둔다.
  *                최근 소식이 있는 선수가 없으면 빈 목록이다(화면은 카드를 두지 않는다)
  * @param stories 창에 보일 소식(최근 STORIES일 안, 팀 영입 포함). 같은 글을 실은 기사는 한 줄, 늦은 순, 많아야 MAX_STORIES줄
  */
@@ -33,14 +33,12 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
     /** 창에 보일 소식의 기간 */
     static final Duration STORIES = Duration.ofDays(30);
     static final int MAX_STORIES = 40;
-    /** 카드 한 줄이 될 수 있는 종류. 팀 영입은 그 선수가 옮기는 소식이 아니라 창에만 둔다 */
-    private static final Set<MoveKind> CARD_KINDS = Set.of(MoveKind.TRADE_RUMOR, MoveKind.FA_RUMOR, MoveKind.SIGNED);
 
     /**
      * 카드 한 줄.
      *
      * @param kind      TRADE_RUMOR(트레이드설)·FA_RUMOR(이적설)·SIGNED(계약)
-     * @param date      그 소식이 나온 날(한국 날짜)
+     * @param date      그 소식이 나온 날(한국 날짜). 계약이면 처음 보도된 날
      * @param team      떠나는 쪽 팀(MLB 약어): 소문이면 지금 소속(FA면 마지막 소속), 계약이면 계약 전 소속. 모르면 null
      * @param toTeam    가는 쪽 팀: 그날 기사에서 가장 많이 거론된 팀(계약이면 계약한 팀). 기사에 없으면 null
      * @param teamKo    team의 한글 이름(화면 낭독기가 읽는다). team이 null이면 null
@@ -96,27 +94,47 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
         return new WinterMoves(latest, stories);
     }
 
-    /** 그 선수의 가장 최근 소식. 최근 RECENT일 안에 카드 종류의 기사가 없으면 null */
+    /**
+     * 그 선수의 가장 최근 소식. 최근 RECENT일 안에 없으면 null.
+     * <ul>
+     *   <li>계약은 처음 보도된 날이 소식의 날이다. 계약 뒤에도 평가·분석 기사가 며칠씩 이어져(2026-11 김하성: 11-25 합의 →
+     *       12-05 평가), 마지막 기사 날로 두면 계약 날짜가 밀린다. 계약한 팀은 계약 기사에서 가장 많이 거론된 팀이다.</li>
+     *   <li>계약을 처음 보도한 날 뒤에 나온 트레이드설·이적설이 있으면 그 가장 최근 소문이 소식이다(그 전 소문은 계약으로 끝났다).
+     *       가는 팀은 그날 소문 기사에서 가장 많이 거론된 팀이다.</li>
+     * </ul>
+     */
     static @Nullable Latest latest(PlayerNews p, Function<Long, List<String>> linkedTeams, Instant now) {
-        List<NewsArticle> recent = p.news().stream()
-                .filter(a -> CARD_KINDS.contains(a.getMoveKind()))
-                .filter(a -> !a.getPublishedAt().isBefore(now.minus(RECENT)))
+        LocalDate since = KoreanTime.kstDate(now.minus(RECENT));
+        List<NewsArticle> signed = p.news().stream().filter(a -> a.getMoveKind() == MoveKind.SIGNED).toList();
+        String signedTeam = mostLinked(signed, linkedTeams, null);
+        LocalDate signedOn = signed.stream()
+                .filter(a -> signedTeam == null || linkedTeams.apply(a.getId()).contains(signedTeam))
+                .map(a -> KoreanTime.kstDate(a.getPublishedAt()))
+                .min(Comparator.naturalOrder())
+                .orElse(null);
+        List<NewsArticle> rumors = p.news().stream()
+                .filter(a -> a.getMoveKind() == MoveKind.TRADE_RUMOR || a.getMoveKind() == MoveKind.FA_RUMOR)
+                .filter(a -> signedOn == null || KoreanTime.kstDate(a.getPublishedAt()).isAfter(signedOn))
                 .toList();
-        if (recent.isEmpty()) {
+        if (!rumors.isEmpty()) {
+            LocalDate date = KoreanTime.kstDate(rumors.getFirst().getPublishedAt());
+            if (date.isBefore(since)) {
+                return null;
+            }
+            MoveKind kind = rumors.getFirst().getMoveKind();
+            List<NewsArticle> sameDay = rumors.stream()
+                    .filter(a -> a.getMoveKind() == kind && KoreanTime.kstDate(a.getPublishedAt()).equals(date))
+                    .toList();
+            String toTeam = mostLinked(sameDay, linkedTeams, p.team());
+            return new Latest(p.playerId(), p.nameKo(), p.photo(), p.photoTeam(), kind, date, p.team(), toTeam,
+                    korean(p.team()), korean(toTeam));
+        }
+        if (signedOn == null || signedOn.isBefore(since)) {
             return null;
         }
-        LocalDate date = KoreanTime.kstDate(recent.getFirst().getPublishedAt());
-        List<NewsArticle> sameDay = recent.stream().filter(a -> KoreanTime.kstDate(a.getPublishedAt()).equals(date)).toList();
-        // 그날 계약 기사가 있으면 계약이 소식이다(그날의 소문 기사는 계약 전 이야기다)
-        MoveKind kind = sameDay.stream().anyMatch(a -> a.getMoveKind() == MoveKind.SIGNED)
-                ? MoveKind.SIGNED : recent.getFirst().getMoveKind();
-        String team = kind == MoveKind.SIGNED ? null : p.team();
-        String toTeam = mostLinked(sameDay.stream().filter(a -> a.getMoveKind() == kind).toList(), linkedTeams, team);
-        if (kind == MoveKind.SIGNED) {
-            team = teamBefore(p, toTeam);
-        }
-        return new Latest(p.playerId(), p.nameKo(), p.photo(), p.photoTeam(), kind, date, team, toTeam, korean(team),
-                korean(toTeam));
+        String before = teamBefore(p, signedTeam);
+        return new Latest(p.playerId(), p.nameKo(), p.photo(), p.photoTeam(), MoveKind.SIGNED, signedOn, before, signedTeam,
+                korean(before), korean(signedTeam));
     }
 
     /** 기사들에서 가장 많이 거론된 팀(같으면 늦은 기사에서 먼저 나온 팀). 떠나는 팀은 세지 않는다. 없으면 null */

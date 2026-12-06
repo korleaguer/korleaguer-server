@@ -77,6 +77,41 @@ class WinterMovesTest {
     }
 
     @Test
+    @DisplayName("계약 날은 처음 보도된 날이고, 그 뒤 평가 기사가 이어져도 밀리지 않는다")
+    void aSigningKeepsTheDayItWasFirstReported() {
+        // given 11-25 합의 보도, 12-05 평가 기사(둘 다 계약), 11-20 소문(계약 전)
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", List.of("DET", "ATL"),
+                article(MoveKind.SIGNED, "2026-12-05T03:00:00Z", "DET"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"),
+                article(MoveKind.FA_RUMOR, "2026-11-24T03:00:00Z", "PHI"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.kind()).isEqualTo(MoveKind.SIGNED);
+        assertThat(latest.date()).isEqualTo(LocalDate.parse("2026-11-25"));
+    }
+
+    @Test
+    @DisplayName("계약 뒤에 나온 트레이드설은 계약보다 앞선 소식이다")
+    void aRumorAfterTheSigningIsTheLatestNews() {
+        // given
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", List.of("DET", "ATL"),
+                article(MoveKind.TRADE_RUMOR, "2026-12-04T03:00:00Z", "SEA", "DET"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::team, WinterMoves.Latest::toTeam)
+                .containsExactly(MoveKind.TRADE_RUMOR, "DET", "SEA");
+    }
+
+    @Test
     @DisplayName("14일보다 오래된 소식이나 팀 영입뿐인 선수는 카드에서 빠지고 창에는 남는다")
     void oldNewsAndTeamAdditionsStayOnlyInTheSheet() {
         // given

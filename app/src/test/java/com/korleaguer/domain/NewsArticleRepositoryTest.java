@@ -143,6 +143,30 @@ class NewsArticleRepositoryTest {
     }
 
     @Test
+    @DisplayName("이적 소식 읽기는 그 선수들의, 그 언론사들의, 기준 뒤에 나온, 종류가 있는 주인공 기사만 최근 순으로 준다")
+    void moveNewsKeepsTaggedOnTopicArticlesOfThePlayers() {
+        // given
+        NewsArticle rumor = tagged("김혜성", "https://t.example/1", "2026-12-06T00:00:00Z", false, NewsArticle.MoveKind.TRADE_RUMOR);
+        NewsArticle signed = tagged("김하성", "https://t.example/2", "2026-11-25T00:00:00Z", false, NewsArticle.MoveKind.SIGNED);
+        tagged("김혜성", "https://t.example/3", "2026-12-05T00:00:00Z", false, null); // 이적 소식 아님
+        tagged("김혜성", "https://t.example/4", "2026-12-04T00:00:00Z", true, NewsArticle.MoveKind.TRADE_RUMOR); // 주인공 아님
+        tagged("김혜성", "https://t.example/5", "2026-09-04T00:00:00Z", false, NewsArticle.MoveKind.TRADE_RUMOR); // 기준 전
+        tagged("노시환", "https://t.example/6", "2026-12-04T00:00:00Z", false, NewsArticle.MoveKind.SIGNED); // 다른 선수
+
+        // when
+        List<NewsArticle> found = news.findMoveNews(List.of("김혜성", "김하성"), List.of("마이데일리"), SINCE);
+
+        // then
+        assertThat(found).extracting(NewsArticle::getUrl).containsExactly(rumor.getUrl(), signed.getUrl());
+    }
+
+    private NewsArticle tagged(String subject, String url, String publishedAt, boolean offTopic, NewsArticle.MoveKind kind) {
+        NewsArticle a = saved(subject, url, Instant.parse(publishedAt));
+        a.destinationsTagged("v1", SINCE, offTopic, kind);
+        return news.save(a);
+    }
+
+    @Test
     @DisplayName("요약 기사 읽기도 그 언론사들의 요약 기사 중 관계없다고 판정된 것만 뺀다")
     void latestSummarizedKeepsCollectedPublishersAndDropsOffTopic() {
         // given
