@@ -271,7 +271,8 @@ public class HighlightTitleIngest {
 
     private Optional<GameDetail> read(PlayerGameDetail row) {
         try {
-            return Optional.of(json.readValue(row.getPayload(), GameDetail.class));
+            // 저장된 값이 JSON null이면 readValue가 null을 돌려준다. 그때는 제목이 없는 것으로 본다
+            return Optional.ofNullable(json.readValue(row.getPayload(), GameDetail.class));
         } catch (JacksonException e) {
             log.warn("game detail {} for player {}: stored JSON is unreadable, its highlight titles are skipped",
                     row.getGamePk(), row.getPlayerId());

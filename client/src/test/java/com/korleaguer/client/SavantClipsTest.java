@@ -54,6 +54,13 @@ class SavantClipsTest {
     }
 
     @Test
+    @DisplayName("없는 글자 번호로 적힌 HTML 표기는 풀지 않고 그대로 둔다")
+    void htmlEntityWithoutACharacterIsLeftAsItIs() {
+        // when // then
+        assertThat(SavantClips.unescape("a&#9999999;b&#xFFFFFF;c&#61;d")).isEqualTo("a&#9999999;b&#xFFFFFF;c=d");
+    }
+
+    @Test
     @DisplayName("페이지에 영상이 없으면 답은 받았고 영상은 없다고 본다")
     void pageWithoutVideoIsAnsweredEmpty() {
         // given

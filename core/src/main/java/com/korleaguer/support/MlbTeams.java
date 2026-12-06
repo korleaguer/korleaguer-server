@@ -1,7 +1,7 @@
 package com.korleaguer.support;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * MLB 30개 구단의 MLB 공식 팀 번호(statsapi.mlb.com). 웹(web/src/lib/teams.ts)과 같은 표다.
@@ -25,11 +25,9 @@ public final class MlbTeams {
             "AZ", "ARI", "OAK", "ATH", "CHW", "CWS", "KCR", "KC", "SDP", "SD", "SFG", "SF", "TBR", "TB",
             "WSN", "WSH", "WAS", "WSH");
 
-    private static final Map<Long, String> ABBREVIATION_BY_ID = new LinkedHashMap<>();
-
-    static {
-        CLUBS.forEach((abbreviation, id) -> ABBREVIATION_BY_ID.put(id, abbreviation));
-    }
+    // 번호 → 대표 약어. 만든 뒤 바꿀 수 없다
+    private static final Map<Long, String> ABBREVIATION_BY_ID = CLUBS.entrySet().stream()
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
 
     private MlbTeams() {
     }

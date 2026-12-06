@@ -210,6 +210,15 @@ public class SampleMlbClient implements MlbClient {
         return league(data.sabermetrics(), group, season, true);
     }
 
+    /**
+     * 샘플 데이터에는 팀별 시즌 합계가 없어 빈 목록이다. 그래서 샘플 모드의 리그 평균은 비어 있다.
+     * 외부에 묻지 않으므로 요청 수에도 넣지 않는다
+     */
+    @Override
+    public List<MlbGameLogSplit> getTeamSeasonTotals(int sportId, Group group, int season) {
+        return List.of();
+    }
+
     private List<MlbSeasonSplit> league(List<MlbSeasonSplit> ourLines, Group group, int season, boolean sabermetrics) {
         boolean started = data.yearByYear().stream()
                 .anyMatch(s -> isOf(s, group) && String.valueOf(season).equals(s.season()));

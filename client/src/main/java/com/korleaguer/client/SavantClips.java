@@ -48,7 +48,7 @@ public class SavantClips implements PlayVideoFinder {
         return matcher.find() ? Optional.of(unescape(matcher.group())) : Optional.empty();
     }
 
-    /** "&#x3D;" · "&#61;" · "&amp;" 같은 HTML 표기를 글자로 */
+    /** "&#x3D;" · "&#61;" · "&amp;" 같은 HTML 표기를 글자로. 없는 글자 번호는 그대로 둔다 */
     static String unescape(String text) {
         Matcher matcher = ENTITY.matcher(text);
         StringBuilder out = new StringBuilder();
@@ -59,7 +59,8 @@ public class SavantClips implements PlayVideoFinder {
                 replacement = "&";
             } else {
                 int value = code.startsWith("x") ? Integer.parseInt(code.substring(1), 16) : Integer.parseInt(code);
-                replacement = Character.toString(value);
+                // 없는 글자 번호(&#9999999; 등)면 풀지 않고 그대로 둔다. 풀다 예외가 나면 그 영상 요청이 500이 된다
+                replacement = Character.isValidCodePoint(value) ? Character.toString(value) : matcher.group();
             }
             matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }

@@ -152,9 +152,12 @@ public class GameDetailService {
         }
         Instant now = clock.instant();
         Optional<PlayClip> saved = clips.findById(playId);
-        if (saved.isPresent() && (saved.get().getMp4Url() != null
-                || now.isBefore(saved.get().getFetchedAt().plus(CLIP_RETRY_AFTER)))) {
-            return Optional.ofNullable(saved.get().getMp4Url());
+        // 주소를 받았거나, 없다는 답을 받은 지 얼마 안 됐으면 저장된 것으로 답한다
+        boolean settled = saved
+                .filter(row -> row.getMp4Url() != null || now.isBefore(row.getFetchedAt().plus(CLIP_RETRY_AFTER)))
+                .isPresent();
+        if (settled) {
+            return saved.map(PlayClip::getMp4Url);
         }
         PlayVideoFinder.Lookup lookup = findOutside(playId);
         if (!lookup.answered()) {
@@ -184,7 +187,8 @@ public class GameDetailService {
 
     private Optional<GameDetail> read(PlayerGameDetail saved) {
         try {
-            return Optional.of(withVideoSwitch(json.readValue(saved.getPayload(), GameDetail.class)));
+            // 저장된 값이 JSON null이면 readValue가 null을 돌려준다. 그때는 저장된 상세가 없는 것으로 본다
+            return Optional.ofNullable(json.readValue(saved.getPayload(), GameDetail.class)).map(this::withVideoSwitch);
         } catch (JacksonException e) {
             log.warn("game detail {} for player {}: stored JSON is unreadable", saved.getGamePk(),
                     saved.getPlayerId(), e);
