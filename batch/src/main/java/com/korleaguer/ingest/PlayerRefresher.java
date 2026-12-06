@@ -90,8 +90,9 @@ public class PlayerRefresher {
                 .toList();
         Set<Long> minorsFresh = Set.copyOf(
                 minorSeasons.findPlayerIdsFetchedSince(season, UtcDay.start(today)));
+        Set<Long> dueIds = due.stream().map(Player::getId).collect(Collectors.toSet());
         List<Player> minorsOnly = all.stream()
-                .filter(p -> !due.contains(p) && !minorsFresh.contains(p.getId()))
+                .filter(p -> !dueIds.contains(p.getId()) && !minorsFresh.contains(p.getId()))
                 .toList();
         if (due.isEmpty() && minorsOnly.isEmpty()) {
             return new Result(0, 0, false);

@@ -10,6 +10,7 @@ import com.korleaguer.domain.PlayerSeasonMetric;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,8 @@ final class KoreanRecords {
 
     /**
      * 순위를 매기는 기록. singleSeason이면 한 시즌 최다도 낸다. 화제 문구(GameBuzz)도 이 key·unit·badge를 쓴다.
+     * 선언 순서가 화면 순서다: 순위표 묶음은 이 순서로 나가고, 같은 날 넘은 기록도 이 순서(ordinal)로 정렬한다.
+     * 순서를 바꾸면 /records 화면의 순서가 바뀐다.
      */
     enum Stat {
         HITS("hits", "안타", "개", true, PlayerSeasonMetric.Group.HITTING, true, KoreanMlbSeason.Counts::hits),
@@ -99,7 +102,7 @@ final class KoreanRecords {
         Map<Long, List<SeasonLine>> seasons = withSeasonGames(season, savedSeasons, seasonGames);
         Map<Long, Map<Stat, Integer>> totals = new HashMap<>();
         for (Person person : people) {
-            Map<Stat, Integer> byStat = new HashMap<>();
+            Map<Stat, Integer> byStat = new EnumMap<>(Stat.class);
             for (Stat stat : Stat.values()) {
                 byStat.put(stat, seasons.getOrDefault(person.mlbId(), List.of()).stream()
                         .mapToInt(line -> stat.of(line.counts())).sum());
@@ -108,7 +111,7 @@ final class KoreanRecords {
         }
 
         List<RecordCategory> categories = new ArrayList<>();
-        Map<Stat, List<RecordLeader>> leadersByStat = new HashMap<>();
+        Map<Stat, List<RecordLeader>> leadersByStat = new EnumMap<>(Stat.class);
         for (Stat stat : Stat.values()) {
             List<RecordLeader> leaders = leaders(stat, people, seasons, totals);
             leadersByStat.put(stat, leaders);
@@ -172,7 +175,7 @@ final class KoreanRecords {
             KoreanMlbSeason.Counts stored = lines.stream().filter(l -> l.season() == season)
                     .map(SeasonLine::counts).findFirst().orElse(null);
             lines.removeIf(l -> l.season() == season);
-            Map<Stat, Integer> merged = new HashMap<>();
+            Map<Stat, Integer> merged = new EnumMap<>(Stat.class);
             for (Stat stat : Stat.values()) {
                 int fromGames = games.stream().mapToInt(g -> stat.of(g.counts())).sum();
                 merged.put(stat, Math.max(stat.of(stored), fromGames));
