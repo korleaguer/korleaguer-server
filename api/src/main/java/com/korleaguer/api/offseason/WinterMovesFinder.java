@@ -61,7 +61,7 @@ public class WinterMovesFinder {
                 .filter(m -> bySubject.containsKey(m.player().getNameKo()))
                 .map(m -> new WinterMoves.PlayerNews(m.player().getId(), m.player().getNameKo(),
                         profiles.photoUrl(m.player()), profiles.photoTeamAbbr(m.player(), m.team()), club(m.team()),
-                        movesOf(m.player().getId()), bySubject.get(m.player().getNameKo())))
+                        m.teamEnded(), movesOf(m.player().getId()), bySubject.get(m.player().getNameKo())))
                 .toList();
         return WinterMoves.of(players, id -> linked.getOrDefault(id, List.of()), now);
     }

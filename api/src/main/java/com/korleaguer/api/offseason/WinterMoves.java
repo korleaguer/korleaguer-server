@@ -24,7 +24,8 @@ import java.util.function.Function;
  * @param players 선수마다 최근 RECENT일 안의 가장 최근 소식(트레이드설·이적설·계약) 한 건, 소식이 늦은 순. 팀 영입은 그
  *                선수가 옮기는 소식이 아니라 창에만 둔다.
  *                최근 소식이 있는 선수가 없으면 빈 목록이다(화면은 카드를 두지 않는다)
- * @param stories 창에 보일 소식(최근 STORIES일 안, 팀 영입 포함). 같은 글을 실은 기사는 한 줄, 늦은 순, 많아야 MAX_STORIES줄
+ * @param stories 창에 보일 소식(최근 STORIES일 안, 팀 영입 포함, 계약한 팀이 확인되지 않은 계약 기사는 뺀다). 같은 글을 실은
+ *                기사는 한 줄, 늦은 순, 많아야 MAX_STORIES줄
  */
 public record WinterMoves(List<Latest> players, List<Story> stories) {
 
@@ -70,11 +71,12 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
      * 선수 한 명의 재료.
      *
      * @param team       지금 소속 팀(FA면 마지막 소속) 약어. MLB 구단이 아니면 null
-     * @param moves      이동 기록에 나온 팀과 날짜, 최신순(계약 전 소속을 찾는다)
+     * @param freeAgent  소속이 끝난 FA인가(계약 기사를 이동 기록 없이도 믿는다)
+     * @param moves      이동 기록에 나온 팀과 날짜, 최신순(계약 전 소속을 찾고, 계약 기사를 확인한다)
      * @param news       그 선수의 이적 소식 기사(STORIES일 안, 늦은 순)
      */
     public record PlayerNews(long playerId, String nameKo, @Nullable String photo, @Nullable String photoTeam,
-                             @Nullable String team, List<Moved> moves, List<NewsArticle> news) {
+                             @Nullable String team, boolean freeAgent, List<Moved> moves, List<NewsArticle> news) {
     }
 
     /** 이동 기록 한 건: 옮겨 간 팀(없으면 떠난 팀) 약어와 그날 */
@@ -83,8 +85,8 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
 
     /**
      * 계약 전 소속을 찾을 때 보는 이동 기록의 기간(계약 보도 날 기준 앞쪽). FA 선언(11월 초)부터 늦은 계약(2월)까지 넣고,
-     * 지난 시즌 중 트레이드는 넣지 않는다. 같은 팀과 연장 계약하면 이 안에 다른 팀이 없어 떠나는 팀이 비고(재계약),
-     * FA로 나갔다 같은 팀과 다시 계약해도 이 안의 기록이 모두 그 팀이라 비어야 한다
+     * 지난 시즌 중 트레이드는 넣지 않는다. FA로 나갔다 같은 팀과 다시 계약하면 이 안의 기록이 모두 그 팀이라 떠나는 팀이 빈다.
+     * 계약 중인 선수의 계약 기사도 이 기간(보도 날 앞쪽부터 지금까지)에 그 팀으로 옮긴 기록이 있어야 믿는다
      */
     static final Duration MOVES_BEFORE_SIGNING = Duration.ofDays(120);
 
@@ -99,6 +101,7 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .toList();
         List<Story> stories = players.stream()
                 .flatMap(p -> SameArticles.group(p.news()).stream().map(g -> story(p, g, linkedTeams)))
+                .filter(Objects::nonNull)
                 .sorted(Comparator.comparing(Story::date).reversed().thenComparing(Story::articleId, Comparator.reverseOrder()))
                 .limit(MAX_STORIES)
                 .toList();
@@ -110,20 +113,22 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
      * <ul>
      *   <li>계약은 처음 보도된 날이 소식의 날이다. 계약 뒤에도 평가·분석 기사가 며칠씩 이어져(2026-11 김하성: 11-25 합의 →
      *       12-05 평가), 마지막 기사 날로 두면 계약 날짜가 밀린다. 계약한 팀은 계약 기사에서 가장 많이 거론된 팀이다.
-     *       거론 팀이 없는 계약 기사는 세지 않는다.</li>
+     *       확인된 팀(signedTeams)이 없는 계약 기사는 세지 않는다.</li>
      *   <li>계약을 처음 보도한 날 뒤에 나온 트레이드설·이적설이 있으면 그 가장 최근 소문이 소식이다(그 전 소문은 계약으로 끝났다).
      *       가는 팀은 그날 소문 기사에서 가장 많이 거론된 팀이다.</li>
      * </ul>
      */
     static @Nullable Latest latest(PlayerNews p, Function<Long, List<String>> linkedTeams, Instant now) {
         LocalDate since = KoreanTime.kstDate(now.minus(RECENT));
-        // 계약한 팀이 거론되지 않은 '계약' 기사는 세지 않는다. 계약 평가 기사 하나가 잘못 나뉘어도 앞선 소문을 가리지 않게
+        // 계약한 팀이 확인되지 않은 '계약' 기사는 세지 않는다. 다른 선수의 계약이나 지난 계약 이야기가 잘못 나뉘어도
+        // 없는 계약을 만들거나 앞선 소문을 가리지 않게(이슈 #506)
+        Function<Long, List<String>> signedTeams = id -> signedTeams(p, id, linkedTeams);
         List<NewsArticle> signed = p.news().stream()
-                .filter(a -> a.getMoveKind() == MoveKind.SIGNED && !linkedTeams.apply(a.getId()).isEmpty())
+                .filter(a -> a.getMoveKind() == MoveKind.SIGNED && !signedTeams.apply(a.getId()).isEmpty())
                 .toList();
-        String signedTeam = mostLinked(signed, linkedTeams, null);
+        String signedTeam = mostLinked(signed, signedTeams, null);
         LocalDate signedOn = signed.stream()
-                .filter(a -> signedTeam == null || linkedTeams.apply(a.getId()).contains(signedTeam))
+                .filter(a -> signedTeam == null || signedTeams.apply(a.getId()).contains(signedTeam))
                 .map(a -> KoreanTime.kstDate(a.getPublishedAt()))
                 .min(Comparator.naturalOrder())
                 .orElse(null);
@@ -150,6 +155,28 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
         String before = teamBefore(p, signedTeam, signedOn);
         return new Latest(p.playerId(), p.nameKo(), p.photo(), p.photoTeam(), MoveKind.SIGNED, signedOn, before, signedTeam,
                 korean(before), korean(signedTeam));
+    }
+
+    /**
+     * 계약 기사에 거론된 팀 가운데 믿을 수 있는 계약한 팀. FA면 거론된 팀 모두, 계약 중이면 보도 날 앞쪽 MOVES_BEFORE_SIGNING
+     * 뒤로 그 팀으로 옮긴 이동 기록이 있는 팀만이다. 계약 중인 선수가 팀을 옮기는 계약은 트레이드나 방출 뒤 계약이라 이동 기록이
+     * 남는다. AI가 동료의 계약('○○와 한솥밥')이나 지난 계약 평가를 그 선수의 계약으로 나눈 기사를 거른다(2026-12 운영:
+     * 이정후 '켄리 젠슨 SF 계약', 김혜성 '노시환 시애틀 전망'). 이동 기록이 남지 않는 같은 팀 연장 계약은 이 때문에 빠진다
+     */
+    private static List<String> signedTeams(PlayerNews p, long articleId, Function<Long, List<String>> linkedTeams) {
+        List<String> teams = linkedTeams.apply(articleId);
+        if (p.freeAgent() || teams.isEmpty()) {
+            return teams;
+        }
+        LocalDate reported = p.news().stream()
+                .filter(a -> a.getId() == articleId)
+                .map(a -> KoreanTime.kstDate(a.getPublishedAt()))
+                .findFirst()
+                .orElseThrow();
+        LocalDate from = reported.minusDays(MOVES_BEFORE_SIGNING.toDays());
+        return teams.stream()
+                .filter(t -> p.moves().stream().anyMatch(m -> m.team().equals(t) && !m.date().isBefore(from)))
+                .toList();
     }
 
     /** 기사들에서 가장 많이 거론된 팀(같으면 늦은 기사에서 먼저 나온 팀). 떠나는 팀은 세지 않는다. 없으면 null */
@@ -186,10 +213,16 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .orElse(Objects.equals(p.team(), signed) ? null : p.team());
     }
 
-    private static Story story(PlayerNews p, SameArticles.Group g, Function<Long, List<String>> linkedTeams) {
+    /** 창 한 줄. 계약한 팀이 확인되지 않은 계약 기사는 창에도 두지 않는다(null) */
+    private static @Nullable Story story(PlayerNews p, SameArticles.Group g, Function<Long, List<String>> linkedTeams) {
         NewsArticle a = g.article();
-        String toTeam = linkedTeams.apply(a.getId()).stream()
-                .filter(t -> a.getMoveKind() == MoveKind.SIGNED || !t.equals(p.team()))
+        boolean signing = a.getMoveKind() == MoveKind.SIGNED;
+        List<String> teams = signing ? signedTeams(p, a.getId(), linkedTeams) : linkedTeams.apply(a.getId());
+        if (signing && teams.isEmpty()) {
+            return null;
+        }
+        String toTeam = teams.stream()
+                .filter(t -> signing || !t.equals(p.team()))
                 .findFirst()
                 .orElse(null);
         return new Story(p.playerId(), p.nameKo(), a.getMoveKind(), KoreanTime.kstDate(a.getPublishedAt()), toTeam,

@@ -153,12 +153,30 @@ class WinterMovesTest {
     }
 
     @Test
-    @DisplayName("지금 팀과 연장 계약하면 몇 년 전에 떠난 팀을 떠나는 팀으로 두지 않는다")
-    void anExtensionWithTheSameTeamLeavesNoTeamBehind() {
-        // given 디트로이트와 연장 계약, 이동 기록은 1년 전 디트로이트 계약과 그 전 애틀랜타뿐
-        WinterMoves.PlayerNews ha = player(3, "김하성", "DET",
-                List.of(moved("DET", "2025-11-27"), moved("ATL", "2025-11-03")),
-                article(MoveKind.SIGNED, "2026-12-01T03:00:00Z", "DET"));
+    @DisplayName("계약 중인 선수의 '계약' 기사는 그 팀으로 옮긴 이동 기록이 없으면 카드와 창에서 빠지고 앞선 소문이 소식이다")
+    void aSigningWithoutAMoveIsNotTrustedForAContractedPlayer() {
+        // given 이정후(샌프란시스코와 계약 중, 3년 전 입단): 12월 6일 지난 계약 평가 기사(SF), 12월 5일 다른 선수의
+        // 계약 기사(SEA)가 '계약'으로 나뉨, 12월 4일 트레이드설
+        WinterMoves.PlayerNews lee = player(1, "이정후", "SF", List.of(moved("SF", "2023-12-15")),
+                article(MoveKind.SIGNED, "2026-12-06T03:00:00Z", "SF"),
+                article(MoveKind.SIGNED, "2026-12-05T03:00:00Z", "SEA"),
+                article(MoveKind.TRADE_RUMOR, "2026-12-04T03:00:00Z", "SD"));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(lee), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::toTeam)
+                .containsExactly(tuple(MoveKind.TRADE_RUMOR, "SD"));
+        assertThat(moves.stories()).extracting(WinterMoves.Story::kind).containsExactly(MoveKind.TRADE_RUMOR);
+    }
+
+    @Test
+    @DisplayName("FA 선수의 계약 기사는 이동 기록이 생기기 전에도 카드에 오르고 떠나는 팀은 마지막 소속이다")
+    void aFreeAgentSigningShowsBeforeTheMoveIsRecorded() {
+        // given 김하성 FA(마지막 소속 애틀랜타), 11월 25일 디트로이트 합의 보도, 이동 기록은 아직 애틀랜타 FA 선언뿐
+        WinterMoves.PlayerNews ha = freeAgent(3, "김하성", "ATL", List.of(moved("ATL", "2026-11-03")),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
 
         // when
         WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
@@ -166,7 +184,7 @@ class WinterMovesTest {
 
         // then
         assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::team, WinterMoves.Latest::toTeam)
-                .containsExactly(MoveKind.SIGNED, null, "DET");
+                .containsExactly(MoveKind.SIGNED, "ATL", "DET");
     }
 
     @Test
@@ -221,7 +239,12 @@ class WinterMovesTest {
         for (NewsArticle a : news) {
             ReflectionTestUtils.setField(a, "subject", name);
         }
-        return new WinterMoves.PlayerNews(id, name, null, null, team, moves, List.of(news));
+        return new WinterMoves.PlayerNews(id, name, null, null, team, false, moves, List.of(news));
+    }
+
+    private WinterMoves.PlayerNews freeAgent(long id, String name, String team, List<WinterMoves.Moved> moves, NewsArticle... news) {
+        WinterMoves.PlayerNews p = player(id, name, team, moves, news);
+        return new WinterMoves.PlayerNews(p.playerId(), p.nameKo(), null, null, team, true, moves, p.news());
     }
 
     private static WinterMoves.Moved moved(String team, String date) {

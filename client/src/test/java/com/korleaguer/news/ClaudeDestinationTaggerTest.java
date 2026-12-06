@@ -172,7 +172,7 @@ class ClaudeDestinationTaggerTest {
         assertThat(ClaudeDestinationTagger.versionOf("claude-haiku-5-5", DestinationTagger.Kind.POSTING))
                 .isEqualTo("claude-haiku-5-5/d3");
         assertThat(ClaudeDestinationTagger.versionOf("claude-haiku-5-5", DestinationTagger.Kind.MLB))
-                .isEqualTo("claude-haiku-5-5/m2");
+                .isEqualTo("claude-haiku-5-5/m3");
         assertThat(ClaudeDestinationTagger.fitsRecord("claude-haiku-5-5")).isTrue();
         assertThat(ClaudeDestinationTagger.fitsRecord("x".repeat(60))).isFalse();
     }
