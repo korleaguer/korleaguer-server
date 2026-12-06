@@ -36,6 +36,7 @@ on:
       - 'api/src/test/**'
       - 'app/src/test/**'
       - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/dependency-submission.yml'
   workflow_dispatch:
     inputs:
       commit:
