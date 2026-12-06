@@ -118,6 +118,25 @@ class WinterMovesTest {
     }
 
     @Test
+    @DisplayName("계약 뒤 소문이라도 계약한 팀 말고 갈 팀이 거론되지 않으면 계약이 소식이다")
+    void aRumorWithoutAnotherTeamDoesNotHideTheSigning() {
+        // given 11월 25일 디트로이트 계약, 11월 26일 '안 풀리면 시즌 중 결별할 수도' 평가가 트레이드설로 나뉨(거론 팀은
+        // 디트로이트뿐이거나 없음)
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.TRADE_RUMOR, "2026-11-26T05:00:00Z", "DET"),
+                article(MoveKind.TRADE_RUMOR, "2026-11-26T03:00:00Z"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::date, WinterMoves.Latest::toTeam)
+                .containsExactly(MoveKind.SIGNED, LocalDate.parse("2026-11-25"), "DET");
+    }
+
+    @Test
     @DisplayName("14일보다 오래된 소식이나 팀 영입뿐인 선수는 카드에서 빠지고 창에는 남는다")
     void oldNewsAndTeamAdditionsStayOnlyInTheSheet() {
         // given
