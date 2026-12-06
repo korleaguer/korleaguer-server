@@ -24,7 +24,7 @@ class WinterMovesTest {
     private static final Instant NOW = Instant.parse("2026-12-07T01:00:00Z");
 
     /** 김하성 이동 기록(최신순): 11월 27일 디트로이트 계약, 11월 3일 애틀랜타에서 FA, 지난 9월 탬파베이에서 애틀랜타 */
-    private static final List<WinterMoves.Moved> HA_MOVES = List.of(moved("DET", "2026-11-27"), moved("ATL", "2026-11-03"),
+    private static final List<WinterMoves.Moved> HA_MOVES = List.of(moved("DET", "2026-11-27"), left("ATL", "2026-11-03"),
             moved("ATL", "2025-09-01"));
 
     private final Map<Long, List<String>> linked = new HashMap<>();
@@ -172,10 +172,28 @@ class WinterMovesTest {
     }
 
     @Test
+    @DisplayName("떠난 기록만 있는 팀이 거론된 '계약' 기사는 믿지 않는다")
+    void aSigningWithTheTeamHeLeftIsNotTrusted() {
+        // given 디트로이트와 계약한 김하성(FA 아님): 12월 4일 애틀랜타 사정 기사가 '계약 ATL'로 잘못 나뉨,
+        // 애틀랜타는 11월 3일 FA 선언으로 떠난 기록만 있다
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.SIGNED, "2026-12-04T03:00:00Z", "ATL"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).extracting(WinterMoves.Latest::toTeam, WinterMoves.Latest::date)
+                .containsExactly(tuple("DET", LocalDate.parse("2026-11-25")));
+        assertThat(moves.stories()).extracting(WinterMoves.Story::toTeam).containsExactly("DET");
+    }
+
+    @Test
     @DisplayName("FA 선수의 계약 기사는 이동 기록이 생기기 전에도 카드에 오르고 떠나는 팀은 마지막 소속이다")
     void aFreeAgentSigningShowsBeforeTheMoveIsRecorded() {
         // given 김하성 FA(마지막 소속 애틀랜타), 11월 25일 디트로이트 합의 보도, 이동 기록은 아직 애틀랜타 FA 선언뿐
-        WinterMoves.PlayerNews ha = freeAgent(3, "김하성", "ATL", List.of(moved("ATL", "2026-11-03")),
+        WinterMoves.PlayerNews ha = freeAgent(3, "김하성", "ATL", List.of(left("ATL", "2026-11-03")),
                 article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
 
         // when
@@ -248,7 +266,12 @@ class WinterMovesTest {
     }
 
     private static WinterMoves.Moved moved(String team, String date) {
-        return new WinterMoves.Moved(team, LocalDate.parse(date));
+        return new WinterMoves.Moved(team, LocalDate.parse(date), true);
+    }
+
+    /** 떠난 팀만 있는 이동 기록(FA 선언, 방출) */
+    private static WinterMoves.Moved left(String team, String date) {
+        return new WinterMoves.Moved(team, LocalDate.parse(date), false);
     }
 
     private NewsArticle article(MoveKind kind, String publishedAt, String... linkedTeams) {

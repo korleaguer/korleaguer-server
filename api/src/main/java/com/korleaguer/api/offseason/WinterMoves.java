@@ -79,8 +79,12 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                              @Nullable String team, boolean freeAgent, List<Moved> moves, List<NewsArticle> news) {
     }
 
-    /** 이동 기록 한 건: 옮겨 간 팀(없으면 떠난 팀) 약어와 그날 */
-    public record Moved(String team, LocalDate date) {
+    /**
+     * 이동 기록 한 건: 옮겨 간 팀(없으면 떠난 팀) 약어와 그날.
+     *
+     * @param arrived 그 팀으로 옮겨 간 기록인가(FA 선언·방출처럼 떠난 팀만 있는 기록이면 false)
+     */
+    public record Moved(String team, LocalDate date, boolean arrived) {
     }
 
     /**
@@ -159,7 +163,7 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
 
     /**
      * 계약 기사에 거론된 팀 가운데 믿을 수 있는 계약한 팀. FA면 거론된 팀 모두, 계약 중이면 보도 날 앞쪽 MOVES_BEFORE_SIGNING
-     * 뒤로 그 팀으로 옮긴 이동 기록이 있는 팀만이다. 계약 중인 선수가 팀을 옮기는 계약은 트레이드나 방출 뒤 계약이라 이동 기록이
+     * 뒤로 그 팀으로 옮겨 간 이동 기록이 있는 팀만이다(떠난 기록은 세지 않는다). 계약 중인 선수가 팀을 옮기는 계약은 트레이드나 방출 뒤 계약이라 이동 기록이
      * 남는다. AI가 동료의 계약('○○와 한솥밥')이나 지난 계약 평가를 그 선수의 계약으로 나눈 기사를 거른다(2026-12 운영:
      * 이정후 '켄리 젠슨 SF 계약', 김혜성 '노시환 시애틀 전망'). 이동 기록이 남지 않는 같은 팀 연장 계약은 이 때문에 빠진다
      */
@@ -175,7 +179,7 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .orElseThrow();
         LocalDate from = reported.minusDays(MOVES_BEFORE_SIGNING.toDays());
         return teams.stream()
-                .filter(t -> p.moves().stream().anyMatch(m -> m.team().equals(t) && !m.date().isBefore(from)))
+                .filter(t -> p.moves().stream().anyMatch(m -> m.arrived() && m.team().equals(t) && !m.date().isBefore(from)))
                 .toList();
     }
 
