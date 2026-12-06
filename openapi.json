@@ -1987,6 +1987,16 @@
                 "type" : "null"
               }
             ]
+          },
+          "moves" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/WinterMoves"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -2001,7 +2011,8 @@
           "minorHitters",
           "minorPitchers",
           "offseason",
-          "posting"
+          "posting",
+          "moves"
         ]
       },
       "LevelTotals" : {
@@ -5141,6 +5152,172 @@
           "kind",
           "levelKo",
           "teamKo"
+        ]
+      },
+      "WinterMoves" : {
+        "type" : "object",
+        "properties" : {
+          "players" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WinterMovesLatest"
+            }
+          },
+          "stories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WinterMovesStory"
+            }
+          }
+        },
+        "required" : [
+          "players",
+          "stories"
+        ]
+      },
+      "WinterMovesLatest" : {
+        "type" : "object",
+        "properties" : {
+          "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nameKo" : {
+            "type" : "string"
+          },
+          "photo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "photoTeam" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "TRADE_RUMOR",
+              "FA_RUMOR",
+              "SIGNED",
+              "TEAM_ADDITION"
+            ]
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "team" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "toTeam" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "teamKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "toTeamKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "playerId",
+          "nameKo",
+          "photo",
+          "photoTeam",
+          "kind",
+          "date",
+          "team",
+          "toTeam",
+          "teamKo",
+          "toTeamKo"
+        ]
+      },
+      "WinterMovesStory" : {
+        "type" : "object",
+        "properties" : {
+          "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nameKo" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "TRADE_RUMOR",
+              "FA_RUMOR",
+              "SIGNED",
+              "TEAM_ADDITION"
+            ]
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "toTeam" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "toTeamKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "articleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "publisher" : {
+            "type" : "string"
+          },
+          "alsoBy" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [
+          "playerId",
+          "nameKo",
+          "kind",
+          "date",
+          "toTeam",
+          "toTeamKo",
+          "articleId",
+          "title",
+          "titleKo",
+          "publisher",
+          "alsoBy"
         ]
       }
     }
