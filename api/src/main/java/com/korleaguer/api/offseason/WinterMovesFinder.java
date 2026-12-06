@@ -61,7 +61,7 @@ public class WinterMovesFinder {
                 .filter(m -> bySubject.containsKey(m.player().getNameKo()))
                 .map(m -> new WinterMoves.PlayerNews(m.player().getId(), m.player().getNameKo(),
                         profiles.photoUrl(m.player()), profiles.photoTeamAbbr(m.player(), m.team()), club(m.team()),
-                        movesOf(m.player().getId()), bySubject.get(m.player().getNameKo())))
+                        m.teamEnded(), movesOf(m.player().getId()), bySubject.get(m.player().getNameKo())))
                 .toList();
         return WinterMoves.of(players, id -> linked.getOrDefault(id, List.of()), now);
     }
@@ -73,7 +73,7 @@ public class WinterMovesFinder {
                 .map(m -> {
                     Long team = m.getToTeamId() != null ? m.getToTeamId() : m.getFromTeamId();
                     return team != null && MlbTeams.isClub(team)
-                            ? new WinterMoves.Moved(MlbTeams.abbreviation(team), m.getMoveDate()) : null;
+                            ? new WinterMoves.Moved(MlbTeams.abbreviation(team), m.getMoveDate(), m.getToTeamId() != null) : null;
                 })
                 .filter(Objects::nonNull)
                 .toList();
