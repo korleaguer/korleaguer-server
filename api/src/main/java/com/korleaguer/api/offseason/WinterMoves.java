@@ -119,7 +119,10 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
      *       12-05 평가), 마지막 기사 날로 두면 계약 날짜가 밀린다. 계약한 팀은 계약 기사에서 가장 많이 거론된 팀이다.
      *       확인된 팀(signedTeams)이 없는 계약 기사는 세지 않는다.</li>
      *   <li>계약을 처음 보도한 날 뒤에 나온 트레이드설·이적설이 있으면 그 가장 최근 소문이 소식이다(그 전 소문은 계약으로 끝났다).
-     *       가는 팀은 그날 소문 기사에서 가장 많이 거론된 팀이다.</li>
+     *       가는 팀은 그날 소문 기사에서 가장 많이 거론된 팀이다. 단 계약한 팀·지금 소속 말고 다른 팀이 거론된 소문만 센다.
+     *       계약 직후 '안 풀리면 시즌 중 결별할 수도' 같은 계약 평가가 소문으로 나뉘어 계약 소식을 가렸다(2026-12 운영 김하성
+     *       11-26). FA로 계약한 선수는 그해 6월 15일 전에는 본인 동의 없이 트레이드할 수 없어, 갈 팀 없는 소문은 계약을 덮을 만하지
+     *       않다.</li>
      * </ul>
      */
     static @Nullable Latest latest(PlayerNews p, Function<Long, List<String>> linkedTeams, Instant now) {
@@ -138,7 +141,8 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .orElse(null);
         List<NewsArticle> rumors = p.news().stream()
                 .filter(a -> a.getMoveKind() == MoveKind.TRADE_RUMOR || a.getMoveKind() == MoveKind.FA_RUMOR)
-                .filter(a -> signedOn == null || KoreanTime.kstDate(a.getPublishedAt()).isAfter(signedOn))
+                .filter(a -> signedOn == null || KoreanTime.kstDate(a.getPublishedAt()).isAfter(signedOn)
+                        && linkedTeams.apply(a.getId()).stream().anyMatch(t -> !t.equals(signedTeam) && !t.equals(p.team())))
                 .toList();
         if (!rumors.isEmpty()) {
             LocalDate date = KoreanTime.kstDate(rumors.getFirst().getPublishedAt());
