@@ -87,7 +87,7 @@ public class NewsEnricher {
     }
 
     /** 한 기사를 해 본 결과 */
-    enum Outcome {
+    private enum Outcome {
         /** 요약을 붙였다 */
         DONE,
         /** 기사 탓으로 실패했다(시도로 센다) */
@@ -109,7 +109,7 @@ public class NewsEnricher {
     }
 
     /** 앞부분만 쓰는 출처의 기사 중 피드가 앞부분·사진을 주지 않은 것의 페이지를 읽는다. 채운 기사 수 */
-    int readPages(Instant now) {
+    private int readPages(Instant now) {
         Set<String> publishers = publishers(NewsProperties.Source::lead);
         if (publishers.isEmpty()) {
             return 0;
@@ -138,7 +138,7 @@ public class NewsEnricher {
         return done;
     }
 
-    Outcome readPage(NewsArticle article, Instant now) {
+    private Outcome readPage(NewsArticle article, Instant now) {
         try {
             URI uri = URI.create(article.getUrl());
             String host = uri.getHost();
@@ -205,7 +205,7 @@ public class NewsEnricher {
      * 기사에 Claude 한국어 요약을 붙인다(요약기가 켜져 있을 때만). 사용자 결정(11-11): 국내·영어 모든 출처의 기사를 요약해
      * 우리 화면에서 읽게 한다. 영어 기사는 한국어 제목도 붙인다. 붙인 기사 수
      */
-    int summarize(Instant now) {
+    private int summarize(Instant now) {
         if (!summarizer.enabled()) {
             return 0;
         }
@@ -249,7 +249,7 @@ public class NewsEnricher {
      *
      * @param pages 이 출처를 받을 수집기(AI 요약 출처는 aiFetcher, 앞부분 출처는 우리 이름으로 보는 fetcher)
      */
-    Outcome enrich(NewsArticle article, PoliteFetcher pages, Instant now) {
+    private Outcome enrich(NewsArticle article, PoliteFetcher pages, Instant now) {
         try {
             URI uri = URI.create(article.getUrl());
             String host = uri.getHost();
