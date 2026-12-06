@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -82,9 +83,21 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
     /**
      * 이동 기록 한 건: 옮겨 간 팀(없으면 떠난 팀) 약어와 그날.
      *
-     * @param arrived 그 팀으로 옮겨 간 기록인가(FA 선언·방출처럼 떠난 팀만 있는 기록이면 false)
+     * @param arrived 그 팀으로 옮겨 간 기록인가(트레이드·웨이버 영입·계약). FA 선언·방출·부상자 명단 복귀처럼 그 팀에 있던 채로
+     *                남은 기록이면 false
      */
     public record Moved(String team, LocalDate date, boolean arrived) {
+
+        /**
+         * 새 팀으로 들어오는 이동 기록 종류: 트레이드(TR), 웨이버 영입(CLW), FA 계약(SFA), 계약(SGN). MLB 기록의 '받는 팀'(toTeam)은
+         * FA 선언·방출·부상자 명단 복귀에도 원래 팀으로 차 있어서 팀이 있는지로는 가를 수 없다(2026-12 운영: 이정후 9월 부상자 명단
+         * 복귀 기록이 'SF로 옮김'으로 세어져 동료의 SF 계약 기사가 이정후 계약으로 통과했다)
+         */
+        static final Set<String> JOINS = Set.of("TR", "CLW", "SFA", "SGN");
+
+        public static Moved of(String team, LocalDate date, @Nullable String typeCode) {
+            return new Moved(team, date, typeCode != null && JOINS.contains(typeCode));
+        }
     }
 
     /**
