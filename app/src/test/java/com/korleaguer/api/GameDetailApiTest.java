@@ -165,6 +165,25 @@ class GameDetailApiTest {
     }
 
     @Test
+    @DisplayName("저장된 경기 상세가 null이면 오류 없이 상세 없음으로 답한다")
+    void detailStoredAsJsonNullIsUnavailable() throws Exception {
+        // given
+        PlayerGameDetail saved = details.findByPlayerIdAndGamePk(1, 1001).orElseThrow();
+        String original = saved.getPayload();
+        saved.update("null", true, Instant.parse("2026-11-01T11:00:00Z"));
+        details.save(saved);
+        try {
+            // when // then
+            mockMvc.perform(get("/api/players/1/games/1001"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.available").value(false));
+        } finally {
+            saved.update(original, true, Instant.parse("2026-11-01T11:00:00Z"));
+            details.save(saved);
+        }
+    }
+
+    @Test
     @DisplayName("공 영상을 밖에 묻는 조회가 꽉 차면 기다리지 않고 503으로 돌려보내고, 비면 다시 받는다")
     void clipLookupBeyondTheSlotsIs503() throws Exception {
         // given

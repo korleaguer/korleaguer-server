@@ -463,13 +463,16 @@ class HighlightTitleIngestTest {
     }
 
     @Test
-    @DisplayName("읽을 수 없는 경기 기록과 영어 이름을 모르는 선수의 제목은 건너뛴다")
+    @DisplayName("읽을 수 없거나 null로 저장된 경기 기록과 영어 이름을 모르는 선수의 제목은 건너뛴다")
     void aSavedDetailThatCannotBeReadOrWhosePlayerHasNoEnglishNameIsSkipped() {
         // given
         saveDetail(lee, SOLO);
         PlayerGameDetail broken = new PlayerGameDetail(lee.getId(), nextGamePk++);
         broken.update("{not json", true, clock.instant());
         realDetails.save(broken);
+        PlayerGameDetail jsonNull = new PlayerGameDetail(lee.getId(), nextGamePk++);
+        jsonNull.update("null", true, clock.instant());
+        realDetails.save(jsonNull);
         HighlightTitleIngest ingest = ingest();
 
         // when // then

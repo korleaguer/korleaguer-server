@@ -184,7 +184,8 @@ public class GameDetailService {
 
     private Optional<GameDetail> read(PlayerGameDetail saved) {
         try {
-            return Optional.of(withVideoSwitch(json.readValue(saved.getPayload(), GameDetail.class)));
+            // 저장된 값이 JSON null이면 readValue가 null을 돌려준다. 그때는 저장된 상세가 없는 것으로 본다
+            return Optional.ofNullable(json.readValue(saved.getPayload(), GameDetail.class)).map(this::withVideoSwitch);
         } catch (JacksonException e) {
             log.warn("game detail {} for player {}: stored JSON is unreadable", saved.getGamePk(),
                     saved.getPlayerId(), e);
