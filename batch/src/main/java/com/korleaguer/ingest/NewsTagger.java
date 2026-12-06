@@ -26,7 +26,7 @@ import java.util.Optional;
 
 /**
  * 기사마다 그 선수의 행선지로 거론된 MLB 구단을 골라 둔다(DestinationTagger, 이슈 #115). 홈 MLB 도전 카드의
- * '행선지로 거론된 구단'이 센다. NewsScheduler가 요약(NewsEnricher) 다음에 부른다.
+ * '행선지로 거론된 구단'이 센다. MLB 선수 기사는 이적 소식 종류도 함께 고른다(홈 '이번 겨울 이적 소식', 이슈 #504). NewsScheduler가 요약(NewsEnricher) 다음에 부른다.
  * <ul>
  *   <li>요약이 붙은 기사는 요약을 읽고, 요약을 포기한 기사는 제목·앞부분으로 고른다. 요약이 곧 붙을 기사는 기다린다.</li>
  *   <li>최근 기사부터 한 번에 PER_RUN건. 답을 읽을 수 없으면(기사 탓) MAX_ATTEMPTS번까지만 다시 해 본다.
@@ -43,7 +43,8 @@ public class NewsTagger {
 
     private static final Logger log = LoggerFactory.getLogger(NewsTagger.class);
 
-    static final int PER_RUN = 40;
+    /** 한 차례에 고를 기사 수. 지시문 판이 바뀌면 최근 OLDEST일 기사(MLB 선수 약 450건)를 다시 고르므로 몇 차례 안에 끝나게 둔다 */
+    static final int PER_RUN = 120;
     static final int MAX_ATTEMPTS = 3;
     /** 홈은 최근 7일만 센다. 그보다 넉넉히 고른다 */
     static final Duration OLDEST = Duration.ofDays(30);
@@ -125,7 +126,7 @@ public class NewsTagger {
             }
             // 주인공이 아닌 기사는 목록에서 뺀다(이슈 #129). 답에 판단이 없으면 null(보인다)
             Boolean offTopic = picked.aboutPlayer() == null ? null : !picked.aboutPlayer();
-            article.destinationsTagged(version, now, offTopic);
+            article.destinationsTagged(version, now, offTopic, picked.moveKind());
             articles.save(article);
         });
     }

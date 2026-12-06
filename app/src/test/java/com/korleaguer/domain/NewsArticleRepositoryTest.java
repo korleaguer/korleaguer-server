@@ -127,10 +127,10 @@ class NewsArticleRepositoryTest {
         // given
         saved("노시환", "https://s.example/1", Instant.parse("2026-11-10T00:00:00Z")); // 아직 판정 안 함(보임)
         NewsArticle aboutHim = saved("노시환", "https://s.example/2", Instant.parse("2026-11-11T00:00:00Z"));
-        aboutHim.destinationsTagged("v1", SINCE, false); // 주인공(보임)
+        aboutHim.destinationsTagged("v1", SINCE, false, null); // 주인공(보임)
         news.save(aboutHim);
         NewsArticle offTopic = saved("노시환", "https://s.example/3", Instant.parse("2026-11-12T00:00:00Z"));
-        offTopic.destinationsTagged("v1", SINCE, true); // 주인공 아님(뺀다)
+        offTopic.destinationsTagged("v1", SINCE, true, null); // 주인공 아님(뺀다)
         news.save(offTopic);
         otherPublisher("https://s.example/4"); // 다른 언론사(뺀다)
         saved("이정후", "https://s.example/5", Instant.parse("2026-11-13T00:00:00Z")); // 다른 선수
@@ -148,7 +148,7 @@ class NewsArticleRepositoryTest {
         // given
         NewsArticle shown = summarized("https://m.example/1", "마이데일리", CURRENT, "2026-11-10T00:00:00Z");
         NewsArticle offTopic = summarized("https://m.example/2", "마이데일리", CURRENT, "2026-11-11T00:00:00Z");
-        offTopic.destinationsTagged("v1", SINCE, true);
+        offTopic.destinationsTagged("v1", SINCE, true, null);
         news.save(offTopic);
         summarized("https://m.example/3", "다른 언론사", CURRENT, "2026-11-12T00:00:00Z");
         saved("노시환", "https://m.example/4", Instant.parse("2026-11-13T00:00:00Z")); // 요약 없음
