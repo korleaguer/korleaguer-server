@@ -73,7 +73,7 @@ public class WinterMovesFinder {
                 .map(m -> {
                     Long team = m.getToTeamId() != null ? m.getToTeamId() : m.getFromTeamId();
                     return team != null && MlbTeams.isClub(team)
-                            ? new WinterMoves.Moved(MlbTeams.abbreviation(team), m.getMoveDate(), m.getToTeamId() != null) : null;
+                            ? WinterMoves.Moved.of(MlbTeams.abbreviation(team), m.getMoveDate(), m.getTypeCode()) : null;
                 })
                 .filter(Objects::nonNull)
                 .toList();
