@@ -151,6 +151,11 @@ class GameIngestTest {
         }
 
         @Override
+        public List<MlbGameLogSplit> getTeamSeasonTotals(int sportId, Group group, int season) {
+            return delegate.getTeamSeasonTotals(sportId, group, season);
+        }
+
+        @Override
         public List<MlbScheduleGame> getSeasonSchedule(Collection<Long> teamIds, int season) {
             requests++;
             return delegate.getSeasonSchedule(teamIds, season);
