@@ -141,8 +141,8 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .orElse(null);
         List<NewsArticle> rumors = p.news().stream()
                 .filter(a -> a.getMoveKind() == MoveKind.TRADE_RUMOR || a.getMoveKind() == MoveKind.FA_RUMOR)
-                .filter(a -> signedOn == null || KoreanTime.kstDate(a.getPublishedAt()).isAfter(signedOn)
-                        && linkedTeams.apply(a.getId()).stream().anyMatch(t -> !t.equals(signedTeam) && !t.equals(p.team())))
+                .filter(a -> signedOn == null || (KoreanTime.kstDate(a.getPublishedAt()).isAfter(signedOn)
+                        && linkedTeams.apply(a.getId()).stream().anyMatch(t -> !t.equals(signedTeam) && !t.equals(p.team()))))
                 .toList();
         if (!rumors.isEmpty()) {
             LocalDate date = KoreanTime.kstDate(rumors.getFirst().getPublishedAt());
