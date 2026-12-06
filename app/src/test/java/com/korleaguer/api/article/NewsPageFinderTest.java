@@ -105,7 +105,7 @@ class NewsPageFinderTest {
         NewsArticle dropped = article(2, "노시환", title, "뉴시스", "2026-11-12T01:00:00Z");
         NewsArticle sports = article(3, "노시환", title, "스포츠조선", "2026-11-12T01:10:00Z");
         NewsArticle offTopic = article(4, "노시환", title, "스포츠동아", "2026-11-12T01:30:00Z");
-        offTopic.destinationsTagged("claude-haiku-5-5/v1", Instant.parse("2026-11-12T02:00:00Z"), true);
+        offTopic.destinationsTagged("claude-haiku-5-5/v1", Instant.parse("2026-11-12T02:00:00Z"), true, null);
         NewsArticle chosun = article(5, "노시환", title, "조선일보", "2026-11-12T02:00:00Z");
         NewsArticle sportsAgain = article(6, "노시환", title, "스포츠조선", "2026-11-12T03:00:00Z");
         stored(current, dropped, sports, offTopic, chosun, sportsAgain);

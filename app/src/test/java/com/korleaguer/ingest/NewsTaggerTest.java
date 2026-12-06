@@ -59,6 +59,8 @@ class NewsTaggerTest {
         String mlbVersion = "fake/m1";
         /** 이 제목들은 '주인공 아님'으로 답한다 */
         final java.util.Set<String> offTopicTitles = new java.util.HashSet<>();
+        /** 이 제목들은 이 이적 소식 종류로 답한다(나머지는 종류 없음) */
+        final Map<String, NewsArticle.MoveKind> moveKinds = new java.util.HashMap<>();
         RuntimeException failure;
 
         FakeTagger(Map<String, Optional<List<Destination>>> answers) {
@@ -78,9 +80,9 @@ class NewsTaggerTest {
             asked.add(title);
             kinds.add(kind);
             if (offTopicTitles.contains(title)) {
-                return Optional.of(new Tagging(List.of(), false));
+                return Optional.of(new Tagging(List.of(), false, null));
             }
-            return answers.getOrDefault(title, Optional.of(List.<Destination>of())).map(d -> new Tagging(d, true));
+            return answers.getOrDefault(title, Optional.of(List.<Destination>of())).map(d -> new Tagging(d, true, moveKinds.get(title)));
         }
 
         @Override
@@ -340,6 +342,28 @@ class NewsTaggerTest {
 
         // then
         assertThat(fake.kinds).containsExactly(Kind.MLB);
+    }
+
+    @Test
+    @DisplayName("MLB 선수 기사는 고른 이적 소식 종류를 기사에 적고, 다시 골라 소식이 아니면 지운다")
+    void savesTheMoveKindAndClearsItWhenARetagFindsNone() {
+        // given
+        NewsArticle article = article("김혜성", "텍사스 트레이드 시나리오", "2026-11-12T01:00:00Z", true, 0);
+        FakeTagger fake = new FakeTagger(Map.of("텍사스 트레이드 시나리오",
+                Optional.of(List.of(new DestinationTagger.Destination("TEX", Stance.LINKED)))));
+        fake.moveKinds.put("텍사스 트레이드 시나리오", NewsArticle.MoveKind.TRADE_RUMOR);
+        tagger(fake).tag();
+        assertThat(articles.findById(article.getId()).orElseThrow().getMoveKind())
+                .isEqualTo(NewsArticle.MoveKind.TRADE_RUMOR);
+
+        FakeTagger second = new FakeTagger(Map.of());
+        second.mlbVersion = "fake/m2";
+
+        // when
+        tagger(second).tag();
+
+        // then
+        assertThat(articles.findById(article.getId()).orElseThrow().getMoveKind()).isNull();
     }
 
     private NewsArticle article(String title, String publishedAt, boolean summarized, int failedSummaries) {

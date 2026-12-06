@@ -56,6 +56,16 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
                                            @Param("publishers") Collection<String> publishers, Pageable page);
 
     /**
+     * subjects 선수들의 기사 가운데 since 뒤에 나온, 이적 소식 종류가 있는 것(그 언론사들의, 주인공이 아닌 기사는 빼고,
+     * 늦은 순). 홈 '이번 겨울 이적 소식'(이슈 #504). subjects·publishers는 비어 있으면 안 된다
+     */
+    @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
+            + " and a.moveKind is not null and a.publishedAt >= :since and " + ON_TOPIC
+            + " order by a.publishedAt desc, a.id desc")
+    List<NewsArticle> findMoveNews(@Param("subjects") Collection<String> subjects,
+                                   @Param("publishers") Collection<String> publishers, @Param("since") Instant since);
+
+    /**
      * 뉴스 탭 한 쪽의 재료: subjects 선수들의 기사 가운데 그 언론사들의, 선수가 주인공인(AI가 아니라고 하지 않은) 기사를
      * (before, beforeId)보다 오래된 것부터 늦은 순으로. 쪽 넘기기 기준은 발행 시각과 번호다(같은 시각이면 번호가 작은 쪽이 뒤).
      * subjects·publishers는 비어 있으면 안 된다

@@ -305,7 +305,7 @@ class PostingFinderTest {
                 Instant.parse("2026-11-10T02:00:00Z"), Instant.parse("2026-11-10T02:10:00Z"));
         NewsArticle kbo = new NewsArticle("노시환", "https://news.example.kr/2", "h2", "김도영→유격수, 노시환→미국행…최고 3루수 자리",
                 "마이데일리", Instant.parse("2026-11-10T03:00:00Z"), Instant.parse("2026-11-10T03:10:00Z"));
-        kbo.destinationsTagged("claude-haiku-5-5/d2", Instant.parse("2026-11-10T04:00:00Z"), true);
+        kbo.destinationsTagged("claude-haiku-5-5/d2", Instant.parse("2026-11-10T04:00:00Z"), true, null);
         saved(kbo, about);
 
         // when

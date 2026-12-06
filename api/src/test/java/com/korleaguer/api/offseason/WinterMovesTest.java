@@ -1,0 +1,240 @@
+package com.korleaguer.api.offseason;
+
+import com.korleaguer.domain.NewsArticle;
+import com.korleaguer.domain.NewsArticle.MoveKind;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+/** 홈 '이번 겨울 이적 소식': 선수마다 최근 소식 한 건(종류·날짜·떠나는 팀·가는 팀)과 창에 보일 소식 */
+class WinterMovesTest {
+
+    /** 한국 12월 7일 오전 */
+    private static final Instant NOW = Instant.parse("2026-12-07T01:00:00Z");
+
+    /** 김하성 이동 기록(최신순): 11월 27일 디트로이트 계약, 11월 3일 애틀랜타에서 FA, 지난 9월 탬파베이에서 애틀랜타 */
+    private static final List<WinterMoves.Moved> HA_MOVES = List.of(moved("DET", "2026-11-27"), moved("ATL", "2026-11-03"),
+            moved("ATL", "2025-09-01"));
+
+    private final Map<Long, List<String>> linked = new HashMap<>();
+    private long nextId = 1;
+
+    @Test
+    @DisplayName("그날 기사에서 가장 많이 거론된 팀을 가는 팀으로 두고 지금 소속은 세지 않는다")
+    void picksTheMostLinkedTeamOfTheLatestDay() {
+        // given 한국 12월 6일 기사 셋(텍사스 둘, 토론토 하나, 지금 소속 다저스는 빼고), 12월 2일 기사(애틀랜타)
+        NewsArticle texas = article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z", "TEX");
+        NewsArticle toronto = article(MoveKind.TRADE_RUMOR, "2026-12-06T02:00:00Z", "TOR", "LAD");
+        NewsArticle texasAgain = article(MoveKind.TRADE_RUMOR, "2026-12-06T01:00:00Z", "TEX");
+        NewsArticle older = article(MoveKind.TRADE_RUMOR, "2026-12-02T01:00:00Z", "ATL");
+        WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(moved("LAD", "2024-12-18")), texas, toronto, texasAgain, older);
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(kim), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).containsExactly(new WinterMoves.Latest(2, "김혜성", null, null,
+                MoveKind.TRADE_RUMOR, LocalDate.parse("2026-12-06"), "LAD", "TEX", "LA 다저스", "텍사스"));
+    }
+
+    @Test
+    @DisplayName("거론된 팀이 없으면 가는 팀을 비운다")
+    void leavesTheDestinationEmptyWhenNoTeamIsLinked() {
+        // given
+        WinterMoves.PlayerNews lee = player(1, "이정후", "SF", List.of(),
+                article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(lee), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.team()).isEqualTo("SF");
+        assertThat(latest.toTeam()).isNull();
+    }
+
+    @Test
+    @DisplayName("계약 소식은 계약한 팀을 가는 팀으로, 이동 기록의 계약 전 소속을 떠나는 팀으로 둔다")
+    void aSigningLeavesTheTeamBeforeIt() {
+        // given 지금 소속은 이미 디트로이트, 이동 기록은 최신순으로 디트로이트 계약 · 애틀랜타 FA 선언
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.SIGNED, "2026-11-27T03:00:00Z", "DET"),
+                article(MoveKind.FA_RUMOR, "2026-11-27T01:00:00Z", "PHI"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then 같은 날 소문 기사가 있어도 계약이 소식이다
+        assertThat(latest.kind()).isEqualTo(MoveKind.SIGNED);
+        assertThat(latest.team()).isEqualTo("ATL");
+        assertThat(latest.toTeam()).isEqualTo("DET");
+    }
+
+    @Test
+    @DisplayName("계약 날은 처음 보도된 날이고, 그 뒤 평가 기사가 이어져도 밀리지 않는다")
+    void aSigningKeepsTheDayItWasFirstReported() {
+        // given 11-25 합의 보도, 12-05 평가 기사(둘 다 계약), 11-20 소문(계약 전)
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.SIGNED, "2026-12-05T03:00:00Z", "DET"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"),
+                article(MoveKind.FA_RUMOR, "2026-11-24T03:00:00Z", "PHI"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.kind()).isEqualTo(MoveKind.SIGNED);
+        assertThat(latest.date()).isEqualTo(LocalDate.parse("2026-11-25"));
+    }
+
+    @Test
+    @DisplayName("계약 뒤에 나온 트레이드설은 계약보다 앞선 소식이다")
+    void aRumorAfterTheSigningIsTheLatestNews() {
+        // given
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.TRADE_RUMOR, "2026-12-04T03:00:00Z", "SEA", "DET"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::team, WinterMoves.Latest::toTeam)
+                .containsExactly(MoveKind.TRADE_RUMOR, "DET", "SEA");
+    }
+
+    @Test
+    @DisplayName("14일보다 오래된 소식이나 팀 영입뿐인 선수는 카드에서 빠지고 창에는 남는다")
+    void oldNewsAndTeamAdditionsStayOnlyInTheSheet() {
+        // given
+        WinterMoves.PlayerNews song = player(4, "송성문", "SD", List.of(),
+                article(MoveKind.TEAM_ADDITION, "2026-12-02T03:00:00Z"));
+        WinterMoves.PlayerNews bae = player(6, "배지환", null, List.of(),
+                article(MoveKind.FA_RUMOR, "2026-11-20T03:00:00Z", "PIT"));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(song, bae), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).isEmpty();
+        assertThat(moves.stories()).extracting(WinterMoves.Story::nameKo, WinterMoves.Story::kind, WinterMoves.Story::toTeam)
+                .containsExactly(tuple("송성문", MoveKind.TEAM_ADDITION, null),
+                        tuple("배지환", MoveKind.FA_RUMOR, "PIT"));
+    }
+
+    @Test
+    @DisplayName("카드는 소식이 늦은 선수부터 둔다")
+    void ordersPlayersByTheirLatestNews() {
+        // given
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.SIGNED, "2026-11-27T03:00:00Z", "DET"));
+        WinterMoves.PlayerNews lee = player(1, "이정후", "SF", List.of(),
+                article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z"));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(ha, lee), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).extracting(WinterMoves.Latest::nameKo).containsExactly("이정후", "김하성");
+    }
+
+    @Test
+    @DisplayName("지금 팀과 연장 계약하면 몇 년 전에 떠난 팀을 떠나는 팀으로 두지 않는다")
+    void anExtensionWithTheSameTeamLeavesNoTeamBehind() {
+        // given 디트로이트와 연장 계약, 이동 기록은 1년 전 디트로이트 계약과 그 전 애틀랜타뿐
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET",
+                List.of(moved("DET", "2025-11-27"), moved("ATL", "2025-11-03")),
+                article(MoveKind.SIGNED, "2026-12-01T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::team, WinterMoves.Latest::toTeam)
+                .containsExactly(MoveKind.SIGNED, null, "DET");
+    }
+
+    @Test
+    @DisplayName("FA로 나갔다가 같은 팀과 다시 계약해도 떠나는 팀을 비운다")
+    void reSigningAfterFreeAgencyLeavesNoTeamBehind() {
+        // given 이번 겨울 디트로이트에서 FA, 다시 디트로이트와 계약, 그 전 시즌 애틀랜타
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET",
+                List.of(moved("DET", "2026-11-30"), moved("DET", "2026-11-03"), moved("ATL", "2025-11-27")),
+                article(MoveKind.SIGNED, "2026-11-30T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.team()).isNull();
+    }
+
+    @Test
+    @DisplayName("계약한 팀이 거론되지 않은 '계약' 기사는 앞선 트레이드설을 가리지 않는다")
+    void aSigningWithoutTeamDoesNotHideEarlierRumors() {
+        // given 12월 6일 계약 평가 기사(거론 팀 없음), 12월 4일 트레이드설
+        WinterMoves.PlayerNews lee = player(1, "이정후", "SF", List.of(),
+                article(MoveKind.SIGNED, "2026-12-06T03:00:00Z"),
+                article(MoveKind.TRADE_RUMOR, "2026-12-04T03:00:00Z", "SEA"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(lee), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::date, WinterMoves.Latest::toTeam)
+                .containsExactly(MoveKind.TRADE_RUMOR, LocalDate.parse("2026-12-04"), "SEA");
+    }
+
+    @ParameterizedTest(name = "{0} 소식이면 카드에 {1}")
+    @CsvSource({"2026-11-23T03:00:00Z, true", "2026-11-22T03:00:00Z, false"})
+    @DisplayName("카드에는 한국 날짜로 14일 전 소식까지 오르고 15일 전 소식은 오르지 않는다")
+    void theCardKeepsTwoWeeksOfNews(String publishedAt, boolean shown) {
+        // given 지금은 한국 12월 7일 오전
+        WinterMoves.PlayerNews lee = player(1, "이정후", "SF", List.of(),
+                article(MoveKind.TRADE_RUMOR, publishedAt, "SEA"));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(lee), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).hasSize(shown ? 1 : 0);
+    }
+
+    private WinterMoves.PlayerNews player(long id, String name, String team, List<WinterMoves.Moved> moves, NewsArticle... news) {
+        for (NewsArticle a : news) {
+            ReflectionTestUtils.setField(a, "subject", name);
+        }
+        return new WinterMoves.PlayerNews(id, name, null, null, team, moves, List.of(news));
+    }
+
+    private static WinterMoves.Moved moved(String team, String date) {
+        return new WinterMoves.Moved(team, LocalDate.parse(date));
+    }
+
+    private NewsArticle article(MoveKind kind, String publishedAt, String... linkedTeams) {
+        long id = nextId++;
+        Instant at = Instant.parse(publishedAt);
+        NewsArticle a = new NewsArticle("선수", "https://news.example.kr/" + id, "h" + id, "기사 " + id, "스포츠신문", at, at);
+        ReflectionTestUtils.setField(a, "id", id);
+        a.destinationsTagged("fake/m2", at, false, kind);
+        linked.put(id, List.of(linkedTeams));
+        return a;
+    }
+}

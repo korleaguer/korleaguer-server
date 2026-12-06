@@ -1,5 +1,6 @@
 package com.korleaguer.news;
 
+import com.korleaguer.domain.NewsArticle;
 import com.korleaguer.domain.NewsDestination.Stance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -93,6 +94,25 @@ class ClaudeDestinationTaggerTest {
     }
 
     @Test
+    @DisplayName("첫 줄의 이적 소식 종류를 읽고 '없음'이나 모르는 말이면 종류를 비운다")
+    void readsTheMoveKind() {
+        // given // when
+        DestinationTagger.Tagging rumor = ClaudeDestinationTagger.parse("소식: 트레이드설\nTEX +\n주인공: 예").orElseThrow();
+
+        // then
+        assertThat(rumor.moveKind()).isEqualTo(NewsArticle.MoveKind.TRADE_RUMOR);
+        assertThat(rumor.destinations()).containsExactly(new DestinationTagger.Destination("TEX", Stance.LINKED));
+        assertThat(ClaudeDestinationTagger.parse("**소식: 팀 영입**\n주인공: 예").orElseThrow().moveKind())
+                .isEqualTo(NewsArticle.MoveKind.TEAM_ADDITION);
+        assertThat(ClaudeDestinationTagger.parse("소식: 이적설").orElseThrow().moveKind())
+                .isEqualTo(NewsArticle.MoveKind.FA_RUMOR);
+        assertThat(ClaudeDestinationTagger.parse("소식: 계약\nDET +").orElseThrow().moveKind())
+                .isEqualTo(NewsArticle.MoveKind.SIGNED);
+        assertThat(ClaudeDestinationTagger.parse("소식: 없음\n주인공: 예").orElseThrow().moveKind()).isNull();
+        assertThat(ClaudeDestinationTagger.parse("소식: 루머\n주인공: 예").orElseThrow().moveKind()).isNull();
+    }
+
+    @Test
     @DisplayName("같은 구단은 첫 줄만 쓰고 메이저 구단이 아니면 뺀다")
     void keepsTheFirstLineForATeamAndSkipsWhatIsNotAnMlbClub() {
         // when // then
@@ -117,8 +137,11 @@ class ClaudeDestinationTaggerTest {
         // when // then
         // 이슈 #139: MLB 선수 지시문도 같은 답 모양(구단 줄 + 마지막 줄 '주인공')을 쓴다
         for (String prompt : List.of(ClaudeDestinationTagger.SYSTEM, ClaudeDestinationTagger.SYSTEM_MLB)) {
-            assertThat(prompt).contains("%s", "'주인공: 예'", "'주인공: 아니오'", "'약어 +'", "'약어 -'", "'없음'");
+            assertThat(prompt).contains("%s", "'주인공: 예'", "'주인공: 아니오'", "'약어 +'", "'약어 -'");
         }
+        assertThat(ClaudeDestinationTagger.SYSTEM).contains("'없음'");
+        // 이슈 #504: MLB 선수 지시문은 첫 줄에 이적 소식 종류를 묻는다(구단이 없으면 구단 줄 없이)
+        assertThat(ClaudeDestinationTagger.SYSTEM_MLB).contains("'소식: '", "트레이드설:", "이적설:", "계약:", "팀 영입:", "없음:");
     }
 
     @Test
@@ -149,7 +172,7 @@ class ClaudeDestinationTaggerTest {
         assertThat(ClaudeDestinationTagger.versionOf("claude-haiku-5-5", DestinationTagger.Kind.POSTING))
                 .isEqualTo("claude-haiku-5-5/d3");
         assertThat(ClaudeDestinationTagger.versionOf("claude-haiku-5-5", DestinationTagger.Kind.MLB))
-                .isEqualTo("claude-haiku-5-5/m1");
+                .isEqualTo("claude-haiku-5-5/m2");
         assertThat(ClaudeDestinationTagger.fitsRecord("claude-haiku-5-5")).isTrue();
         assertThat(ClaudeDestinationTagger.fitsRecord("x".repeat(60))).isFalse();
     }
