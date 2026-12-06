@@ -8,7 +8,7 @@
 
 FROM eclipse-temurin:21-jdk AS app
 WORKDIR /workspace
-COPY gradlew settings.gradle build.gradle ./
+COPY gradlew settings.gradle build.gradle gradle.properties ./
 COPY gradle gradle
 # 모듈마다 build.gradle만 먼저 넣는다(settings.gradle의 include와 같게 유지).
 COPY core/build.gradle core/
