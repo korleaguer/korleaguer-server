@@ -163,7 +163,7 @@ scp deploy/korleaguer-deploy deploy/korleaguer-backup deploy/korleaguer-alert �
 
 (누구나 쓸 수 있는 `/tmp` 대신 내 홈 폴더를 거친다.) 관리용 계정(아래)이 있으면 Claude Code가 `ssh korleaguer-admin`으로 같은 일을 한다.
 
-`compose.yaml`·`Caddyfile`·`otelcol.yaml`을 고쳤으면 `server-setup.sh`를 다시 실행한다(위 "처음 한 번"의 2번). Caddyfile만 바꿨으면 `docker exec korleaguer-caddy caddy reload --config /etc/caddy/Caddyfile`로 바로 읽힌다.
+`compose.yaml`·`Caddyfile`·`otelcol.yaml`·`mysql-init-app-user.sh`를 고쳤으면 `server-setup.sh`를 다시 실행한다(위 "처음 한 번"의 2번). Caddyfile만 바꿨으면 `docker exec korleaguer-caddy caddy reload --config /etc/caddy/Caddyfile`로 바로 읽힌다.
 
 **예전 방식(서비스 `web`·`api`, 숫자 붙는 컨테이너)에서 블루-그린으로 옮기기(2026-11, 한 번만):** 이 폴더를 서버에 복사하고 `sudo bash korleaguer-migrate-blue-green`. 배포 잠금을 잡고 새 파일을 설치한 뒤 caddy·mysql을 새 이름으로 다시 만들고(caddy 몇 초·mysql 수십 초 끊김), 지금 버전 그대로 웹 → API를 새 방식으로 다시 배포한다. 다시 실행해도 된다.
 
@@ -185,6 +185,37 @@ scp deploy/add-admin.sh ~/.ssh/korleaguer-admin.pub 내계정@pigeon.ddns.net: &
   스크립트를 실행한 계정 자신을 주면 거절한다. 그래서 `claude` 계정을 바꾸거나 지울 때는 `ubuntu` 같은 다른 계정에서 실행한다.
 - 회수: 서버에서 `sudo bash add-admin.sh --user claude --remove`(키를 지우고 계정을 만료시켜 접속부터 막은 뒤, 로그인 세션과 그 계정이 sudo로 띄운 프로세스까지 끝내고 sudo 권한·계정·홈을 지운다). 내 컴퓨터에서는 키 두 파일,
   `~/.ssh/config`의 `korleaguer-admin` 묶음, 작업 폴더 `.claude/settings.local.json`의 허용 규칙을 지운다.
+
+## DB 계정
+
+API는 DB 계정을 둘 쓴다(2026-12-06).
+
+- `korleaguer_app`: API가 평소 쿼리에 쓴다. 데이터 읽기·추가·수정·삭제(`SELECT, INSERT, UPDATE, DELETE`)만 되고 표 구조는 바꾸지 못한다.
+  비밀번호는 `mysql.env`의 `MYSQL_APP_PASSWORD`와 `api.env`의 `SPRING_DATASOURCE_PASSWORD`(같은 값).
+- `korleaguer`: API가 뜰 때 Flyway가 표 구조를 바꾸는 데만 쓴다(`compose.yaml`의 `SPRING_FLYWAY_USER`).
+  비밀번호는 `mysql.env`의 `MYSQL_PASSWORD`와 `api.env`의 `SPRING_FLYWAY_PASSWORD`(같은 값).
+- 백업·알람·복원은 root를 쓴다.
+
+새 서버는 MySQL이 빈 볼륨에서 처음 뜰 때 `mysql-init-app-user.sh`가 `korleaguer_app`을 만든다.
+이 계정이 없던 서버(2026-12-06 전에 만든 DB)는 한 번만 이렇게 만든다. 배포 잠금을 잡고, 비밀번호는 화면에 찍지 않는다.
+
+```bash
+sudo -iu deploy
+cd /srv/korleaguer
+exec 9> .deploy.lock && flock 9
+app_pw="$(openssl rand -hex 24)"
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot' <<SQL
+CREATE USER IF NOT EXISTS 'korleaguer_app'@'%' IDENTIFIED BY '${app_pw}';
+GRANT SELECT, INSERT, UPDATE, DELETE ON korleaguer.* TO 'korleaguer_app'@'%';
+SQL
+old_pw="$(grep '^SPRING_DATASOURCE_PASSWORD=' api.env | cut -d= -f2-)"
+printf 'MYSQL_APP_PASSWORD=%s\n' "$app_pw" >> mysql.env
+sed -i "s/^SPRING_DATASOURCE_PASSWORD=.*/SPRING_DATASOURCE_PASSWORD=${app_pw}/" api.env
+printf 'SPRING_FLYWAY_PASSWORD=%s\n' "$old_pw" >> api.env
+exec 9>&-
+```
+
+그다음 새 `compose.yaml`을 넣고(`server-setup.sh` 다시 실행) API를 다시 배포한다. 다음 배포 때 MySQL 컨테이너가 새 설정으로 다시 만들어진다(수십 초 끊김).
 
 ## 백업·복원
 
