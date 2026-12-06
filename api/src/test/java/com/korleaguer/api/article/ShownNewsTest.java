@@ -56,7 +56,7 @@ class ShownNewsTest {
         // given
         Set<String> publishers = Set.of("스포츠신문");
         NewsArticle offTopic = article("다른 선수 이야기 속 노시환", "스포츠신문");
-        offTopic.destinationsTagged("model", AT, true);
+        offTopic.destinationsTagged("model", AT, true, null);
         NewsArticle notJudged = article("노시환 포스팅 신청", "스포츠신문");
 
         // when // then

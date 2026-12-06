@@ -58,7 +58,7 @@ public final class SameArticles {
         }
 
         /** 목록 한 줄(대표 기사)에 붙는 같은 글을 실은 다른 언론사. alsoBy(대표)다 */
-        List<String> alsoBy() {
+        public List<String> alsoBy() {
             return alsoBy(article);
         }
 

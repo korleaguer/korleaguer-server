@@ -20,6 +20,9 @@ public interface NewsDestinationRepository extends JpaRepository<NewsDestination
     List<DestinationMention> findMentions(@Param("subject") String subject, @Param("since") Instant since,
                                           @Param("publishers") Collection<String> publishers);
 
+    /** 그 기사들에서 고른 구단(홈 '이번 겨울 이적 소식'이 기사마다 거론 팀을 붙인다). 비어 있는 목록은 넘기지 않는다 */
+    List<NewsDestination> findByArticleIdIn(Collection<Long> articleIds);
+
     /** 그 기사에서 전에 고른 구단을 지운다(지시문 판이 바뀌어 다시 고를 때) */
     @Modifying
     @Transactional
