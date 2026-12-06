@@ -44,7 +44,9 @@ x-api: &api
   env_file: api.env
   environment:
     SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/korleaguer?connectionTimeZone=UTC
-    SPRING_DATASOURCE_USERNAME: korleaguer
+    # 평소 쿼리는 데이터 읽기·쓰기만 되는 계정으로, 시작할 때 표 구조를 바꾸는 Flyway만 korleaguer 계정으로(README 'DB 계정')
+    SPRING_DATASOURCE_USERNAME: korleaguer_app
+    SPRING_FLYWAY_USER: korleaguer
     # 로그를 JSON(ECS) 한 줄씩 쓴다. 로그 수집기가 레벨·클래스를 칸으로 나누고, 스택 트레이스가 한 건에 들어간다.
     # 서버에서 눈으로 읽을 때는 VictoriaLogs 화면을 쓰거나 'docker logs … | jq -R -r "fromjson? | .message"'
     LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
@@ -118,6 +120,8 @@ services:
       - "--performance-schema-events-statements-history-long-size=1000"
     volumes:
       - mysql_data:/var/lib/mysql
+      # 빈 볼륨에서 처음 DB를 만들 때만 읽힌다: API용 계정 만들기
+      - ./mysql-init-app-user.sh:/docker-entrypoint-initdb.d/10-app-user.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 10s

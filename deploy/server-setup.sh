@@ -11,7 +11,7 @@
 #     Docker 설정 /etc/docker/daemon.json: 로그 기본 상한, live-restore(Docker가 다시 켜져도 컨테이너 유지).
 #     파일이 없을 때만 쓰고(다른 설정이 있으면 넣을 값만 알린다) reload로 적용한다(컨테이너를 끄지 않는다)
 #  2) 배포 전용 계정 deploy(비밀번호 없음, sudo 없음, docker 그룹)
-#  3) /srv/korleaguer에 compose.yaml·Caddyfile·otelcol.yaml 복사, .env·api.env·mysql.env 만들기
+#  3) /srv/korleaguer에 compose.yaml·Caddyfile·otelcol.yaml·mysql-init-app-user.sh 복사, .env·api.env·mysql.env 만들기
 #     (DB 비밀번호·관리용 토큰은 임의로 만든다. 이미 있으면 건드리지 않는다)
 #  4) /usr/local/bin/korleaguer-deploy·korleaguer-backup·korleaguer-alert 설치, 매일 04:30 DB 백업, 5분마다 알람 점검(cron)
 #  5) deploy 계정 authorized_keys: 키마다 "배포 명령 하나만" 실행되게 제한
@@ -156,6 +156,8 @@ install -m 640 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HERE/compose.yaml" "$DEPLOY
 install -m 640 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HERE/Caddyfile" "$DEPLOY_DIR/Caddyfile"
 # 로그 수집기 설정. 수집기 컨테이너(root)가 읽기 전용으로 붙인다.
 install -m 644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HERE/otelcol.yaml" "$DEPLOY_DIR/otelcol.yaml"
+# MySQL이 빈 볼륨에서 처음 뜰 때 API용 DB 계정을 만드는 스크립트. MySQL 컨테이너가 읽기 전용으로 붙인다.
+install -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HERE/mysql-init-app-user.sh" "$DEPLOY_DIR/mysql-init-app-user.sh"
 # 블루-그린: Caddy가 지금 받는 웹·API를 읽는 곳. 파일은 배포 스크립트가 쓴다(처음 배포 전에는 blue 자리를 가리킨다).
 install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$DEPLOY_DIR/live"
 # Caddy 접근 기록(IP 마스킹, 90일 보관). Caddy(root)가 컨테이너 안에서 access.log를 쓴다. 집계는 tools/access-report/access-report.py.
@@ -172,13 +174,16 @@ make_secret_file() {
   chown "$DEPLOY_USER:$DEPLOY_USER" "$file"
   chmod 600 "$file"
 }
-db_password="$(random)"
+# DB 계정 둘: korleaguer(표 구조를 바꾸는 Flyway용)와 korleaguer_app(API가 평소 쓰는 데이터 읽기·쓰기용, README 'DB 계정')
 make_secret_file "$DEPLOY_DIR/mysql.env" \
-  "MYSQL_DATABASE=korleaguer" "MYSQL_USER=korleaguer" "MYSQL_PASSWORD=${db_password}" "MYSQL_ROOT_PASSWORD=$(random)"
-# api.env를 처음 만들 때만 mysql.env와 같은 비밀번호를 쓴다(이미 있으면 둘 다 그대로).
+  "MYSQL_DATABASE=korleaguer" "MYSQL_USER=korleaguer" "MYSQL_PASSWORD=$(random)" \
+  "MYSQL_APP_PASSWORD=$(random)" "MYSQL_ROOT_PASSWORD=$(random)"
+# api.env를 처음 만들 때만 mysql.env의 비밀번호를 옮겨 쓴다(이미 있으면 둘 다 그대로).
 db_password="$(grep '^MYSQL_PASSWORD=' "$DEPLOY_DIR/mysql.env" | cut -d= -f2-)"
+app_password="$(grep '^MYSQL_APP_PASSWORD=' "$DEPLOY_DIR/mysql.env" | cut -d= -f2-)"
 make_secret_file "$DEPLOY_DIR/api.env" \
-  "SPRING_DATASOURCE_PASSWORD=${db_password}" "KORLEAGUER_DATA_SOURCE=mlb" "KORLEAGUER_ADMIN_TOKEN=$(random)"
+  "SPRING_DATASOURCE_PASSWORD=${app_password}" "SPRING_FLYWAY_PASSWORD=${db_password}" \
+  "KORLEAGUER_DATA_SOURCE=mlb" "KORLEAGUER_ADMIN_TOKEN=$(random)"
 if [ ! -f "$DEPLOY_DIR/.env" ]; then
   printf 'SITE_ADDRESS=%s\n' "$SITE" > "$DEPLOY_DIR/.env"
 fi
