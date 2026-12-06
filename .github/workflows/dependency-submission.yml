@@ -1,7 +1,7 @@
 # Gradle이 실제로 고른 라이브러리 목록을 GitHub 의존성 그래프에 올린다(#484).
 # GitHub은 build.gradle을 읽기만 해서, 스프링 부트가 버전을 정하는 라이브러리(Spring Framework, Jackson, Hibernate,
 # MySQL 드라이버 등)의 버전을 모른다. 그러면 이 라이브러리에 보안 공지가 나와도 취약점 알림(Dependabot alerts)이 오지 않는다.
-# 이 목록을 올려 두면 GitHub이 공지와 대 보고 알림을 보낸다. 고치는 PR은 사람이 올린다(스프링 부트 판을 올리는 식으로).
+# 이 목록을 올려 두면 GitHub이 보안 공지와 비교해 알림을 보낸다. 고치는 PR은 사람이 올린다(스프링 부트 판을 올리는 식으로).
 name: 의존성 목록 올리기
 
 on:
