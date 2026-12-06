@@ -61,18 +61,21 @@ public class WinterMovesFinder {
                 .filter(m -> bySubject.containsKey(m.player().getNameKo()))
                 .map(m -> new WinterMoves.PlayerNews(m.player().getId(), m.player().getNameKo(),
                         profiles.photoUrl(m.player()), profiles.photoTeamAbbr(m.player(), m.team()), club(m.team()),
-                        movedTeams(m.player().getId()), bySubject.get(m.player().getNameKo())))
+                        movesOf(m.player().getId()), bySubject.get(m.player().getNameKo())))
                 .toList();
         return WinterMoves.of(players, id -> linked.getOrDefault(id, List.of()), now);
     }
 
-    /** 이동 기록에 나온 MLB 구단 약어, 최신순(옮겨 간 쪽, 없으면 떠난 쪽) */
-    private List<String> movedTeams(long playerId) {
+    /** 이동 기록에 나온 MLB 구단 약어와 날짜, 최신순(옮겨 간 쪽, 없으면 떠난 쪽) */
+    private List<WinterMoves.Moved> movesOf(long playerId) {
         return moves.findNewestFirst(playerId).stream()
-                .map(m -> m.getToTeamId() != null ? m.getToTeamId() : m.getFromTeamId())
+                .filter(m -> m.getMoveDate() != null)
+                .map(m -> {
+                    Long team = m.getToTeamId() != null ? m.getToTeamId() : m.getFromTeamId();
+                    return team != null && MlbTeams.isClub(team)
+                            ? new WinterMoves.Moved(MlbTeams.abbreviation(team), m.getMoveDate()) : null;
+                })
                 .filter(Objects::nonNull)
-                .filter(MlbTeams::isClub)
-                .map(MlbTeams::abbreviation)
                 .toList();
     }
 
