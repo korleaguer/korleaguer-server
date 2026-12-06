@@ -209,6 +209,26 @@ class WinterMovesTest {
     }
 
     @Test
+    @DisplayName("부상자 명단 복귀·FA 선언 기록은 그 팀으로 옮겨 간 기록이 아니라 계약 기사를 믿게 하지 않는다")
+    void statusChangesDoNotTrustASigning() {
+        // given 이정후(샌프란시스코와 계약 중): 9월 29일 부상자 명단 복귀(SC) 기록, 12월 1일 동료의 SF 계약 기사가 '계약 SF'로
+        // 나뉨, 12월 5일 갈 팀 없는 트레이드설. 김하성: 10월 29일 애틀랜타에서 FA 선언(DFA), 11월 27일 디트로이트 FA 계약(SFA)
+        WinterMoves.PlayerNews lee = player(1, "이정후", "SF", List.of(WinterMoves.Moved.of("SF", LocalDate.parse("2026-09-29"), "SC")),
+                article(MoveKind.TRADE_RUMOR, "2026-12-05T03:00:00Z"),
+                article(MoveKind.SIGNED, "2026-12-01T03:00:00Z", "SF"));
+        List<WinterMoves.Moved> haMoves = List.of(WinterMoves.Moved.of("DET", LocalDate.parse("2026-11-27"), "SFA"),
+                WinterMoves.Moved.of("ATL", LocalDate.parse("2026-10-29"), "DFA"));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(lee), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::date)
+                .containsExactly(tuple(MoveKind.TRADE_RUMOR, LocalDate.parse("2026-12-05")));
+        assertThat(haMoves).extracting(WinterMoves.Moved::arrived).containsExactly(true, false);
+    }
+
+    @Test
     @DisplayName("FA 선수의 계약 기사는 이동 기록이 생기기 전에도 카드에 오르고 떠나는 팀은 마지막 소속이다")
     void aFreeAgentSigningShowsBeforeTheMoveIsRecorded() {
         // given 김하성 FA(마지막 소속 애틀랜타), 11월 25일 디트로이트 합의 보도, 이동 기록은 아직 애틀랜타 FA 선언뿐
