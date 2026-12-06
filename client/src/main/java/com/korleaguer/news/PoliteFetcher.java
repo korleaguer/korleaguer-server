@@ -129,11 +129,10 @@ public class PoliteFetcher {
      */
     public synchronized Page getPage(URI uri) {
         lastStatus = 0;
-        Optional<Fetched> fetched = get(uri, Map.of(), 0, false);
-        if (fetched.isPresent() && fetched.get().modified()) {
-            return new Page(200, fetched.get().body());
-        }
-        return new Page(lastStatus, null);
+        return get(uri, Map.of(), 0, false)
+                .filter(Fetched::modified)
+                .map(fetched -> new Page(200, fetched.body()))
+                .orElseGet(() -> new Page(lastStatus, null));
     }
 
     /**

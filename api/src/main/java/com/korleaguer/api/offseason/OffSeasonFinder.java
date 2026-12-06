@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * 홈이 비시즌인지 정하고 비시즌 정보(OffSeason)를 만든다. DB만 읽는다.
@@ -64,8 +63,9 @@ public class OffSeasonFinder {
             return true;
         }
         LocalDate usToday = LocalDate.ofInstant(now, MlbTime.US_EASTERN);
-        Optional<SeasonDates> thisSeason = seasonDates.findById(currentSeason.current());
-        return thisSeason.isPresent() && inRegularSeason(thisSeason.get(), usToday);
+        return seasonDates.findById(currentSeason.current())
+                .map(thisSeason -> inRegularSeason(thisSeason, usToday))
+                .orElse(false);
     }
 
     private static boolean inRegularSeason(SeasonDates dates, LocalDate day) {

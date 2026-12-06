@@ -152,9 +152,12 @@ public class GameDetailService {
         }
         Instant now = clock.instant();
         Optional<PlayClip> saved = clips.findById(playId);
-        if (saved.isPresent() && (saved.get().getMp4Url() != null
-                || now.isBefore(saved.get().getFetchedAt().plus(CLIP_RETRY_AFTER)))) {
-            return Optional.ofNullable(saved.get().getMp4Url());
+        // 주소를 받았거나, 없다는 답을 받은 지 얼마 안 됐으면 저장된 것으로 답한다
+        boolean settled = saved
+                .filter(row -> row.getMp4Url() != null || now.isBefore(row.getFetchedAt().plus(CLIP_RETRY_AFTER)))
+                .isPresent();
+        if (settled) {
+            return saved.map(PlayClip::getMp4Url);
         }
         PlayVideoFinder.Lookup lookup = findOutside(playId);
         if (!lookup.answered()) {
