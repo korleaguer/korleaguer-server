@@ -108,6 +108,120 @@
         }
       }
     },
+    "/api/me/players" : {
+      "get" : {
+        "tags" : [
+          "my-players-controller"
+        ],
+        "operationId" : "find",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyPlayersBody"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았거나 계정이 없어졌다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "my-players-controller"
+        ],
+        "operationId" : "replace",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MyPlayersBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyPlayersBody"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "목록이 없거나 빈 칸이 있거나, 겹친 것을 빼도 20명을 넘는다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았거나 계정이 없어졌다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/my" : {
       "get" : {
         "tags" : [
@@ -2207,6 +2321,17 @@
           "provider"
         ]
       },
+      "MemberError" : {
+        "type" : "object",
+        "properties" : {
+          "error" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "error"
+        ]
+      },
       "MinorGameLine" : {
         "type" : "object",
         "properties" : {
@@ -2386,6 +2511,21 @@
           "fromTeam",
           "toTeam",
           "toLevel"
+        ]
+      },
+      "MyPlayersBody" : {
+        "type" : "object",
+        "properties" : {
+          "playerIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [
+          "playerIds"
         ]
       },
       "MyPlayersResponse" : {

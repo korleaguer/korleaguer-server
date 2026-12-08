@@ -34,7 +34,7 @@
 | `batch` | 수집: 받아서 바꾸고 저장하는 작업과 그 스케줄 | 무엇을 언제 받나 | `ingest`(사진 받기 `PhotoStore`, 기사 수집 `NewsCollector`·`NewsEnricher`·`NewsTagger`, 관리용 수집 엔드포인트 `AdminController` 포함) |
 | `api` | 컨트롤러, 화면 조립, 화면용 계산 규칙, 응답 | 화면 요구 | `api`(주제 패키지 `web`·`screen`·`card`·`records`·`offseason`·`season`·`article`·`game`·`player`) |
 | `app` | 조립만(main, 실행 파일) | 배포 방식 | `ApiApplication`, `AppConfig`, 설정 파일(`application.properties`, `news/sources.yml`) |
-| `member` | 계정, 로그인, 내 선수 저장(앞으로), 댓글·반응(앞으로), 알림(앞으로) | 정책과 보안 | `member`(카카오·구글 로그인, 로그인 세션, 로그인 상태 `/api/me`, #514). 계정 표(`domain.Account`)는 `core` |
+| `member` | 계정, 로그인, 내 선수 저장, 댓글·반응(앞으로), 알림(앞으로) | 정책과 보안 | `member`(카카오·구글 로그인, 로그인 세션, 로그인 상태 `/api/me` #514, 계정의 내 선수 `/api/me/players` #520). 계정 표(`domain.Account`, 내 선수 목록 포함)는 `core` |
 
 ```
 app ──▶ api ──▶ core ◀── client
@@ -94,6 +94,7 @@ member ─▶ core (알림을 만들 때 api도 안다)
 - 수집 → 알림은 이벤트로 잇는다. 수집은 "기록이 저장됐다"만 알린다. 보낼 알림은 DB 표에 적고 보낸다(병합이 곧 배포라 서버가 자주 바뀌는데, 메모리 이벤트만 쓰면 그 순간 알림이 사라진다).
 - 지켜야 할 규칙("내 글만 지운다")은 엔티티 메서드에 두고 서비스는 얇게 둔다. 인터페이스(포트)는 밖을 부르는 곳(푸시 발송, 소셜 로그인)에만 둔다.
 - **로그인**(#514): 카카오·구글 OpenID Connect로 `openid` 범위만 받는다(회원번호만, 이름·이메일 없음). 서버(Spring Security)가 처리하고, 로그인 상태는 세션으로 들고 세션은 DB(Spring Session JDBC)에 둔다. 세션에는 계정 번호 하나만 넣는다(Spring Security 객체를 직렬화해 넣으면 판을 올릴 때 남은 세션을 못 읽는다). 바깥(Caddy)에는 로그인 두 주소(`/oauth2/authorization/*`, `/login/oauth2/code/*`)만 열고, 사용자 주소(`/api/me/**`)는 지금처럼 웹 서버만 부른다. 그래서 CSRF 토큰은 쓰지 않는다. 공급자 토큰은 저장하지 않는다.
+- **계정의 내 선수**(#520): 계정이 순서 있는 선수 id 목록을 갖는다(표 `account_player`, 20명까지, 겹침 제거는 `Account.replacePlayers`). 웹이 `GET`·`PUT /api/me/players`로 읽고 통째로 바꾼다. 쿠키 목록과 합치는 것(처음 로그인 때 서버 목록 뒤에 쿠키에만 있는 선수를 붙이기)은 웹이 한다. 카드 계산은 지금처럼 id 목록을 받는 조회 API가 한다(조회 응답은 사람마다 달라지지 않는다).
 
 ### 규모: 한 대 전제, 넓히는 순서
 
