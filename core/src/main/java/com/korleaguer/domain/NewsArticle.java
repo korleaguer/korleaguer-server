@@ -177,7 +177,13 @@ public class NewsArticle {
         this.enrichAttempts = 0;
     }
 
-    /** 이번에는 요약하지 못했다(몇 번까지만 다시 해 본다). 옛 요약이 있으면 그대로 둔다 */
+    /**
+     * 페이지 읽기·요약을 이만큼 실패하면 더 해 보지 않는다. 수집(ingest.NewsEnricher)이 다시 해 볼 기사를 고를 때와
+     * 관리자 대시보드가 '요약을 포기한 기사'를 셀 때 같은 값을 쓴다
+     */
+    public static final int ENRICH_ATTEMPTS = 3;
+
+    /** 이번에는 요약하지 못했다(ENRICH_ATTEMPTS번까지만 다시 해 본다). 옛 요약이 있으면 그대로 둔다 */
     public void enrichFailed(Instant at) {
         this.enrichedAt = at;
         this.enrichAttempts++;

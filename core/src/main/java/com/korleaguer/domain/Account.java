@@ -33,6 +33,15 @@ public class Account {
         GOOGLE
     }
 
+    /**
+     * 계정의 역할(이슈 #526). 서버가 요청마다 이 값을 DB에서 읽어 관리자 주소(/api/admin/**)를 막는다. 세션에는 넣지 않아서
+     * 역할을 바꾸면 다음 요청부터 바로 적용된다. 이 이름이 DB에 그대로 들어간다
+     */
+    public enum Role {
+        USER,
+        ADMIN
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -42,6 +51,9 @@ public class Account {
     private String providerSubject;
     private Instant createdAt;
     private Instant lastLoginAt;
+
+    @Enumerated(EnumType.STRING)
+    private Role role = Role.USER;
 
     /** 내 선수 id(이슈 #520). 화면 순서대로 */
     @ElementCollection
@@ -59,6 +71,16 @@ public class Account {
         this.providerSubject = providerSubject;
         this.createdAt = now;
         this.lastLoginAt = now;
+    }
+
+    /** 관리자로 정한다. 운영의 처음 관리자는 SQL로 정하고(deploy/README.md '관리자 지정'), 이 메서드는 로컬 개발용 관리자가 쓴다 */
+    public void grantAdmin() {
+        this.role = Role.ADMIN;
+    }
+
+    /** 관리자 주소에 들어올 수 있나 */
+    public boolean isAdmin() {
+        return role == Role.ADMIN;
     }
 
     /** 다시 로그인했다 */
@@ -103,5 +125,9 @@ public class Account {
 
     public Instant getLastLoginAt() {
         return lastLoginAt;
+    }
+
+    public Role getRole() {
+        return role;
     }
 }

@@ -166,4 +166,16 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
                                                    @Param("version") String version, @Param("maxAttempts") int maxAttempts,
                                                    @Param("summaryGiveUp") int summaryGiveUp, @Param("since") Instant since,
                                                    Pageable page);
+
+    /** since 뒤(같은 시각 포함)에 받은 기사 수(관리자 대시보드). 화면에 보이는지와 관계없이 모두 센다 */
+    long countByFetchedAtGreaterThanEqual(Instant since);
+
+    /**
+     * since 뒤에 받은 기사 가운데 요약을 giveUp번 실패해 더 해 보지 않고, 요약이 없는 것의 수(관리자 대시보드).
+     * 아직 다시 해 볼 기사(실패가 giveUp번보다 적다)는 세지 않는다. 요약을 붙이면 시도 횟수가 0으로 돌아가므로
+     * (NewsArticle.enriched), 지시문이 바뀌어 다시 요약하다 실패한 기사는 옛 요약이 있어 세지 않는다
+     */
+    @Query("select count(a) from NewsArticle a where a.fetchedAt >= :since and a.summary is null"
+            + " and a.enrichAttempts >= :giveUp")
+    long countSummaryGivenUpSince(@Param("since") Instant since, @Param("giveUp") int giveUp);
 }

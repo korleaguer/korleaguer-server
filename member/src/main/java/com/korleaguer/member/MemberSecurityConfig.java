@@ -17,8 +17,10 @@ import org.springframework.session.web.http.DefaultCookieSerializer;
 /**
  * 로그인과 로그인 상태 확인(이슈 #514).
  * <ul>
- *   <li>로그인이 필요한 주소는 {@code /api/me}(로그인 상태)뿐이다. 로그인하지 않았으면 401. 나머지 주소는 모두 지금처럼
- *       로그인 없이 열려 있다(관리용 /admin/**은 지금처럼 관리 토큰이 막는다).</li>
+ *   <li>로그인이 필요한 주소는 {@code /api/me/**}(로그인 상태·내 선수)와 {@code /api/admin/**}(관리자, 이슈 #526)다.
+ *       로그인하지 않았으면 401, 관리자 주소에 관리자가 아닌 계정이 오면 403({@link AdminOnly}). 나머지 주소는 모두 지금처럼
+ *       로그인 없이 열려 있다(스크립트용 관리 주소 /admin/**은 지금처럼 관리 토큰이 막는다).</li>
+ *   <li>관리자 주소의 바꾸는 요청은 모두 작업 기록에 남는다({@link AdminAuditFilter}).</li>
  *   <li>로그인: {@code /oauth2/authorization/kakao} → 공급자 → {@code /login/oauth2/code/kakao}. 공급자 키가 없으면 이 두 주소가 없다.</li>
  *   <li>로그아웃: {@code POST /api/me/logout} → 204. 세션을 지운다.</li>
  *   <li>탈퇴: {@code DELETE /api/me} → 204. 계정과 그 계정의 모든 세션을 지운다({@link AccountWithdrawal}).</li>
@@ -58,7 +60,8 @@ class MemberSecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, LoginClients clients, AccountSession accountSession,
-                                            LoginSuccessHandler loginSuccess, LoginProperties properties) {
+                                            LoginSuccessHandler loginSuccess, LoginProperties properties,
+                                            AdminOnly adminOnly) {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 // 응답 머리글(캐시 금지 등)을 더하지 않는다. 지금 응답과 똑같이 둔다(웹 서버가 받아 다시 그린다)
@@ -69,9 +72,13 @@ class MemberSecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .securityContext(context -> context.securityContextRepository(accountSession))
                 .authorizeHttpRequests(requests -> requests
+                        .requestMatchers("/api/admin/**").access(adminOnly)
                         .requestMatchers("/api/me", "/api/me/**").authenticated()
                         .anyRequest().permitAll())
-                .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        // 로그인했지만 관리자가 아니다. 기본 처리기는 오류 화면으로 넘기므로 본문 없이 상태만 준다
+                        .accessDeniedHandler((request, response, denied) -> response.setStatus(HttpStatus.FORBIDDEN.value())))
                 .logout(logout -> logout
                         .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/me/logout"))
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)));

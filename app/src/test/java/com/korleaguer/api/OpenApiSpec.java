@@ -36,10 +36,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * - 타자·투수로 갈리는 sealed interface는 구분 필드 없이 나가므로 "둘 중 하나"(oneOf)로 적는다.
  * - 중첩 record는 바깥 이름을 앞에 붙인다(SeasonReport.Month → SeasonReportMonth). Item·Line 같은 이름이 홀로 남지 않게 한다.
  */
-final class OpenApiSpec {
+public final class OpenApiSpec {
 
     /** 저장소 맨 위의 명세 파일. Gradle이 절대 경로를 넘긴다(app/build.gradle). IDE에서 바로 돌리면 app 모듈 폴더 기준 */
-    static final Path FILE = Path.of(System.getProperty("openapi.file", "../openapi.json"));
+    public static final Path FILE = Path.of(System.getProperty("openapi.file", "../openapi.json"));
 
     private static final String SCHEMA_REF = "#/components/schemas/";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -290,10 +290,11 @@ final class OpenApiSpec {
         }
         call(mvc, spec, "/api/players/{id}", "/api/players/999999999", 404, errors, answered);
 
-        // 명세에 있는 JSON 응답 주소를 모두 한 번 이상 불렀는지. 공 영상 주소는 외부를 불러 빼고, 로그인한 사람의 주소(/api/me, /api/me/players)는
-        // 로그인해야 200을 줘서 뺀다(로그인한 응답은 member.LoginFlowTest가 본다)
+        // 명세에 있는 JSON 응답 주소를 모두 한 번 이상 불렀는지. 공 영상 주소는 외부를 불러 빼고, 로그인한 사람의 주소(/api/me, /api/me/players)와
+        // 관리자 주소(/api/admin/**)는 로그인해야 200을 줘서 뺀다(로그인한 응답은 member.LoginFlowTest·AdminAccessTest가 본다)
         spec.path("paths").properties().forEach(e -> {
             if (e.getValue().has("get") && !e.getKey().endsWith("/clips/{playId}") && !e.getKey().startsWith("/api/me")
+                    && !e.getKey().startsWith("/api/admin/")
                     && !answered.contains(e.getKey())) {
                 errors.add(e.getKey() + ": 샘플 데이터로 한 번도 부르지 못했다");
             }
@@ -320,7 +321,7 @@ final class OpenApiSpec {
      * 실제 응답이 명세와 다른 곳을 모은다. 필수 필드가 없거나, 명세에 없는 필드가 있거나,
      * null이 아니라고 적은 필드가 null이거나, 타입이 다르면 그 자리(JSON 경로)를 적는다.
      */
-    static List<String> mismatches(JsonNode spec, String path, String method, int status, JsonNode body) {
+    public static List<String> mismatches(JsonNode spec, String path, String method, int status, JsonNode body) {
         JsonNode schema = spec.path("paths").path(path).path(method).path("responses").path(String.valueOf(status))
                 .path("content").path("application/json").path("schema");
         List<String> errors = new ArrayList<>();

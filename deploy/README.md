@@ -260,6 +260,31 @@ KORLEAGUER_LOGIN_KAKAO_ADMIN_KEY=...      # 카카오 앱 키의 어드민 키. 
 - 공급자 콘솔의 돌아올 주소: `https://pigeon.ddns.net/login/oauth2/code/kakao`, `.../google`.
 - 바깥에서는 Caddy가 로그인 시작 주소(`/oauth2/authorization/*`)와 돌아올 주소(`/login/oauth2/code/*`)만 API로 보낸다(#518). 나머지 API 주소는 지금처럼 밖에 열지 않는다(웹만 안쪽 `caddy:8080`으로 부른다).
 
+## 관리자 지정
+
+웹 관리자 화면(`/admin`)과 관리자 API(`/api/admin/**`)는 계정의 역할(`account.role`)이 `ADMIN`인 사람만 쓴다(#526). 처음 관리자는 화면으로 정할 수 없어 DB에서 정한다. 역할은 요청마다 DB에서 읽으므로 바꾸면 다시 로그인하지 않아도 다음 요청부터 바로 적용된다.
+
+1. 운영 사이트에서 관리자로 쓸 카카오·구글 계정으로 로그인한다.
+2. 서버에서 방금 로그인한 계정을 찾는다. 시각은 UTC다. 이름·이메일은 받지 않으므로 `last_login_at`이 방금인 줄로 알아본다.
+
+```bash
+sudo -iu deploy
+cd /srv/korleaguer
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"' \
+  <<< "select id, provider, created_at, last_login_at, role from account order by last_login_at desc limit 3;"
+```
+
+3. 그 줄의 `id`로 관리자로 정한다(`<id>`를 바꾼다).
+
+```bash
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"' \
+  <<< "update account set role = 'ADMIN' where id = <id>;"
+```
+
+- 관리자에서 빼려면 같은 문장에 `role = 'USER'`를 쓴다.
+- 관리자가 바꾸는 요청(GET이 아닌 것)은 모두 `admin_audit` 표에 남는다(누가·언제·무엇·결과). 보기: `select * from admin_audit order by created_at desc limit 20;`
+- 로컬 개발에서는 local 프로필이 관리자 계정을 만들어 두고, `http://localhost:8080/dev/login/admin`을 열면 그 계정으로 로그인해 `http://localhost:3000/admin`으로 간다(이 컴퓨터 안에서 온 요청만, 운영에는 이 주소가 없다).
+
 ## 관리용 API
 
 API는 밖에 열려 있지 않다. 서버에 SSH로 들어가 컨테이너 안에서 부른다(토큰은 `api.env`의 `KORLEAGUER_ADMIN_TOKEN`).
