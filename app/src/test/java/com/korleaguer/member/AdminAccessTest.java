@@ -327,7 +327,7 @@ class AdminAccessTest {
         return accounts.save(account).getId();
     }
 
-    /** 로그인이 끝난 뒤와 같은 세션을 만들고 그 쿠키를 준다(LoginSuccessHandler·AccountSession이 적는 것과 같은 값) */
+    /** 로그인이 끝난 뒤와 같은 세션을 만들고 그 쿠키를 준다(AccountSession.logIn이 적는 것과 같은 값) */
     private Cookie signedIn(long accountId) {
         String sessionId = saveSession(sessions, accountId);
         return new Cookie("kl_session", Base64.getEncoder().encodeToString(sessionId.getBytes(StandardCharsets.UTF_8)));
@@ -337,7 +337,7 @@ class AdminAccessTest {
         S session = repository.createSession();
         session.setAttribute(AccountSession.ACCOUNT_ID, accountId);
         session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, Long.toString(accountId));
-        session.setMaxInactiveInterval(LoginSuccessHandler.LOGGED_IN);
+        session.setMaxInactiveInterval(AccountSession.LOGGED_IN);
         repository.save(session);
         return session.getId();
     }

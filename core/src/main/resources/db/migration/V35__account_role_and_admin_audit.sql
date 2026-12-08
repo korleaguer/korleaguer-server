@@ -1,4 +1,4 @@
--- 관리자(이슈 #526). V34는 앱 로그인 코드(korleaguer-server#525)가 쓴다. 그 PR이 먼저 병합돼야 순서가 맞는다.
+-- 관리자(이슈 #526). V34(앱 로그인 코드, korleaguer-server#525) 다음이다.
 -- 블루-그린 배포 중 옛 API와 겹쳐도 안전하다: 옛 API는 role 칸과 admin_audit 표를 모르고, role에는 기본값이 있다.
 
 -- 계정의 역할: USER(기본) · ADMIN(domain.Account.Role 이름). 서버가 요청마다 이 칸을 읽어 관리자인지 본다(세션에는 계정 번호만 둔다).

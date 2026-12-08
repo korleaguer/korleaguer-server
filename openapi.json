@@ -5,6 +5,62 @@
     "version" : "1"
   },
   "paths" : {
+    "/api/admin/dashboard" : {
+      "get" : {
+        "tags" : [
+          "admin-dashboard-controller"
+        ],
+        "operationId" : "dashboard",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminDashboard"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/home" : {
       "get" : {
         "tags" : [
@@ -1133,6 +1189,232 @@
   },
   "components" : {
     "schemas" : {
+      "AdminDashboard" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "$ref" : "#/components/schemas/AdminDashboardMembers"
+          },
+          "ingest" : {
+            "$ref" : "#/components/schemas/AdminDashboardIngest"
+          },
+          "news" : {
+            "$ref" : "#/components/schemas/AdminDashboardNews"
+          },
+          "photos" : {
+            "$ref" : "#/components/schemas/AdminDashboardPhotos"
+          },
+          "commit" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "recentAdminActions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminDashboardAdminAction"
+            }
+          },
+          "generatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [
+          "members",
+          "ingest",
+          "news",
+          "photos",
+          "commit",
+          "recentAdminActions",
+          "generatedAt"
+        ]
+      },
+      "AdminDashboardAdminAction" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detail" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "accountId",
+          "at",
+          "method",
+          "path",
+          "status",
+          "detail"
+        ]
+      },
+      "AdminDashboardIngest" : {
+        "type" : "object",
+        "properties" : {
+          "latest" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/AdminDashboardIngestRun"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "lastSuccessAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time"
+          },
+          "recentFailures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminDashboardIngestRun"
+            }
+          }
+        },
+        "required" : [
+          "latest",
+          "lastSuccessAt",
+          "recentFailures"
+        ]
+      },
+      "AdminDashboardIngestRun" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "PLAYERS",
+              "SEASON",
+              "GAMES",
+              "SCHEDULED",
+              "PLAYER_SEASON"
+            ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [
+              "RUNNING",
+              "SUCCESS",
+              "BLOCKED",
+              "FAILED"
+            ]
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "finishedAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time"
+          },
+          "message" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "status",
+          "startedAt",
+          "finishedAt",
+          "message"
+        ]
+      },
+      "AdminDashboardMembers" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "joinedLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "loggedInSessions" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kakao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "google" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [
+          "total",
+          "joinedLast7Days",
+          "loggedInSessions",
+          "kakao",
+          "google"
+        ]
+      },
+      "AdminDashboardNews" : {
+        "type" : "object",
+        "properties" : {
+          "fetchedLast24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "summaryFailedLast24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [
+          "fetchedLast24h",
+          "summaryFailedLast24h"
+        ]
+      },
+      "AdminDashboardPhotos" : {
+        "type" : "object",
+        "properties" : {
+          "expected" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "missing" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "expected",
+          "missing"
+        ]
+      },
       "AppLoginControllerAppCodeBody" : {
         "type" : "object",
         "properties" : {
@@ -2433,10 +2715,14 @@
               "KAKAO",
               "GOOGLE"
             ]
+          },
+          "admin" : {
+            "type" : "boolean"
           }
         },
         "required" : [
-          "provider"
+          "provider",
+          "admin"
         ]
       },
       "MemberError" : {

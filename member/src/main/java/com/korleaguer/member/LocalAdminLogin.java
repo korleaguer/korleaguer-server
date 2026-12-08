@@ -9,8 +9,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -59,13 +57,10 @@ class LocalAdminLogin implements ApplicationRunner {
         if (!InetAddress.getByName(request.getRemoteAddr()).isLoopbackAddress()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
-        context.setAuthentication(AccountSession.authenticated(adminAccount()));
         if (request.getSession(false) != null) {
             request.changeSessionId(); // 로그인 전 세션 번호를 이어 쓰지 않는다(공급자 로그인과 같다)
         }
-        accountSession.saveContext(context, request, response);
-        request.getSession().setMaxInactiveInterval((int) LoginSuccessHandler.LOGGED_IN.toSeconds());
+        accountSession.logIn(adminAccount(), request, response);
         response.sendRedirect(adminPage);
     }
 
