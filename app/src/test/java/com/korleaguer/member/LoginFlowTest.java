@@ -197,6 +197,9 @@ class LoginFlowTest {
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("/?login=failed"));
         assertThat(accounts.count()).isZero();
+        // 실패 예외를 세션에 넣지 않는다(DB 세션에 직렬화되면 원인 예외에 따라 500이 난다)
+        assertThat(jdbc.queryForObject("select count(*) from SPRING_SESSION_ATTRIBUTES where ATTRIBUTE_NAME = ?",
+                Integer.class, "SPRING_SECURITY_LAST_EXCEPTION")).isZero();
     }
 
     @Test

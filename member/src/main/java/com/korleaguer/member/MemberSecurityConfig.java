@@ -10,7 +10,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.session.web.http.DefaultCookieSerializer;
@@ -77,7 +76,9 @@ class MemberSecurityConfig {
                     .clientRegistrationRepository(new InMemoryClientRegistrationRepository(clients.registrations()))
                     .authorizedClientRepository(new NoAuthorizedClients())
                     .successHandler(loginSuccess)
-                    .failureHandler(new SimpleUrlAuthenticationFailureHandler(properties.pageUrl("/?login=failed"))));
+                    // 실패 예외를 세션에 넣지 않고 안내 주소로만 보낸다. 기본 처리기는 예외를 세션에 넣어 DB 세션에 직렬화한다
+                    .failureHandler((request, response, failure) ->
+                            response.sendRedirect(properties.pageUrl("/?login=failed"))));
         }
         return http.build();
     }
