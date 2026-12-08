@@ -586,6 +586,93 @@ class PhotoStoreTest {
         assertThat(repository.findById("mlb-808975")).isEmpty();
     }
 
+    @Test
+    @DisplayName("관리자가 다시 받으면 7일을 기다리지 않고 조건 없이 받아 바뀐 사진으로 바꾼다")
+    void refetchDownloadsAtOnceWithoutConditions() {
+        // given
+        reply(MLB, 200, "face", Map.of("content-type", "image/webp", "etag", "\"v1\""));
+        PhotoStore store = store(DataMode.MLB);
+        store.refresh();
+        reply(MLB, 200, "face2", Map.of("content-type", "image/webp", "etag", "\"v2\""));
+        clock.advance(Duration.ofHours(1)); // 7일이 지나지 않았다: 주기 작업이라면 묻지 않는다
+
+        // when
+        PhotoStore.Refetch result = store.refetch("mlb-808982");
+
+        // then
+        assertThat(result).isEqualTo(PhotoStore.Refetch.SAVED);
+        assertThat(new String(stored("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("face2");
+        assertThat(stored("mlb-808982").getFetchedAt()).isEqualTo(clock.instant());
+        assertThat(sentHeaders.get(requested.lastIndexOf(MLB))).doesNotContainKeys("If-None-Match", "If-Modified-Since");
+    }
+
+    @Test
+    @DisplayName("관리자가 다시 받은 사진이 저장본과 같으면 그대로 두고 물어본 시각만 바꾼다")
+    void refetchOfTheSamePictureKeepsTheCopy() {
+        // given
+        reply(MLB, 200, "face", Map.of("content-type", "image/webp"));
+        PhotoStore store = store(DataMode.MLB);
+        store.refresh();
+        Instant fetchedAt = stored("mlb-808982").getFetchedAt();
+        clock.advance(Duration.ofHours(1));
+
+        // when
+        PhotoStore.Refetch result = store.refetch("mlb-808982");
+
+        // then
+        assertThat(result).isEqualTo(PhotoStore.Refetch.UNCHANGED);
+        assertThat(stored("mlb-808982").getFetchedAt()).isEqualTo(fetchedAt);
+        assertThat(stored("mlb-808982").getCheckedAt()).isEqualTo(clock.instant());
+    }
+
+    @Test
+    @DisplayName("관리자가 다시 받은 그림이 다른 선수의 저장된 사진과 같으면 저장하지 않고 저장본을 지킨다")
+    void refetchOfAnotherPlayersPictureIsNotStored() {
+        // given
+        reply(MLB, 200, "face", Map.of("content-type", "image/webp"));
+        reply(MLB_NO_VALIDATORS, 200, "kim", Map.of("content-type", "image/webp"));
+        PhotoStore store = store(DataMode.MLB);
+        store.refresh();
+        reply(MLB, 200, "kim", Map.of("content-type", "image/webp")); // 사진을 내린 자리의 같은 그림
+
+        // when
+        PhotoStore.Refetch result = store.refetch("mlb-808982");
+
+        // then
+        assertThat(result).isEqualTo(PhotoStore.Refetch.PLACEHOLDER);
+        assertThat(new String(stored("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("face");
+    }
+
+    @Test
+    @DisplayName("관리자가 다시 받다가 원본이 실패하면 저장본을 지키고 실패를 알린다")
+    void failedRefetchKeepsTheCopy() {
+        // given
+        reply(MLB, 200, "face", Map.of("content-type", "image/webp"));
+        PhotoStore store = store(DataMode.MLB);
+        store.refresh();
+        reply(MLB, 404, "", Map.of());
+
+        // when
+        PhotoStore.Refetch result = store.refetch("mlb-808982");
+
+        // then
+        assertThat(result).isEqualTo(PhotoStore.Refetch.FAILED);
+        assertThat(new String(stored("mlb-808982").getData(), StandardCharsets.UTF_8)).isEqualTo("face");
+    }
+
+    @Test
+    @DisplayName("목록에 없는 사진과 우리 편집본은 다시 받지 않고 원본을 부르지 않는다")
+    void refetchNeverCallsTheSourceForUnlistedOrOwnFiles() {
+        // given
+        PhotoStore store = store(DataMode.MLB);
+        PhotoStore postingStore = storeWithPostingPlayer("https://kbo.example/roh.jpg", DataMode.MLB);
+
+        // when // then
+        assertThat(store.refetch("mlb-1")).isEqualTo(PhotoStore.Refetch.NOT_LISTED);
+        assertThat(postingStore.refetch("kbo-si-hwan-roh-2026")).isEqualTo(PhotoStore.Refetch.BUNDLED);
+        assertThat(requested).isEmpty();
+    }
+
     /** DB에 저장된 사진을 다시 읽는다 */
     private Photo stored(String key) {
         return repository.findById(key).orElseThrow();
