@@ -30,6 +30,8 @@ dependencies {
 	// 관리용 수집 엔드포인트(/admin/**, 토큰 검사)와 그 입력 검사
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	// 관리자 수집 API(/api/admin/ingest/**) 응답 record의 명세 표시(@Schema 등). 실행 파일에는 넣지 않는다(core와 같다)
+	compileOnly 'io.swagger.core.v3:swagger-annotations-jakarta:2.2.56'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
