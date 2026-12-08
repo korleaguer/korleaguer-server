@@ -9,6 +9,8 @@ import com.korleaguer.api.game.MinorGameLine;
 import com.korleaguer.api.offseason.OffSeason;
 import com.korleaguer.api.offseason.OffSeasonFinder;
 import com.korleaguer.api.offseason.PostingFinder;
+import com.korleaguer.api.offseason.WinterMoves;
+import com.korleaguer.api.offseason.WinterMovesFinder;
 import com.korleaguer.api.player.BatsThrows;
 import com.korleaguer.api.player.BodyMeasures;
 import com.korleaguer.api.player.MinorTeamNames;
@@ -20,6 +22,7 @@ import com.korleaguer.api.player.TeamLabels;
 import com.korleaguer.api.season.CareerSeason;
 import com.korleaguer.api.season.HitterSeason;
 import com.korleaguer.api.season.MinorRecords;
+import com.korleaguer.api.season.OptionalReads;
 import com.korleaguer.api.season.PitcherSeason;
 import com.korleaguer.api.season.PlayerSaber;
 import com.korleaguer.api.season.RankingMinimums;
@@ -92,6 +95,8 @@ public class BaseballQueryService {
     private final RecentGamesFinder recentGames;
     private final OffSeasonFinder offSeasons;
     private final PostingFinder postings;
+    private final WinterMovesFinder winterMoves;
+    private final OptionalReads reads;
     private final SeasonReportFinder seasonReports;
     private final RosterProfiles profiles;
     private final MinorTeamNames minorTeamNames;
@@ -105,7 +110,7 @@ public class BaseballQueryService {
                                 PlayerLeaguePositionRepository leaguePositions,
                                 PlayerCareerSeasonRepository careerSeasons, GameLineAssembler gameLines,
                                 RecentGamesFinder recentGames, OffSeasonFinder offSeasons, PostingFinder postings,
-                                SeasonReportFinder seasonReports, RosterProfiles profiles,
+                                WinterMovesFinder winterMoves, OptionalReads reads, SeasonReportFinder seasonReports, RosterProfiles profiles,
                                 MinorTeamNames minorTeamNames, DataMode dataMode, CurrentSeason currentSeason,
                                 Clock clock) {
         this.players = players;
@@ -121,6 +126,8 @@ public class BaseballQueryService {
         this.recentGames = recentGames;
         this.offSeasons = offSeasons;
         this.postings = postings;
+        this.winterMoves = winterMoves;
+        this.reads = reads;
         this.seasonReports = seasonReports;
         this.profiles = profiles;
         this.minorTeamNames = minorTeamNames;
@@ -187,9 +194,12 @@ public class BaseballQueryService {
         }
         // 포스팅(이번 겨울 MLB 도전)은 비시즌 홈에만 보인다
         PostingSummary posting = offseason == null ? null : postings.find(now);
+        // 이번 겨울 이적 소식(이슈 #504)도 비시즌 홈에만. 기사 읽기가 실패해도 홈의 나머지는 그대로 나온다
+        WinterMoves moves = offseason == null ? null
+                : reads.read("winter moves", () -> winterMoves.find(roster, now), null);
         return new HomeResponse(dataMode.value(), true, season, now.truncatedTo(ChronoUnit.SECONDS),
                 recentGames.find(roster, now), ranking, hitters, pitchers, minorHitters, minorPitchers,
-                offseason, posting);
+                offseason, posting, moves);
     }
 
     /** 선수 번호 → 이번 시즌 마이너 출전 경기 수. 아직 받지 않은 선수는 빠진다. */

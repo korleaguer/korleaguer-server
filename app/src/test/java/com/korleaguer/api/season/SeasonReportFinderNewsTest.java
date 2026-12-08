@@ -126,7 +126,7 @@ class SeasonReportFinderNewsTest {
         for (int i = 0; i < 45; i++) {
             NewsArticle offTopic = article("https://off.example/" + i, "다른 선수 소식 " + i, "마이데일리",
                     offTopicDay.plus(Duration.ofMinutes(10L * i)));
-            offTopic.destinationsTagged("v1", NOW, true);
+            offTopic.destinationsTagged("v1", NOW, true, null);
             articles.save(offTopic);
         }
         Instant olderDay = Instant.parse("2026-11-01T00:00:00Z");

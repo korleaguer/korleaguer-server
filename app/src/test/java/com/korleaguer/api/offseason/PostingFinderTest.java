@@ -158,6 +158,22 @@ class PostingFinderTest {
     }
 
     @Test
+    @DisplayName("결렬을 적으면 마감 뒤 결과 확인 중이 아니라 결렬이 되고 남은 날과 계약 내용이 빈다")
+    void noDealPlayerIsNoDealInsteadOfClosed() {
+        // given
+        PostingProperties.Result noDeal = new PostingProperties.Result("NO_DEAL", null, null, null, null, null);
+
+        // when
+        // 한국 12/3 09:00, 마감(한국 12/2 07:00) 다음 날
+        PostingSummary.Player roh = finder(roh(noDeal)).find(Instant.parse("2026-12-03T00:00:00Z")).players().getFirst();
+
+        // then
+        assertThat(roh.status()).isEqualTo("NO_DEAL");
+        assertThat(roh.daysLeft()).isNull();
+        assertThat(roh.deal()).isNull();
+    }
+
+    @Test
     @DisplayName("마감 60일이 지나면 선수는 빠지고 지난 포스팅 기록은 남는다")
     void playerLeavesSixtyDaysAfterTheDeadlineButHistoryStays() {
         // when
@@ -289,7 +305,7 @@ class PostingFinderTest {
                 Instant.parse("2026-11-10T02:00:00Z"), Instant.parse("2026-11-10T02:10:00Z"));
         NewsArticle kbo = new NewsArticle("노시환", "https://news.example.kr/2", "h2", "김도영→유격수, 노시환→미국행…최고 3루수 자리",
                 "마이데일리", Instant.parse("2026-11-10T03:00:00Z"), Instant.parse("2026-11-10T03:10:00Z"));
-        kbo.destinationsTagged("claude-haiku-5-5/d2", Instant.parse("2026-11-10T04:00:00Z"), true);
+        kbo.destinationsTagged("claude-haiku-5-5/d2", Instant.parse("2026-11-10T04:00:00Z"), true, null);
         saved(kbo, about);
 
         // when

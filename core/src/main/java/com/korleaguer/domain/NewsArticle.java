@@ -1,6 +1,8 @@
 package com.korleaguer.domain;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -18,6 +20,18 @@ import java.util.Objects;
  */
 @Entity
 public class NewsArticle {
+
+    /** 그 선수의 이적 소식 종류(AI가 MLB 선수 기사에서 고른다, 이슈 #504). 이적 소식이 아니면 null */
+    public enum MoveKind {
+        /** 지금 구단에서 트레이드될 수 있다는 이야기(가능성·전망·루머·관심 구단) */
+        TRADE_RUMOR,
+        /** FA 선수가 어느 구단과 계약할지 거론되는 이야기 */
+        FA_RUMOR,
+        /** 계약이 실제로 맺어졌다(FA 계약·재계약·연장·트레이드 확정) */
+        SIGNED,
+        /** 그 선수의 구단이 같은 자리 선수를 데려왔거나 데려오려 한다 */
+        TEAM_ADDITION
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,6 +57,9 @@ public class NewsArticle {
     private int destinationAttempts;
     /** 그 선수가 주인공이 아닌 기사인가(AI 판단, 이슈 #129). 판단 전이면 null */
     private Boolean offTopic;
+    /** 이적 소식 종류(이슈 #504). 이적 소식이 아니거나 아직 고르지 않았으면 null */
+    @Enumerated(EnumType.STRING)
+    private MoveKind moveKind;
 
     protected NewsArticle() {
     }
@@ -182,6 +199,10 @@ public class NewsArticle {
         return offTopic;
     }
 
+    public MoveKind getMoveKind() {
+        return moveKind;
+    }
+
     /** 목록에서 뺄 기사인가(AI가 '주인공 아님'으로 판단). 판단 전이면 보인다 */
     public boolean isOffTopic() {
         return Boolean.TRUE.equals(offTopic);
@@ -189,10 +210,12 @@ public class NewsArticle {
 
     /**
      * 행선지로 거론된 구단을 골랐다(구단 줄은 NewsDestination에 따로 둔다. 거론된 구단이 없어도 고른 것으로 적는다).
-     * model은 고른 모델과 지시문 판이다. 판이 바뀌면 다시 고른다. offTopic은 같은 호출이 본 '주인공 아님'(모르면 null)
+     * model은 고른 모델과 지시문 판이다. 판이 바뀌면 다시 고른다. offTopic은 같은 호출이 본 '주인공 아님'(모르면 null),
+     * moveKind는 같은 호출이 고른 이적 소식 종류(아니거나 포스팅 선수 지시문이면 null)
      */
-    public void destinationsTagged(String model, Instant at, Boolean offTopic) {
+    public void destinationsTagged(String model, Instant at, Boolean offTopic, MoveKind moveKind) {
         this.offTopic = offTopic;
+        this.moveKind = moveKind;
         this.destinationsModel = model;
         this.destinationsAt = at;
         this.destinationAttempts = 0;

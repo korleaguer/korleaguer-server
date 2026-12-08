@@ -1,5 +1,6 @@
 package com.korleaguer.api;
 
+import com.korleaguer.api.game.GameDetailService;
 import com.korleaguer.client.MlbApiException;
 import com.korleaguer.client.MlbClient;
 import com.korleaguer.client.MlbGameContent;
@@ -32,8 +33,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
@@ -158,6 +165,73 @@ class GameDetailApiTest {
     }
 
     @Test
+    @DisplayName("저장된 경기 상세가 null이면 오류 없이 상세 없음으로 답한다")
+    void detailStoredAsJsonNullIsUnavailable() throws Exception {
+        // given
+        PlayerGameDetail saved = details.findByPlayerIdAndGamePk(1, 1001).orElseThrow();
+        String original = saved.getPayload();
+        saved.update("null", true, Instant.parse("2026-11-01T11:00:00Z"));
+        details.save(saved);
+        try {
+            // when // then
+            mockMvc.perform(get("/api/players/1/games/1001"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.available").value(false));
+        } finally {
+            saved.update(original, true, Instant.parse("2026-11-01T11:00:00Z"));
+            details.save(saved);
+        }
+    }
+
+    @Test
+    @DisplayName("공 영상을 밖에 묻는 조회가 꽉 차면 기다리지 않고 503으로 돌려보내고, 비면 다시 받는다")
+    void clipLookupBeyondTheSlotsIs503() throws Exception {
+        // given
+        String body = mockMvc.perform(get("/api/players/1/games/1001")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode plays = json.readTree(body).get("plays");
+        List<String> ids = new ArrayList<>();
+        // 첫 공은 다른 테스트(clipIsAskedOnlyForPlaysOfThatDetailAndKept)가 쓰므로 건너뛴다(받은 영상 주소는 DB에 남는다)
+        String first = plays.get(0).path("playId").asString();
+        for (JsonNode play : plays) {
+            String id = play.path("playId").asString();
+            if (!id.isEmpty() && !id.equals(first) && !ids.contains(id)) {
+                ids.add(id);
+            }
+        }
+        assertThat(ids).hasSizeGreaterThan(GameDetailService.CLIP_LOOKUP_SLOTS);
+        fakes.entered = new CountDownLatch(GameDetailService.CLIP_LOOKUP_SLOTS);
+        fakes.hold = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(GameDetailService.CLIP_LOOKUP_SLOTS);
+        try {
+            List<Future<Integer>> busy = new ArrayList<>();
+            for (int i = 0; i < GameDetailService.CLIP_LOOKUP_SLOTS; i++) {
+                String id = ids.get(i);
+                busy.add(pool.submit(() -> mockMvc.perform(get("/api/players/1/games/1001/clips/" + id))
+                        .andReturn().getResponse().getStatus()));
+            }
+            assertThat(fakes.entered.await(10, TimeUnit.SECONDS)).isTrue();
+            String extra = ids.get(GameDetailService.CLIP_LOOKUP_SLOTS);
+
+            // when // then
+            mockMvc.perform(get("/api/players/1/games/1001/clips/" + extra))
+                    .andExpect(status().isServiceUnavailable());
+
+            fakes.hold.countDown();
+            for (Future<Integer> f : busy) {
+                assertThat(f.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+            }
+            fakes.hold = null;
+            mockMvc.perform(get("/api/players/1/games/1001/clips/" + extra))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.mp4Url").value(Fakes.CLIP));
+        } finally {
+            fakes.hold = null;
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     @DisplayName("공 영상은 그 경기 상세에 있는 공만 Savant에 묻고 두 번 묻지 않는다")
     void clipIsAskedOnlyForPlaysOfThatDetailAndKept() throws Exception {
         // given
@@ -267,7 +341,10 @@ class GameDetailApiTest {
         static final String CLIP = "https://sporty-clips.mlb.com/test.mp4";
         final List<Long> playByPlayAsked = new ArrayList<>();
         final List<Long> contentAsked = new ArrayList<>();
-        final List<String> savantAsked = new ArrayList<>();
+        final List<String> savantAsked = Collections.synchronizedList(new ArrayList<>());
+        /** 설정하면 가짜 Savant가 들어온 것을 알리고(entered) 풀릴 때까지(hold) 붙잡는다 */
+        volatile CountDownLatch entered;
+        volatile CountDownLatch hold;
 
         int mlbCalls() {
             return playByPlayAsked.size() + contentAsked.size();
@@ -316,6 +393,15 @@ class GameDetailApiTest {
         PlayVideoFinder fakeSavant(Fakes fakes) {
             return playId -> {
                 fakes.savantAsked.add(playId);
+                CountDownLatch hold = fakes.hold;
+                if (hold != null) {
+                    fakes.entered.countDown();
+                    try {
+                        hold.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
                 return new PlayVideoFinder.Lookup(true, Optional.of(Fakes.CLIP));
             };
         }

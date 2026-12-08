@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 
 /**
  * 경기 달력에서 날짜를 누르면 뜨는 상세(선수 한 명 · 경기 한 개). DB만 읽는다(이슈 #229, ARCHITECTURE.md §3).
@@ -50,6 +51,13 @@ public class GameDetailService {
     /** 공 영상이 없었던 공은 이만큼 지나면 다시 묻는다(경기 직후에는 아직 안 올라왔을 수 있다) */
     static final Duration CLIP_RETRY_AFTER = Duration.ofHours(6);
 
+    /**
+     * 공 영상 주소를 밖(Savant)에 묻는 조회를 동시에 이만큼까지만 한다. 넘으면 기다리지 않고 ClipLookupBusyException(503)이다.
+     * 밖에 묻는 쪽(PoliteFetcher)은 한 번에 하나씩 1초 간격으로 묻기 때문에, 더 받아 봐야 요청 스레드가 줄만 선다.
+     * 웹은 503이면 '불러오지 못했어요, 다시 눌러 주세요'를 보인다
+     */
+    public static final int CLIP_LOOKUP_SLOTS = 2;
+
     private final PlayerRepository players;
     private final GameRepository games;
     private final AppearanceRepository appearances;
@@ -61,6 +69,7 @@ public class GameDetailService {
     private final Clock clock;
     private final HighlightTitles highlightTitles;
     private final boolean videos;
+    private final Semaphore clipLookups = new Semaphore(CLIP_LOOKUP_SLOTS);
 
     public GameDetailService(PlayerRepository players, GameRepository games, AppearanceRepository appearances,
                              MinorGameLogRepository minorGames, PlayerGameDetailRepository details,
@@ -127,7 +136,7 @@ public class GameDetailService {
 
     /**
      * 공 하나 영상 주소. 그 선수 그 경기 상세(저장된 것)에 나온 공 번호만 묻는다(아무 번호로 Savant를 부르게 두지 않는다).
-     * 없거나 영상이 꺼져 있으면 빈 값
+     * 없거나 영상이 꺼져 있으면 빈 값. 밖에 묻는 조회가 이미 꽉 찼으면 ClipLookupBusyException
      */
     public Optional<String> clip(long playerId, long gamePk, String playId) {
         if (!videos || playId == null || !PlayVideoFinder.PLAY_ID.matcher(playId).matches()) {
@@ -143,11 +152,14 @@ public class GameDetailService {
         }
         Instant now = clock.instant();
         Optional<PlayClip> saved = clips.findById(playId);
-        if (saved.isPresent() && (saved.get().getMp4Url() != null
-                || now.isBefore(saved.get().getFetchedAt().plus(CLIP_RETRY_AFTER)))) {
-            return Optional.ofNullable(saved.get().getMp4Url());
+        // 주소를 받았거나, 없다는 답을 받은 지 얼마 안 됐으면 저장된 것으로 답한다
+        boolean settled = saved
+                .filter(row -> row.getMp4Url() != null || now.isBefore(row.getFetchedAt().plus(CLIP_RETRY_AFTER)))
+                .isPresent();
+        if (settled) {
+            return saved.map(PlayClip::getMp4Url);
         }
-        PlayVideoFinder.Lookup lookup = savant.find(playId);
+        PlayVideoFinder.Lookup lookup = findOutside(playId);
         if (!lookup.answered()) {
             return Optional.empty();
         }
@@ -162,9 +174,21 @@ public class GameDetailService {
         return lookup.mp4Url();
     }
 
+    private PlayVideoFinder.Lookup findOutside(String playId) {
+        if (!clipLookups.tryAcquire()) {
+            throw new ClipLookupBusyException(playId);
+        }
+        try {
+            return savant.find(playId);
+        } finally {
+            clipLookups.release();
+        }
+    }
+
     private Optional<GameDetail> read(PlayerGameDetail saved) {
         try {
-            return Optional.of(withVideoSwitch(json.readValue(saved.getPayload(), GameDetail.class)));
+            // 저장된 값이 JSON null이면 readValue가 null을 돌려준다. 그때는 저장된 상세가 없는 것으로 본다
+            return Optional.ofNullable(json.readValue(saved.getPayload(), GameDetail.class)).map(this::withVideoSwitch);
         } catch (JacksonException e) {
             log.warn("game detail {} for player {}: stored JSON is unreadable", saved.getGamePk(),
                     saved.getPlayerId(), e);

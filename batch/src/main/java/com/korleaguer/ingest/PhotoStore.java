@@ -125,8 +125,8 @@ public class PhotoStore implements PhotoLoader {
     @PostConstruct
     void rememberStoredHashes() {
         try {
-            for (Object[] row : photos.findAllHashes()) {
-                sources.remember((String) row[0], (String) row[1]);
+            for (PhotoRepository.StoredHash row : photos.findAllHashes()) {
+                sources.remember(row.getPhotoKey(), row.getSha256());
             }
         } catch (RuntimeException e) {
             log.warn("photos: could not read stored hashes at startup", e);
@@ -285,9 +285,9 @@ public class PhotoStore implements PhotoLoader {
             return result;
         }
         Map<String, Set<String>> owners = new HashMap<>();
-        for (Object[] row : photos.findAllHashes()) {
-            if (mlbPhoto((String) row[0])) {
-                owners.computeIfAbsent((String) row[1], sha -> new HashSet<>()).add((String) row[0]);
+        for (PhotoRepository.StoredHash row : photos.findAllHashes()) {
+            if (mlbPhoto(row.getPhotoKey())) {
+                owners.computeIfAbsent(row.getSha256(), sha -> new HashSet<>()).add(row.getPhotoKey());
             }
         }
         for (Received r : received) {

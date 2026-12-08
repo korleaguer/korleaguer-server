@@ -2,6 +2,7 @@ package com.korleaguer.news;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.OutputConfig;
+import com.korleaguer.domain.NewsArticle;
 import com.korleaguer.domain.NewsDestination;
 import com.korleaguer.support.MlbTeams;
 import com.korleaguer.support.TeamNames;
@@ -21,7 +22,8 @@ import java.util.stream.Collectors;
 
 /**
  * Claude로 기사에서 행선지로 거론된 구단을 고른다(요약과 같은 모델, 기본값은 application.properties). 요약(3~4문장)과 제목만 보내서
- * 한 건에 요약보다 훨씬 싸다. 답은 한 줄에 '약어 +' 또는 '약어 -'(없으면 '없음')와 마지막 줄
+ * 한 건에 요약보다 훨씬 싸다. 답은 (MLB 선수만) 첫 줄 '소식: 트레이드설' 같은 이적 소식 종류(이슈 #504), 한 줄에
+ * '약어 +' 또는 '약어 -'(없으면 '없음')와 마지막 줄
  * '주인공: 예/아니오'(이 선수가 주인공인 기사인지, 이슈 #129·#131)다(JSON 없이 줄로 읽는다). 포스팅 선수와 MLB 선수는
  * '주인공' 기준이 달라 지시문과 판을 따로 둔다(이슈 #139).
  */
@@ -30,7 +32,7 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
     /** 포스팅 선수 지시문(SYSTEM) 판. 바꾸면 올린다(기사마다 적은 판과 다르면 다시 고른다) */
     static final String PROMPT_VERSION = "d3";
     /** MLB 선수 지시문(SYSTEM_MLB) 판. 바꾸면 올린다 */
-    static final String MLB_PROMPT_VERSION = "m1";
+    static final String MLB_PROMPT_VERSION = "m3";
     /** destinations_model 칸 길이(V18 마이그레이션 varchar(50)) */
     static final int MAX_VERSION = 50;
     static final long MAX_TOKENS = 300;
@@ -64,20 +66,49 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
     /**
      * MLB 선수(명단 선수, FA 포함) 지시문(이슈 #139). 포스팅 선수 지시문은 'MLB 진출'이 주인공이라, 이미 MLB에 있는 선수의
      * 코치 영입·자리 경쟁자 이동 기사를 빼고 다른 선수 계약에 '한솥밥'으로만 나온 기사를 남기기도 했다.
-     * 운영 기사 72건에 두 번 돌려 69건이 같은 답이었다('아니오'는 곁들여 이름만 나온 경우로 좁히고, 헷갈리면 '예')
+     * 운영 기사 72건에 두 번 돌려 69건이 같은 답이었다('아니오'는 곁들여 이름만 나온 경우로 좁히고, 헷갈리면 '예').
+     * m2(이슈 #504): 첫 줄에 이적 소식 종류('소식: 트레이드설' 등)를 더하고, 구단은 그 선수가 갈 곳으로 구체적으로 거론된
+     * 곳만 고르게 했다. m1은 계약된 선수에게 지난 일(2024년 선택 이유)·구단의 거래 상대 팀을 붙였다.
+     * m3(이슈 #506): m2는 운영 기사에서 그 선수의 구단이 동료를 트레이드하는 기사를 그 선수의 트레이드설로, 동료의 계약과
+     * 지난 계약 평가를 그 선수의 계약으로 나눴다. 종류를 고르기 전에 '팀을 옮기는 사람이 그 선수 본인인가'를 먼저 보게 하고,
+     * 틀린 모양을 '아닌 것'으로 적었다
      */
     static final String SYSTEM_MLB = """
-            너는 야구 기사를 읽고, 기사가 다루는 한국 선수(지금 MLB 구단 소속이거나 FA인 선수)가 다음에 갈 MLB 구단(행선지) 후보로 어느 구단이 거론됐는지 고른다.
-            행선지는 FA 계약이나 트레이드로 옮겨 갈 구단이다. 제목과 기사를 모두 본다.
+            너는 야구 기사를 읽고, 기사가 다루는 한국 선수(지금 MLB 구단 소속이거나 FA인 선수)의 이적 소식을 나눈다. 제목과 기사를 모두 본다.
 
-            구단 적는 법(한 줄에 한 구단, 약어는 아래 표의 것만):
-            - 그 선수를 원한다, 관심이 있다, 영입·트레이드 후보로 본다고 한 구단: '약어 +'
-            - 그 선수가 필요 없다, 데려가지 않을 것이라고 한 구단: '약어 -'
-            - 거론된 구단이 없으면 '없음'만 쓴다.
+            먼저 이 기사에서 팀을 옮기는(옮길 수 있는) 사람이 누구인지 본다. 트레이드설·이적설·계약은 그 선수 본인이 팀을
+            옮기는 이야기에만 쓴다. 기사에 트레이드나 계약이 나와도 옮기는 사람이 다른 선수면 그 선수의 이적 소식이 아니다.
+
+            첫 줄은 '소식: ' 뒤에 아래 다섯 중 하나를 쓴다.
+            - 트레이드설: 그 선수 본인이 지금 구단에서 트레이드되거나 방출될 수 있다는 이야기(가능성, 전망, 루머, 트레이드 후보,
+              관심 구단).
+            - 이적설: FA인 그 선수 본인이 어느 구단과 계약할지 거론되는 이야기(관심 구단, 행선지 전망, 예상 계약).
+            - 계약: 그 선수 본인의 새 계약이 이번에 실제로 맺어졌다(FA 계약, 재계약, 연장 계약, 그 선수의 트레이드 확정).
+            - 팀 영입: 그 선수의 구단이 그 선수와 같은 자리(포지션) 선수를 데려왔거나 데려오려 해서 그 선수의 자리가 흔들린다는 이야기.
+            - 없음: 위 넷이 아니다(성적, 평가, 부상, 훈련, 행사, 코치 영입, 다른 선수 이야기). 이적 이야기가 한두 마디 곁들여
+              나올 뿐이면 없음.
+
+            헷갈리기 쉬운 것(이렇게 고른다):
+            - 그 선수의 구단이 동료를 다른 구단에 트레이드한다, 트레이드를 논의한다 → 없음(그 선수는 옮기지 않는다).
+            - 그 선수의 구단이 다른 선수를 트레이드·FA 계약으로 데려왔다, 데려오려 한다 → 같은 자리면 팀 영입, 아니면 없음.
+            - 다른 선수가 그 선수의 구단과 계약해 동료가 됐다('○○와 한솥밥') → 같은 자리면 팀 영입, 아니면 없음.
+            - 다른 선수의 계약이나 이적 전망을 그 선수와 견준다('○○와 비슷한 계약') → 없음.
+            - 그 선수가 몇 년 전에 맺은 계약을 평가한다(최악의 계약, 몸값 부담), 계약 당시 뒷이야기, 보너스·배당금 → 없음.
+              단 그 계약 때문에 그 선수를 트레이드해야 한다, 팔릴 수 있다는 이야기면 트레이드설.
+            - 이미 이번 겨울 계약을 마친 선수의 옛 구단이나 다른 구단 사정 → 없음. 새 구단에서의 기대·평가 → 계약이 아니라 없음
+              (계약을 처음 알리거나 계약 내용을 다루는 기사만 계약).
+
+            그다음 줄부터 구단을 한 줄에 하나씩 적는다(약어는 아래 표의 것만).
+            - 트레이드설·이적설: 그 선수를 원한다, 관심이 있다, 그 선수가 갈 곳으로 구체적으로 거론한 구단은 '약어 +',
+              그 선수가 필요 없다고 한 구단은 '약어 -'.
+            - 계약: 그 선수가 계약한 구단을 '약어 +'.
+            - 팀 영입·없음: 구단을 적지 않는다. 적을 구단이 없으면 아무것도 적지 않는다.
 
             적지 않는 것:
-            - 그 선수가 지금 뛰는 구단, FA 선수가 직전에 뛴 구단
-            - 다른 선수 이야기로만 나온 구단, 비교로만 나온 구단, 사람 이름(예: '워싱턴 코치'의 워싱턴)
+            - 그 선수가 지금 뛰는 구단(계약 소식이 아니면), FA 선수가 직전에 뛴 구단(재계약 소식이 아니면)
+            - 그 선수의 구단이 다른 선수를 사고판 상대 구단, 다른 선수 이야기로만 나온 구단
+            - 지난 일로만 나온 구단(예: 몇 년 전 계약 때 그 선수를 원했던 구단), 비교로만 나온 구단,
+              사람 이름(예: '워싱턴 코치'의 워싱턴)
             - KBO·일본 구단
 
             마지막 줄은 늘 '주인공: 예' 또는 '주인공: 아니오'다. 그 선수의 팬이 이 기사를 '내 선수 소식'으로 읽겠는지 답한다.
@@ -89,8 +120,8 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
               경쟁자 이동처럼 그 선수의 자리와 출전 기회에 영향을 주는 이야기도 '예'다. 헷갈리면 '예'.
 
             다른 말은 쓰지 않는다. 답 예시:
-            PHI +
-            SEA +
+            소식: 트레이드설
+            TEX +
             주인공: 예
 
             약어 표:
@@ -109,6 +140,8 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
     /** 굵은 글씨·백틱 같은 꾸밈 표시(답을 읽기 전에 지운다) */
     private static final Pattern MARKUP = Pattern.compile("[*`_]");
     private static final Pattern NONE = Pattern.compile("^\\s*없음\\s*[.]?\\s*$");
+    /** '소식: 트레이드설' 줄(이슈 #504). '없음'이나 모르는 말이면 종류 없음 */
+    private static final Pattern MOVE = Pattern.compile("^\\s*(?:[-*•·]\\s+|\\d+[.)]\\s*)?소식\\s*[:：]\\s*(\\S+(?:\\s영입)?)");
     /** 첫 줄 '주인공: 예/아니오'(이슈 #129) */
     private static final Pattern ABOUT = Pattern.compile("^\\s*(?:[-*•·]\\s+|\\d+[.)]\\s*)?주인공\\s*[:：]?\\s*(예|아니오|아니요)");
     private static final Logger log = LoggerFactory.getLogger(ClaudeDestinationTagger.class);
@@ -192,8 +225,16 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
         Map<String, NewsDestination.Stance> picked = new LinkedHashMap<>();
         boolean none = false;
         Boolean aboutPlayer = null;
+        NewsArticle.MoveKind moveKind = null;
+        boolean moveRead = false;
         for (String raw : answer.split("\\R")) {
             String line = MARKUP.matcher(raw).replaceAll("");
+            Matcher move = MOVE.matcher(line);
+            if (move.find()) {
+                moveKind = moveKind(move.group(1));
+                moveRead = true;
+                continue;
+            }
             Matcher about = ABOUT.matcher(line);
             if (about.find()) {
                 aboutPlayer = about.group(1).equals("예");
@@ -214,13 +255,24 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
             NewsDestination.Stance stance = m.group(2).equals("+") ? NewsDestination.Stance.LINKED : NewsDestination.Stance.DOUBTED;
             picked.putIfAbsent(team, stance);
         }
-        // 구단 줄도 '없음'도 '주인공' 줄도 없으면 읽지 못한 답이다. '주인공' 줄만 있으면 거론된 구단이 없는 것으로 본다
-        if (picked.isEmpty() && !none && aboutPlayer == null) {
+        // 구단 줄도 '없음'도 '주인공'·'소식' 줄도 없으면 읽지 못한 답이다. '주인공'·'소식' 줄만 있으면 거론된 구단이 없는 것으로 본다
+        if (picked.isEmpty() && !none && aboutPlayer == null && !moveRead) {
             return Optional.empty();
         }
         List<Destination> out = new ArrayList<>();
         picked.forEach((team, stance) -> out.add(new Destination(team, stance)));
-        return Optional.of(new Tagging(List.copyOf(out), aboutPlayer));
+        return Optional.of(new Tagging(List.copyOf(out), aboutPlayer, moveKind));
+    }
+
+    /** '소식:' 뒤의 말 → 종류. '없음'이나 모르는 말이면 null */
+    static NewsArticle.MoveKind moveKind(String word) {
+        return switch (word.replace(" ", "")) {
+            case "트레이드설" -> NewsArticle.MoveKind.TRADE_RUMOR;
+            case "이적설" -> NewsArticle.MoveKind.FA_RUMOR;
+            case "계약" -> NewsArticle.MoveKind.SIGNED;
+            case "팀영입" -> NewsArticle.MoveKind.TEAM_ADDITION;
+            default -> null;
+        };
     }
 
     /** 약어(SFG 같은 다른 약어도) 또는 표의 한글 이름 → 대표 약어. MLB 구단이 아니면 null */

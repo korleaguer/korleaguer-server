@@ -731,7 +731,7 @@ class NewsListApiTest {
     }
 
     private void offTopic(NewsArticle article) {
-        article.destinationsTagged("claude-haiku-5-5/v1", T0, true);
+        article.destinationsTagged("claude-haiku-5-5/v1", T0, true, null);
         news.save(article);
     }
 }
