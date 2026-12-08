@@ -32,7 +32,7 @@ class HeadExistsTest {
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
             new BaseballController(queries, mock(MyPlayersService.class), mock(GameDetailService.class),
                     mock(PlayerTimelineService.class), mock(SameGamesService.class),
-                    mock(CompareService.class)),
+                    mock(CompareService.class), mock(VideosService.class)),
             new NewsController(newsPages, mock(NewsListFinder.class))).build();
 
     @Test

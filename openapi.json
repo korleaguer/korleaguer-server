@@ -861,6 +861,56 @@
           }
         }
       }
+    },
+    "/api/videos" : {
+      "get" : {
+        "tags" : [
+          "baseball-controller"
+        ],
+        "operationId" : "videos",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VideosResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
@@ -5220,6 +5270,40 @@
           "kind",
           "levelKo",
           "teamKo"
+        ]
+      },
+      "VideosResponse" : {
+        "type" : "object",
+        "properties" : {
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "videos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/VideosResponseVideo"
+            }
+          }
+        },
+        "required" : [
+          "season",
+          "videos"
+        ]
+      },
+      "VideosResponseVideo" : {
+        "type" : "object",
+        "properties" : {
+          "game" : {
+            "$ref" : "#/components/schemas/GameLine"
+          },
+          "highlight" : {
+            "$ref" : "#/components/schemas/GameDetailGameHighlight"
+          }
+        },
+        "required" : [
+          "game",
+          "highlight"
         ]
       },
       "WinterMoves" : {

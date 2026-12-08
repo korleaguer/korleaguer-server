@@ -5,6 +5,7 @@ import com.korleaguer.api.records.RecordsService;
 import com.korleaguer.api.screen.BaseballQueryService;
 import com.korleaguer.api.screen.CacheWarmer;
 import com.korleaguer.api.screen.PlayerTimelineService;
+import com.korleaguer.api.screen.VideosService;
 import com.korleaguer.api.screen.WarmEndpoint;
 
 import com.korleaguer.config.CurrentSeason;
@@ -58,7 +59,8 @@ class WarmEndpointTest {
         KorleaguerProperties properties = new KorleaguerProperties(2026, null,
                 new KorleaguerProperties.Ingest(true, null), null, null, null);
         CacheWarmer warmer = new CacheWarmer(mock(BaseballQueryService.class), mock(MyPlayersService.class),
-                mock(RecordsService.class), mock(PlayerTimelineService.class), mock(CurrentSeason.class),
+                mock(RecordsService.class), mock(PlayerTimelineService.class), mock(VideosService.class),
+                mock(CurrentSeason.class),
                 mock(ResponseCaches.class), new Postings(new PostingProperties(List.of(), List.of())),
                 Executors.newVirtualThreadPerTaskExecutor(), Clock.systemUTC(), properties);
         WarmEndpoint endpoint = new WarmEndpoint(warmer);

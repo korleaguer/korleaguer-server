@@ -99,4 +99,16 @@ class GameDetailVideosOffTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("영상을 끄면 영상 메뉴 목록이 빈다")
+    void videosMenuIsEmptyWhenSwitchedOff() throws Exception {
+        // given
+        gameDetailIngest.fill(1000);
+
+        // when // then
+        mockMvc.perform(get("/api/videos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.videos", hasSize(0)));
+    }
 }

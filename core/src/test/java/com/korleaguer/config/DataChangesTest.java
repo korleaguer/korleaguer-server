@@ -6,11 +6,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 쓴 SQL이 어느 응답을 바꿀 수 있는지 가른다: 모두(ALL), 홈만(HOME, 기사 제목), 없음(NONE) */
+/** 쓴 SQL이 어느 응답을 바꿀 수 있는지 가른다: 모두(ALL), 홈만(HOME, 기사 제목), 영상 목록만(VIDEOS), 없음(NONE) */
 class DataChangesTest {
 
     @ParameterizedTest
-    @DisplayName("SQL마다 모든 응답을 바꾸는지, 홈만 바꾸는지, 아무것도 안 바꾸는지 가른다")
+    @DisplayName("SQL마다 모든 응답을 바꾸는지, 홈만 바꾸는지, 영상 목록만 바꾸는지, 아무것도 안 바꾸는지 가른다")
     @CsvSource(delimiter = ';', textBlock = """
             insert into game (game_pk,status_state) values (?,?); ALL
             update appearance set hits=? where id=?; ALL
@@ -25,11 +25,11 @@ class DataChangesTest {
             insert into ingest_log (kind) values (?); NONE
             update ingest_log set status=? where id=?; NONE
             delete from ingest_log where id=?; NONE
-            insert into player_game_detail (complete,fetched_at,game_pk,payload,player_id) values (?,?,?,?,?); NONE
-            update player_game_detail set payload=? where id=?; NONE
+            insert into player_game_detail (complete,fetched_at,game_pk,payload,player_id) values (?,?,?,?,?); VIDEOS
+            update player_game_detail set payload=? where id=?; VIDEOS
             insert into play_clip (fetched_at,mp4_url,play_id) values (?,?,?); NONE
-            insert into highlight_title (created_at,prompt_version,title_en,title_ko) values (?,?,?,?); NONE
-            update highlight_title set created_at=?,prompt_version=?,title_ko=? where id=?; NONE
+            insert into highlight_title (created_at,prompt_version,title_en,title_ko) values (?,?,?,?); VIDEOS
+            update highlight_title set created_at=?,prompt_version=?,title_ko=? where id=?; VIDEOS
             insert into photo (key) values (?); NONE
             insert into mlb_ask (ask_key,asked_at,subject) values (?,?,?); NONE
             update mlb_ask set ask_key=?,asked_at=?,subject=? where id=?; NONE
@@ -45,18 +45,21 @@ class DataChangesTest {
     @ParameterizedTest
     @DisplayName("SQL을 살피면 글자는 그대로 돌려주고, 바뀌는 쪽의 변경 번호만 올린다")
     @CsvSource(delimiter = ';', textBlock = """
-            update game set status_state=? where game_pk=?; 1; 0
-            insert into news_article (title) values (?); 0; 1
-            select * from game; 0; 0
+            update game set status_state=? where game_pk=?; 1; 0; 0
+            insert into news_article (title) values (?); 0; 1; 0
+            update player_game_detail set payload=? where id=?; 0; 0; 1
+            select * from game; 0; 0; 0
             """)
-    void inspectReturnsTheSqlAndBumpsTheMatchingVersion(String sql, long all, long home) {
+    void inspectReturnsTheSqlAndBumpsTheMatchingVersion(String sql, long all, long home, long videos) {
         // given
         long allBefore = DataChanges.version();
         long homeBefore = DataChanges.homeVersion();
+        long videosBefore = DataChanges.videosVersion();
 
         // when // then
         assertThat(new DataChanges().inspect(sql)).isEqualTo(sql);
         assertThat(DataChanges.version() - allBefore).isEqualTo(all);
         assertThat(DataChanges.homeVersion() - homeBefore).isEqualTo(home);
+        assertThat(DataChanges.videosVersion() - videosBefore).isEqualTo(videos);
     }
 }

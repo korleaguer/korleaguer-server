@@ -269,6 +269,7 @@ final class OpenApiSpec {
         JsonNode players = call(mvc, spec, "/api/players", "/api/players", 200, errors, answered);
         call(mvc, spec, "/api/players/timeline", "/api/players/timeline", 200, errors, answered);
         call(mvc, spec, "/api/records", "/api/records", 200, errors, answered);
+        call(mvc, spec, "/api/videos", "/api/videos", 200, errors, answered);
         List<String> ids = new ArrayList<>();
         for (JsonNode player : players.path("players")) {
             String id = player.path("id").asText();
