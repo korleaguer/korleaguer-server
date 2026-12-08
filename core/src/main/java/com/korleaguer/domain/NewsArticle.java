@@ -17,6 +17,7 @@ import java.util.Objects;
  * 본문·사진 파일은 저장하지 않는다(사진은 원본 주소만).
  * subject는 기사가 다루는 포스팅 선수의 한글 이름이다(포스팅 선수는 아직 명단에 없어 선수 번호가 없다).
  * 같은 선수에 같은 주소(urlHash)는 한 번만 둔다. 언론사가 내려 달라고 하면 그 줄을 지운다.
+ * 관리자가 숨긴 기사(hiddenAt, 이슈 #530)는 화면 어디에도 보이지 않는다. 지우지 않고 숨겨서 되살릴 수 있다.
  */
 @Entity
 public class NewsArticle {
@@ -60,6 +61,8 @@ public class NewsArticle {
     /** 이적 소식 종류(이슈 #504). 이적 소식이 아니거나 아직 고르지 않았으면 null */
     @Enumerated(EnumType.STRING)
     private MoveKind moveKind;
+    /** 관리자가 숨긴 시각(이슈 #530). 숨기지 않았으면 null */
+    private Instant hiddenAt;
 
     protected NewsArticle() {
     }
@@ -121,6 +124,10 @@ public class NewsArticle {
 
     public String getSummaryModel() {
         return summaryModel;
+    }
+
+    public Instant getEnrichedAt() {
+        return enrichedAt;
     }
 
     public int getEnrichAttempts() {
@@ -238,5 +245,26 @@ public class NewsArticle {
             this.destinationAttempts = 0;
         }
         this.destinationAttempts++;
+    }
+
+    public Instant getHiddenAt() {
+        return hiddenAt;
+    }
+
+    /** 관리자가 숨긴 기사인가(이슈 #530). 숨긴 기사는 화면 어디에도 보이지 않고 수집도 AI를 부르지 않는다 */
+    public boolean isHidden() {
+        return hiddenAt != null;
+    }
+
+    /** 관리자가 숨긴다. 이미 숨긴 기사면 처음 숨긴 시각을 그대로 둔다 */
+    public void hide(Instant at) {
+        if (hiddenAt == null) {
+            this.hiddenAt = at;
+        }
+    }
+
+    /** 숨긴 기사를 되살린다 */
+    public void unhide() {
+        this.hiddenAt = null;
     }
 }
