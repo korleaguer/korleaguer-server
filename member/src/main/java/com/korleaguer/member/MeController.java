@@ -34,7 +34,7 @@ class MeController {
     @ApiResponse(responseCode = "401", description = "로그인하지 않았거나 계정이 없어졌다", content = @Content)
     ResponseEntity<MeResponse> me(@AuthenticationPrincipal Long accountId) {
         return accounts.findById(accountId)
-                .map(account -> ResponseEntity.ok(new MeResponse(account.getProvider().name())))
+                .map(account -> ResponseEntity.ok(new MeResponse(account.getProvider().name(), account.isAdmin())))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 
