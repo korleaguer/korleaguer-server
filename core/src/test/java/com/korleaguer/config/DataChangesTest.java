@@ -34,6 +34,8 @@ class DataChangesTest {
             insert into mlb_ask (ask_key,asked_at,subject) values (?,?,?); NONE
             update mlb_ask set ask_key=?,asked_at=?,subject=? where id=?; NONE
             update flyway_schema_history set success=?; NONE
+            insert into account (created_at,last_login_at,provider,provider_subject) values (?,?,?,?); NONE
+            update account set last_login_at=? where id=?; NONE
             """)
     void sortsWritesByTheResponsesTheyChange(String sql, DataChanges.Scope expected) {
         // when // then

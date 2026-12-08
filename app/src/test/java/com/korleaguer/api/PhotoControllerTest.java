@@ -155,11 +155,12 @@ class PhotoControllerTest {
     }
 
     @Test
-    @DisplayName("목록에 없거나 이상한 이름의 사진을 요청하면 404로 답한다")
+    @DisplayName("목록에 없거나 이상한 이름의 사진을 요청하면 404로 답하고, 폴더를 벗어나려는 이름은 그 전에 400으로 막는다")
     void unknownOrOddNamesAreNotFound() throws Exception {
         // when // then
         mockMvc.perform(get("/api/photos/mlb-1")).andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/photos/..%2Fsecret")).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/photos/kbo-si-hwan-roh-2025")).andExpect(status().isNotFound());
+        // 인코딩한 '/'(%2F)가 든 주소는 Spring Security의 요청 검사(StrictHttpFirewall)가 사진 코드에 닿기 전에 400으로 막는다(#514)
+        mockMvc.perform(get("/api/photos/..%2Fsecret")).andExpect(status().isBadRequest());
     }
 }

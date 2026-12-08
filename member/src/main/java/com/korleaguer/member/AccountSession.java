@@ -1,0 +1,94 @@
+package com.korleaguer.member;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.DeferredSecurityContext;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpRequestResponseHolder;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+/**
+ * 로그인 상태를 세션에 두고 꺼낸다(이슈 #514). 세션에는 계정 번호(Long) 하나만 둔다.
+ * <p>
+ * Spring Security 기본은 로그인 정보 객체(SecurityContext) 전체를 세션에 직렬화해 넣는다. 그 클래스들의 직렬화 버전은
+ * Spring Security 판이 바뀔 때 함께 바뀌어, 의존성을 올리면 DB에 남은 세션을 읽지 못해 모두 오류가 난다. 계정 번호만 두면
+ * 판이 바뀌어도 그대로 읽힌다. 로그인하지 않은 요청에는 세션을 만들지 않는다.
+ */
+@Component
+public class AccountSession implements SecurityContextRepository {
+
+    /** 세션에 둔 계정 번호 */
+    static final String ACCOUNT_ID = "korleaguer.accountId";
+
+    /** 로그인한 계정을 나타내는 로그인 정보. principal이 계정 번호다 */
+    static Authentication authenticated(long accountId) {
+        return UsernamePasswordAuthenticationToken.authenticated(accountId, null,
+                List.of(new SimpleGrantedAuthority("ROLE_MEMBER")));
+    }
+
+    @Override
+    public DeferredSecurityContext loadDeferredContext(HttpServletRequest request) {
+        return new DeferredSecurityContext() {
+            @Override
+            public SecurityContext get() {
+                SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
+                Long accountId = accountId(request);
+                if (accountId != null) {
+                    context.setAuthentication(authenticated(accountId));
+                }
+                return context;
+            }
+
+            @Override
+            public boolean isGenerated() {
+                return accountId(request) == null;
+            }
+        };
+    }
+
+    /** 옛 방식의 읽기. Spring Security는 위 loadDeferredContext를 부르지만 인터페이스가 아직 이것을 꼭 구현하게 한다 */
+    @Override
+    @Deprecated
+    public SecurityContext loadContext(HttpRequestResponseHolder requestResponseHolder) {
+        return loadDeferredContext(requestResponseHolder.getRequest()).get();
+    }
+
+    /**
+     * 계정 로그인 정보일 때만 세션에 적는다. 공급자 로그인이 막 끝난 순간의 로그인 정보(공급자 토큰 포함)는 적지 않고,
+     * {@link LoginSuccessHandler}가 계정을 찾은 뒤 계정 번호로 다시 적는다. 로그아웃(빈 정보)은 세션을 지우는 쪽이 맡는다.
+     */
+    @Override
+    public void saveContext(SecurityContext context, HttpServletRequest request, HttpServletResponse response) {
+        Authentication authentication = context.getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof Long accountId)) {
+            return;
+        }
+        HttpSession session = request.getSession();
+        session.setAttribute(ACCOUNT_ID, accountId);
+        // 계정 번호로 그 계정의 세션을 모두 찾을 수 있게 적는다(계정을 지울 때 모든 기기를 로그아웃시킨다)
+        session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, accountId.toString());
+    }
+
+    @Override
+    public boolean containsContext(HttpServletRequest request) {
+        return accountId(request) != null;
+    }
+
+    private static Long accountId(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return null;
+        }
+        return session.getAttribute(ACCOUNT_ID) instanceof Long id ? id : null;
+    }
+}

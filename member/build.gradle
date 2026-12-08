@@ -1,0 +1,52 @@
+// member 모듈: 사용자 기능(계정, 로그인). 지금은 카카오·구글 로그인과 로그인 세션, 로그인 상태 주소(/api/me)다(이슈 #514).
+// 앞으로 내 선수 저장, 댓글·반응, 알림이 여기 온다(ARCHITECTURE.md §3 '사용자 기능').
+// core만 안다(계정 표와 리포지토리는 core). api와 batch는 이 모듈을 모른다. 실행 파일은 만들지 않고 라이브러리 jar만 만든다.
+plugins {
+	id 'java-library'
+	id 'io.spring.dependency-management'
+}
+
+group = 'com.korleaguer'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+// Spring Boot 플러그인은 실행 파일을 만드는 app에만 건다. 라이브러리 버전만 같은 BOM으로 맞춘다.
+dependencyManagement {
+	imports {
+		mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+	}
+}
+
+dependencies {
+	implementation project(':core')
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 카카오·구글 로그인(OpenID Connect). 공급자가 준 ID 토큰의 서명을 검사하는 라이브러리(nimbus)도 함께 온다
+	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
+	// 로그인 세션을 DB(SPRING_SESSION 표)에 둔다. 배포로 서버가 바뀌어도 로그인이 유지된다
+	implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'
+	// 정해진 값만 오는 글자 필드에 값 목록을 적는 표시(@Schema). 응답 모양 명세(openapi.json)가 읽는다.
+	// 컴파일 때만 쓰고 운영 실행 파일에는 넣지 않는다
+	compileOnly 'io.swagger.core.v3:swagger-annotations-jakarta:2.2.56'
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Spring Boot 플러그인이 해 주던 것을 여기서는 직접 건다(core/build.gradle과 같다).
+// -parameters: @RequestParam 이름 등을 메서드 인자 이름으로 잇는다.
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.compilerArgs.add('-parameters')
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
