@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
  *       로그인 세션 표(SPRING_SESSION*)는 Spring Session이 JDBC로 바로 써서 여기를 지나지 않는다(응답에도 나오지 않는다).</li>
  *   <li>응답에 나오지 않는 표는 세지 않는다: 수집 기록(ingest_log), MLB에 물은 시각(mlb_ask), 사진(photo, 응답의 사진 주소는
  *       저장 여부와 무관), 로그인 계정과 그 내 선수(account·account_player, 사람마다 따로 주는 주소만 읽는다. 로그인하거나 내 선수를 저장할 때마다 홈 캐시가 지워지지 않게),
+ *       앱 로그인 코드(app_login_code, 이슈 #524),
  *       Flyway 기록, 공 영상 주소(play_clip, 캐시하지 않는 상세 API만 읽는다).</li>
  *   <li>기사 표(기사 news_article, 행선지로 거론된 구단 news_destination)는 따로 센다(homeVersion).
  *       바뀌면 기사가 나오는 홈·선수 페이지 캐시만 비운다(ResponseCaches.NEWS).</li>
@@ -34,7 +35,7 @@ public class DataChanges implements StatementInspector {
     private static final Pattern WRITE = Pattern.compile(
             "^\\s*(?:insert\\s+into|update|delete\\s+from|merge\\s+into)\\s+[`\"]?(\\w+)", Pattern.CASE_INSENSITIVE);
     private static final Set<String> IGNORED_TABLES = Set.of("ingest_log", "photo", "flyway_schema_history", "news_blocked_host",
-            "play_clip", "mlb_ask", "account", "account_player");
+            "play_clip", "mlb_ask", "account", "account_player", "app_login_code");
     private static final Set<String> NEWS_TABLES = Set.of("news_article", "news_destination");
     private static final Set<String> VIDEO_TABLES = Set.of("player_game_detail", "highlight_title");
 
