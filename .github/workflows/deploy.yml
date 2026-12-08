@@ -34,6 +34,7 @@ on:
       - 'client/src/test/**'
       - 'batch/src/test/**'
       - 'api/src/test/**'
+      - 'member/src/test/**'
       - 'app/src/test/**'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/workflows/dependency-submission.yml'
@@ -229,7 +230,7 @@ jobs:
           ATTEMPT: ${{ github.run_attempt }}
           GH_TOKEN: ${{ github.token }}
           # 배포하지 않는 파일. 위 on.push.paths-ignore와 같게 유지한다.
-          IGNORED: '\.md$|^deploy/|^(core|client|batch|api|app)/src/test/|^\.github/ISSUE_TEMPLATE/'
+          IGNORED: '\.md$|^deploy/|^(core|client|batch|api|member|app)/src/test/|^\.github/ISSUE_TEMPLATE/'
 
       - name: 배포할 이미지
         id: tag

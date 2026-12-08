@@ -60,6 +60,7 @@ jobs:
             client/build/reports/tests/test
             batch/build/reports/tests/test
             api/build/reports/tests/test
+            member/build/reports/tests/test
             app/build/reports/tests/test
           retention-days: 7
 

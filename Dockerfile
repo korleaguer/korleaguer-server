@@ -15,6 +15,7 @@ COPY core/build.gradle core/
 COPY client/build.gradle client/
 COPY batch/build.gradle batch/
 COPY api/build.gradle api/
+COPY member/build.gradle member/
 COPY app/build.gradle app/
 # 의존성만 먼저 받아 두면 코드만 바뀐 빌드에서 이 단계를 캐시로 건너뛴다.
 # 실행 파일을 만드는 app의 의존성이 모든 모듈의 라이브러리를 담는다.
@@ -23,6 +24,7 @@ COPY core/src core/src
 COPY client/src client/src
 COPY batch/src batch/src
 COPY api/src api/src
+COPY member/src member/src
 COPY app/src app/src
 # 테스트는 PR CI에서 이미 돈다. 여기서는 실행할 jar만 만든다.
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon -q bootJar \
