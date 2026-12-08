@@ -171,10 +171,11 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     long countByFetchedAtGreaterThanEqual(Instant since);
 
     /**
-     * since 뒤에 받은 기사 가운데 AI 요약을 한 번 이상 실패하고 아직 요약이 없는 것의 수(관리자 대시보드).
-     * 요약을 붙이면 시도 횟수가 0으로 돌아가므로(NewsArticle.enriched), 지시문이 바뀌어 다시 요약하다 실패한 기사는
-     * 옛 요약이 있어 세지 않는다
+     * since 뒤에 받은 기사 가운데 요약을 giveUp번 실패해 더 해 보지 않고, 요약이 없는 것의 수(관리자 대시보드).
+     * 아직 다시 해 볼 기사(실패가 giveUp번보다 적다)는 세지 않는다. 요약을 붙이면 시도 횟수가 0으로 돌아가므로
+     * (NewsArticle.enriched), 지시문이 바뀌어 다시 요약하다 실패한 기사는 옛 요약이 있어 세지 않는다
      */
-    @Query("select count(a) from NewsArticle a where a.fetchedAt >= :since and a.summary is null and a.enrichAttempts > 0")
-    long countSummaryFailedSince(@Param("since") Instant since);
+    @Query("select count(a) from NewsArticle a where a.fetchedAt >= :since and a.summary is null"
+            + " and a.enrichAttempts >= :giveUp")
+    long countSummaryGivenUpSince(@Param("since") Instant since, @Param("giveUp") int giveUp);
 }

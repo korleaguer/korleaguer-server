@@ -55,7 +55,7 @@ public class NewsEnricher {
     static final int PAGE_CANDIDATES = 50;
     /** 기사 페이지를 401·403·451로 막은 사이트는 이만큼 페이지를 읽지 않는다(피드는 계속 받는다) */
     static final Duration PAGE_BLOCK = Duration.ofDays(30);
-    static final int MAX_ATTEMPTS = 3;
+    static final int MAX_ATTEMPTS = NewsArticle.ENRICH_ATTEMPTS;
     static final Duration OLDEST = Duration.ofDays(45);
     /** 이보다 짧은 본문은 요약할 거리가 없다(페이지 구조가 바뀐 경우 등) */
     static final int MIN_BODY = 200;

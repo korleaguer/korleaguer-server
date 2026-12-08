@@ -222,6 +222,21 @@ class AdminAccessTest {
     }
 
     @Test
+    @DisplayName("관리자 주소 /api/admin 자체로 온 바꾸는 요청도 남고, 이름만 비슷한 /api/administrator는 남지 않는다")
+    void recordsAdminRootButNotLookalike() throws Exception {
+        // given
+        Cookie admin = signedIn(newAccount("admin", true));
+
+        // when
+        mockMvc.perform(post("/api/admin").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/administrator").cookie(admin)).andExpect(status().isOk());
+
+        // then
+        assertThat(audits.findAll()).singleElement()
+                .satisfies(audit -> assertThat(audit.getPath()).isEqualTo("/api/admin"));
+    }
+
+    @Test
     @DisplayName("관리자 주소가 아닌 곳의 바꾸는 요청은 관리자가 보내도 작업 기록에 남지 않는다")
     void recordsOnlyAdminPaths() throws Exception {
         // given
@@ -264,19 +279,20 @@ class AdminAccessTest {
     }
 
     @Test
-    @DisplayName("대시보드는 최근 24시간에 받은 기사와 그 가운데 요약을 실패한 기사를 센다")
+    @DisplayName("대시보드는 최근 24시간에 받은 기사와, 그 가운데 요약을 세 번 실패해 포기한 기사를 센다")
     void countsNews() throws Exception {
         // given
         Instant now = Instant.now();
         Cookie admin = signedIn(newAccount("admin", true));
-        article("summarized", now.minus(Duration.ofHours(1)), Outcome.SUMMARIZED);
-        article("failed", now.minus(Duration.ofHours(23)), Outcome.FAILED);
-        article("waiting", now.minus(Duration.ofHours(2)), Outcome.WAITING);
-        article("old-failed", now.minus(Duration.ofHours(25)), Outcome.FAILED);
+        article("summarized", now.minus(Duration.ofHours(1)), true, 0);
+        article("gave-up", now.minus(Duration.ofHours(23)), false, 3);
+        article("retrying", now.minus(Duration.ofHours(3)), false, 2);
+        article("waiting", now.minus(Duration.ofHours(2)), false, 0);
+        article("old-gave-up", now.minus(Duration.ofHours(25)), false, 3);
 
         // when // then
         mockMvc.perform(get("/api/admin/dashboard").cookie(admin))
-                .andExpect(jsonPath("$.news.fetchedLast24h").value(3))
+                .andExpect(jsonPath("$.news.fetchedLast24h").value(4))
                 .andExpect(jsonPath("$.news.summaryFailedLast24h").value(1));
     }
 
@@ -353,16 +369,15 @@ class AdminAccessTest {
         repository.save(session);
     }
 
-    private enum Outcome { SUMMARIZED, FAILED, WAITING }
-
-    private void article(String slug, Instant fetchedAt, Outcome outcome) {
+    /** summarized면 요약을 붙이고, 아니면 failures번 요약에 실패한 기사 */
+    private void article(String slug, Instant fetchedAt, boolean summarized, int failures) {
         NewsArticle article = new NewsArticle("관리자시험선수", "https://example.com/" + slug, slug, slug, "example.com",
                 fetchedAt, fetchedAt);
-        switch (outcome) {
-            case SUMMARIZED -> article.enriched(null, "제목", "요약", "model/v1", fetchedAt);
-            case FAILED -> article.enrichFailed(fetchedAt);
-            case WAITING -> {
-            }
+        for (int i = 0; i < failures; i++) {
+            article.enrichFailed(fetchedAt);
+        }
+        if (summarized) {
+            article.enriched(null, "제목", "요약", "model/v1", fetchedAt);
         }
         articles.save(article);
     }
@@ -388,6 +403,10 @@ class AdminAccessTest {
 
         @GetMapping("/api/admin/test/probe")
         void read() {
+        }
+
+        @PostMapping({"/api/admin", "/api/administrator"})
+        void root() {
         }
 
         @PostMapping("/api/admin/test/conflict")

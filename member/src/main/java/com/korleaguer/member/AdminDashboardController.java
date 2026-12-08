@@ -7,6 +7,7 @@ import com.korleaguer.domain.AdminAuditRepository;
 import com.korleaguer.domain.IngestLog;
 import com.korleaguer.domain.IngestLogRepository;
 import com.korleaguer.domain.IngestStatus;
+import com.korleaguer.domain.NewsArticle;
 import com.korleaguer.domain.NewsArticleRepository;
 import com.korleaguer.domain.PhotoRepository;
 import com.korleaguer.photo.PhotoSources;
@@ -100,7 +101,7 @@ class AdminDashboardController {
 
     private AdminDashboard.News news(Instant now) {
         Instant since = now.minus(RECENT_NEWS);
-        return new AdminDashboard.News(articles.countByFetchedAtGreaterThanEqual(since), articles.countSummaryFailedSince(since));
+        return new AdminDashboard.News(articles.countByFetchedAtGreaterThanEqual(since), articles.countSummaryGivenUpSince(since, NewsArticle.ENRICH_ATTEMPTS));
     }
 
     /** 사진 본문은 읽지 않고 이름만 견준다 */

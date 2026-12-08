@@ -29,7 +29,7 @@ import java.util.Set;
 @Component
 class AdminAuditFilter extends OncePerRequestFilter {
 
-    static final String ADMIN_PATH = "/api/admin/";
+    static final String ADMIN_PATH = "/api/admin";
 
     private static final Logger log = LoggerFactory.getLogger(AdminAuditFilter.class);
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
@@ -44,7 +44,10 @@ class AdminAuditFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return READ_METHODS.contains(request.getMethod()) || !request.getRequestURI().startsWith(ADMIN_PATH);
+        String uri = request.getRequestURI();
+        // 보안 규칙 /api/admin/**와 같은 범위: /api/admin 자체와 그 아래
+        boolean admin = uri.equals(ADMIN_PATH) || uri.startsWith(ADMIN_PATH + "/");
+        return READ_METHODS.contains(request.getMethod()) || !admin;
     }
 
     @Override
