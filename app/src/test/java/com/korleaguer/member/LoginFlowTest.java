@@ -246,7 +246,7 @@ class LoginFlowTest {
     }
 
     @Test
-    @DisplayName("탈퇴를 거의 동시에 두 번 불러도 둘 다 204이고, 카카오 연결 끊기는 한 번만 나간다")
+    @DisplayName("탈퇴를 거의 동시에 두 번 불러도 오류 없이 끝나고, 카카오 연결 끊기는 한 번만 나간다")
     void withdrawTwiceAtOnce() throws Exception {
         // given
         Cookie session = login("kakao", "kakao-user-1");
@@ -258,8 +258,8 @@ class LoginFlowTest {
             statuses = pool.invokeAll(List.of(withdraw, withdraw)).stream().map(LoginFlowTest::result).toList();
         }
 
-        // then
-        assertThat(statuses).containsOnly(204);
+        // then: 늦은 요청이 앞 요청이 세션을 지운 뒤에 들어오면 이미 로그아웃돼 401이다. 어느 순서든 한쪽은 204다
+        assertThat(statuses).contains(204).isSubsetOf(204, 401);
         assertThat(accounts.count()).isZero();
         assertThat(PROVIDER.unlinkRequests).hasSize(1);
     }
