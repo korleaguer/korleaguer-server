@@ -41,19 +41,19 @@ class MyPlayersController {
     /** 내 선수를 이 목록으로 통째로 바꾸고, 저장한 목록을 돌려준다(없는 선수는 빠지고 겹치면 처음 것만 남는다) */
     @PutMapping
     @ApiResponse(responseCode = "200")
-    @ApiResponse(responseCode = "400", description = "목록이 없거나 빈 칸이 있거나, 겹친 것을 빼도 20명을 넘는다",
+    @ApiResponse(responseCode = "400", description = "목록이 없거나 빈 칸이 있거나, 100개를 넘거나, 겹친 것을 빼도 20명을 넘는다",
             content = @Content(schema = @Schema(implementation = MemberError.class)))
     @ApiResponse(responseCode = "401", description = "로그인하지 않았거나 계정이 없어졌다", content = @Content)
     ResponseEntity<MyPlayersBody> replace(@AuthenticationPrincipal Long accountId, @RequestBody MyPlayersBody body) {
         List<Long> playerIds = body.playerIds();
         if (playerIds == null || playerIds.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("playerIds must be a list of player ids");
+            throw new MyPlayersRejected("playerIds must be a list of player ids");
         }
         return answer(accountPlayers.replace(accountId, playerIds));
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    ResponseEntity<MemberError> badRequest(IllegalArgumentException e) {
+    @ExceptionHandler(MyPlayersRejected.class)
+    ResponseEntity<MemberError> badRequest(MyPlayersRejected e) {
         return ResponseEntity.badRequest().body(new MemberError(e.getMessage()));
     }
 

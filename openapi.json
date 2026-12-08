@@ -187,7 +187,7 @@
             }
           },
           "400" : {
-            "description" : "목록이 없거나 빈 칸이 있거나, 겹친 것을 빼도 20명을 넘는다",
+            "description" : "목록이 없거나 빈 칸이 있거나, 100개를 넘거나, 겹친 것을 빼도 20명을 넘는다",
             "content" : {
               "application/json" : {
                 "schema" : {

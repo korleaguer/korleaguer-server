@@ -23,6 +23,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.Base64;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -160,6 +163,18 @@ class MyPlayersTest {
     }
 
     @Test
+    @DisplayName("받은 목록이 100개를 넘으면 겹친 것뿐이어도 선수를 찾기 전에 400이다")
+    void rejectsHugeList() throws Exception {
+        // given
+        Cookie me = signedIn(newAccount("huge"));
+        List<Long> repeated = java.util.Collections.nCopies(AccountPlayers.MAX_REQUESTED + 1, sampleIds.getFirst());
+
+        // when // then
+        save(me, repeated).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").exists());
+        save(me, java.util.Collections.nCopies(AccountPlayers.MAX_REQUESTED, sampleIds.getFirst())).andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("목록이 없거나 빈 칸이 있으면 400이다")
     void rejectsMissingList() throws Exception {
         // given
@@ -171,6 +186,38 @@ class MyPlayersTest {
         mockMvc.perform(put("/api/me/players").cookie(me).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"playerIds\":[" + sampleIds.getFirst() + ",null]}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("같은 계정이 동시에 여러 번 저장해도 모두 성공하고, 마지막 목록은 보낸 목록 하나와 같다")
+    void concurrentSavesOfOneAccount() throws Exception {
+        // given
+        Cookie me = signedIn(newAccount("concurrent"));
+        List<List<Long>> lists = List.of(
+                List.of(sampleIds.get(0), sampleIds.get(1), sampleIds.get(2)),
+                List.of(sampleIds.get(2)),
+                List.of(sampleIds.get(1), sampleIds.get(0)));
+        int rounds = 30;
+
+        // when
+        List<Integer> statuses;
+        try (ExecutorService pool = Executors.newFixedThreadPool(6)) {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < rounds; i++) {
+                List<Long> list = lists.get(i % lists.size());
+                results.add(pool.submit(() -> save(me, list).andReturn().getResponse().getStatus()));
+            }
+            statuses = new ArrayList<>();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get());
+            }
+        }
+
+        // then
+        assertThat(statuses).containsOnly(200);
+        List<Long> saved = jdbc.queryForList(
+                "select player_id from account_player order by position", Long.class);
+        assertThat(lists).contains(saved);
     }
 
     @Test
