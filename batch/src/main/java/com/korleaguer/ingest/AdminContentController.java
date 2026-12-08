@@ -130,11 +130,10 @@ class AdminContentController {
     @ApiResponse(responseCode = "404", description = "그런 기사가 없다", content = @Content)
     AdminContent.Article hide(@PathVariable long id, HttpServletRequest request) {
         NewsArticle article = article(id);
-        article.hide(clock.instant());
-        articles.saveAndFlush(article);
+        articles.hide(id, clock.instant()); // 숨긴 시각 칸만 바꾼다(수집이 같은 기사를 저장해도 덮어쓰지 않게, NewsArticle.hiddenAt)
         audit(request, "기사 " + id + " 숨김: " + article.getSubject() + " · " + article.getTitle());
         caches.clearIfDataChanged("관리자가 기사 " + id + " 숨김");
-        return view(article);
+        return view(article(id));
     }
 
     /** 숨긴 기사를 되살린다 */
@@ -143,11 +142,10 @@ class AdminContentController {
     @ApiResponse(responseCode = "404", description = "그런 기사가 없다", content = @Content)
     AdminContent.Article unhide(@PathVariable long id, HttpServletRequest request) {
         NewsArticle article = article(id);
-        article.unhide();
-        articles.saveAndFlush(article);
+        articles.unhide(id); // 숨긴 시각 칸만 바꾼다(수집이 같은 기사를 저장해도 덮어쓰지 않게, NewsArticle.hiddenAt)
         audit(request, "기사 " + id + " 되살림: " + article.getSubject() + " · " + article.getTitle());
         caches.clearIfDataChanged("관리자가 기사 " + id + " 되살림");
-        return view(article);
+        return view(article(id));
     }
 
     /**

@@ -153,6 +153,26 @@ class AdminContentTest {
     }
 
     @Test
+    @DisplayName("수집이 숨기기 전에 읽어 둔 기사를 저장해도 관리자가 숨긴 것은 그대로다")
+    void aCollectorSavingAnOlderCopyKeepsTheArticleHidden() throws Exception {
+        // given: 수집이 기사를 읽어 두고 AI를 부르는 동안 관리자가 숨긴다
+        NewsArticle article = article("a", publisher);
+        NewsArticle readByCollector = articles.findById(article.getId()).orElseThrow();
+        mockMvc.perform(post("/api/admin/content/articles/" + article.getId() + "/hide").cookie(admin))
+                .andExpect(status().isOk());
+
+        // when: 수집이 읽어 둔 기사(숨기기 전)를 저장한다
+        readByCollector.enrichFailed(Instant.now());
+        articles.save(readByCollector);
+
+        // then
+        NewsArticle stored = articles.findById(article.getId()).orElseThrow();
+        assertThat(stored.isHidden()).isTrue();
+        assertThat(stored.getEnrichAttempts()).isEqualTo(1);
+        mockMvc.perform(get("/api/news/" + article.getId())).andExpect(status().isNotFound());
+    }
+
+    @Test
     @DisplayName("기사를 숨기면 기사가 나오는 홈·선수 페이지 캐시를 바로 비운다")
     void hidingAnArticleClearsTheNewsCachesAtOnce() throws Exception {
         // given
@@ -186,8 +206,7 @@ class AdminContentTest {
         articles.save(twoFailures);
         NewsArticle hidden = articles.save(new NewsArticle("다른시험선수", "https://example.com/h", "h", "제목 h", publisher,
                 Instant.now(), Instant.now()));
-        hidden.hide(Instant.now());
-        articles.save(hidden);
+        articles.hide(hidden.getId(), Instant.now());
 
         // when // then
         assertThat(ids(get("/api/admin/content/articles").param("subject", SUBJECT)))

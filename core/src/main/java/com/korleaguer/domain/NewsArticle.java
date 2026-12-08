@@ -1,5 +1,6 @@
 package com.korleaguer.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -62,6 +63,9 @@ public class NewsArticle {
     @Enumerated(EnumType.STRING)
     private MoveKind moveKind;
     /** 관리자가 숨긴 시각(이슈 #530). 숨기지 않았으면 null */
+    // 기사를 저장할 때는 쓰지 않는다(updatable = false). 수집은 기사를 읽어 두고 몇십 초 뒤에 저장하므로, 그 사이 관리자가
+    // 숨기면 읽어 둔 빈 값으로 덮어쓴다. 숨기기·되살리기는 이 칸만 바꾸는 NewsArticleRepository.hide·unhide로 한다
+    @Column(updatable = false)
     private Instant hiddenAt;
 
     protected NewsArticle() {
@@ -254,17 +258,5 @@ public class NewsArticle {
     /** 관리자가 숨긴 기사인가(이슈 #530). 숨긴 기사는 화면 어디에도 보이지 않고 수집도 AI를 부르지 않는다 */
     public boolean isHidden() {
         return hiddenAt != null;
-    }
-
-    /** 관리자가 숨긴다. 이미 숨긴 기사면 처음 숨긴 시각을 그대로 둔다 */
-    public void hide(Instant at) {
-        if (hiddenAt == null) {
-            this.hiddenAt = at;
-        }
-    }
-
-    /** 숨긴 기사를 되살린다 */
-    public void unhide() {
-        this.hiddenAt = null;
     }
 }

@@ -2,8 +2,10 @@ package com.korleaguer.domain;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -196,6 +198,21 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     List<NewsArticle> findForAdmin(@Param("beforeId") long beforeId, @Param("subject") String subject,
                                    @Param("publisher") String publisher, @Param("givenUpOnly") boolean givenUpOnly,
                                    @Param("giveUp") int giveUp, @Param("hiddenOnly") boolean hiddenOnly, Pageable page);
+
+    /**
+     * 관리자가 기사를 숨긴다(이슈 #530). 숨긴 시각 칸만 바꾼다(기사 전체를 저장하면 수집이 읽어 둔 값과 엇갈린다,
+     * NewsArticle.hiddenAt). 이미 숨긴 기사면 처음 숨긴 시각을 그대로 둔다. 바꾼 줄 수
+     */
+    @Modifying
+    @Transactional
+    @Query("update NewsArticle a set a.hiddenAt = :at where a.id = :id and a.hiddenAt is null")
+    int hide(@Param("id") long id, @Param("at") Instant at);
+
+    /** 숨긴 기사를 되살린다(이슈 #530). 바꾼 줄 수 */
+    @Modifying
+    @Transactional
+    @Query("update NewsArticle a set a.hiddenAt = null where a.id = :id and a.hiddenAt is not null")
+    int unhide(@Param("id") long id);
 
     /** 기사가 있는 선수(한글 이름) 모두, 가나다순(관리자 기사 목록의 선수 고르기) */
     @Query("select distinct a.subject from NewsArticle a order by a.subject")

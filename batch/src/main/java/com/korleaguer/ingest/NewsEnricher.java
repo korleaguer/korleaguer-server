@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 /**
@@ -77,13 +76,14 @@ public class NewsEnricher {
     private final Object blockedHostsLock = new Object();
     private final NewsBlockedHostRepository blockedHosts;
     private volatile boolean blockedHostsLoaded;
-    // 한 번에 하나만 요약한다(스케줄과 관리자가 같은 기사를 함께 저장하거나 같은 사이트를 겹쳐 부르지 않게)
-    private final ReentrantLock running = new ReentrantLock();
+    // 한 번에 하나만 요약하고, 요약하는 동안 거론 구단 고르기(NewsTagger)도 쉰다. 스케줄과 관리자가 같은 기사를 함께 저장하지 않게
+    private final NewsWriteLock running;
 
     public NewsEnricher(NewsProperties properties, PoliteFetcher fetcher, @Qualifier("aiFetcher") PoliteFetcher aiFetcher,
                         NewsArticleRepository articles, NewsBlockedHostRepository blockedHosts, Summarizer summarizer,
-                        DataMode dataMode, Clock clock) {
+                        DataMode dataMode, Clock clock, NewsWriteLock running) {
         this.blockedHosts = blockedHosts;
+        this.running = running;
         this.properties = properties;
         this.fetcher = fetcher;
         this.aiFetcher = aiFetcher;
@@ -135,7 +135,7 @@ public class NewsEnricher {
     /**
      * 관리자가 고른 기사 하나를 지금 다시 요약한다(이슈 #530). 요약이 이미 있어도 새로 만든다. 스케줄과 같은 규칙으로 하고
      * (robots.txt·요청 예절·막은 사이트), 기사 탓 실패는 스케줄처럼 시도로 센다. 스케줄이 요약하는 중이면 기다리지 않고
-     * OFF로 답한다(페이지 몇 개를 차례로 받느라 몇십 초 걸릴 수 있다).
+     * OFF로 답한다(페이지 몇 개를 차례로 받느라 몇십 초 걸릴 수 있다). 거론 구단을 고르는 중일 때도 같다(NewsWriteLock).
      */
     public Tried resummarize(NewsArticle article) {
         if (dataMode == DataMode.SAMPLE || !summarizer.enabled()) {
@@ -147,12 +147,14 @@ public class NewsEnricher {
             return new Tried(Outcome.OFF, "지금 요약하지 않는 언론사입니다(news/sources.yml)");
         }
         if (!running.tryLock()) {
-            return new Tried(Outcome.OFF, "지금 수집이 기사를 요약하는 중입니다. 잠시 뒤 다시 해 주세요");
+            return new Tried(Outcome.OFF, "지금 수집이 기사를 요약하거나 거론 구단을 고르는 중입니다. 잠시 뒤 다시 해 주세요");
         }
         try {
-            Tried tried = enrich(article, ai ? aiFetcher : fetcher, clock.instant());
+            // 잠금 전에 읽은 기사는 그 사이 스케줄이 바꿨을 수 있다. 잠금 안에서 다시 읽어 그 위에 요약을 붙인다
+            NewsArticle fresh = articles.findById(article.getId()).orElse(article);
+            Tried tried = enrich(fresh, ai ? aiFetcher : fetcher, clock.instant());
             if (tried.outcome() == Outcome.DONE || tried.outcome() == Outcome.FAILED) {
-                articles.save(article);
+                articles.save(fresh);
             }
             return tried;
         } finally {

@@ -3,6 +3,7 @@ package com.korleaguer.api.article;
 import com.korleaguer.domain.NewsArticle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.Set;
@@ -70,11 +71,11 @@ class ShownNewsTest {
         // given
         Set<String> publishers = Set.of("스포츠신문");
         NewsArticle article = article("노시환 포스팅 신청", "스포츠신문");
-        article.hide(AT);
+        ReflectionTestUtils.setField(article, "hiddenAt", AT); // 숨기기는 DB 쿼리(NewsArticleRepository.hide)라 값만 넣는다
 
         // when // then
         assertThat(ShownNews.isShown(article, publishers)).isFalse();
-        article.unhide();
+        ReflectionTestUtils.setField(article, "hiddenAt", null);
         assertThat(ShownNews.isShown(article, publishers)).isTrue();
     }
 
