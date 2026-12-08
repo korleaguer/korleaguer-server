@@ -191,18 +191,7 @@ class AdminIngestApiTest {
         Cookie admin = admin();
         CountDownLatch held = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        Thread other = new Thread(() -> { // 잠금을 잡은 채 멈춰 서 있는 다른 수집
-            ingestLock.acquire();
-            try {
-                held.countDown();
-                release.await(5, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } finally {
-                ingestLock.release();
-            }
-        });
-        other.start();
+        Thread other = holdIngestLock(held, release);
         assertThat(held.await(5, TimeUnit.SECONDS)).isTrue();
         long logsBefore = ingestLogs.count();
 
@@ -228,17 +217,27 @@ class AdminIngestApiTest {
     }
 
     @Test
-    @DisplayName("시즌 다시 받기는 2000년 앞이나 2100년 뒤 시즌이면 400이고 수집을 돌리지 않는다")
-    void seasonOutOfRangeIsBadRequest() throws Exception {
+    @DisplayName("시즌 다시 받기는 2000~2100 시즌만 받고 그 밖은 400이다")
+    void seasonRangeIs2000To2100() throws Exception {
         // given
         Cookie admin = admin();
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Thread other = holdIngestLock(held, release); // 잠금을 잡아 둬 받는 시즌이어도 수집은 돌지 않는다(409)
+        assertThat(held.await(5, TimeUnit.SECONDS)).isTrue();
         long logsBefore = ingestLogs.count();
 
-        // when // then
-        assertThat(status(post("/api/admin/ingest/runs/season").param("season", "1999").cookie(admin))).isEqualTo(400);
-        assertThat(status(post("/api/admin/ingest/runs/season").param("season", "2101").cookie(admin))).isEqualTo(400);
-        Thread.sleep(200);
-        assertThat(ingestLogs.count()).isEqualTo(logsBefore);
+        try {
+            // when // then
+            assertThat(status(post("/api/admin/ingest/runs/season").param("season", "1999").cookie(admin))).isEqualTo(400);
+            assertThat(status(post("/api/admin/ingest/runs/season").param("season", "2000").cookie(admin))).isEqualTo(409);
+            assertThat(status(post("/api/admin/ingest/runs/season").param("season", "2100").cookie(admin))).isEqualTo(409);
+            assertThat(status(post("/api/admin/ingest/runs/season").param("season", "2101").cookie(admin))).isEqualTo(400);
+            assertThat(ingestLogs.count()).isEqualTo(logsBefore);
+        } finally {
+            release.countDown();
+            other.join(5_000);
+        }
     }
 
     @Test
@@ -359,8 +358,26 @@ class AdminIngestApiTest {
         assertThat(sessionsJob.path("enabled").asBoolean()).isTrue();
         assertThat(sessionsJob.path("cron").asText()).isEqualTo("0 0 * * * *");
         Instant next = Instant.parse(sessionsJob.path("nextRunAt").asText());
-        assertThat(next).isEqualTo(before.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1))); // 다음 정각
+        Instant now = Instant.parse(body.path("now").asText());
+        assertThat(next).isEqualTo(now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1))); // 서버 시각 다음 정각
         assertThat(mismatches("/api/admin/ingest/server", "get", 200, body)).isEmpty();
+    }
+
+    /** 수집 잠금을 잡은 채 release까지 멈춰 서 있는 다른 수집. 잠금을 잡으면 held를 내린다 */
+    private Thread holdIngestLock(CountDownLatch held, CountDownLatch release) {
+        Thread other = new Thread(() -> {
+            ingestLock.acquire();
+            try {
+                held.countDown();
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                ingestLock.release();
+            }
+        });
+        other.start();
+        return other;
     }
 
     /** 가장 먼저 남은 작업 기록 */

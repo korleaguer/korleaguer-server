@@ -41,6 +41,7 @@ import java.lang.management.ManagementFactory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Comparator;
@@ -257,21 +258,23 @@ class AdminIngestController {
         return new AdminIngest.Server(properties == null ? null : properties.get("commit"),
                 Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()), dataMode.value(),
                 ingestLock.running(), List.of(
-                        schedule("INGEST", "korleaguer.ingest.schedule-enabled", "korleaguer.ingest.cron", now),
-                        schedule("NEWS", "korleaguer.news.enabled", "korleaguer.news.cron", now),
-                        schedule("PHOTOS", "korleaguer.photos.enabled", "korleaguer.photos.cron", now),
-                        schedule("SESSIONS", null, "spring.session.jdbc.cleanup-cron", now)),
+                        schedule("INGEST", "korleaguer.ingest.schedule-enabled", "korleaguer.ingest.cron", ZoneOffset.UTC, now),
+                        schedule("NEWS", "korleaguer.news.enabled", "korleaguer.news.cron", ZoneOffset.UTC, now),
+                        schedule("PHOTOS", "korleaguer.photos.enabled", "korleaguer.photos.cron", ZoneOffset.UTC, now),
+                        // Spring Session의 정리 작업은 zone 없이 JVM 기본 시간대로 돈다
+                        schedule("SESSIONS", null, "spring.session.jdbc.cleanup-cron", ZoneId.systemDefault(), now)),
                 now);
     }
 
-    /** 켜는 설정이 true(없으면 늘 켜짐)이고 도는 때가 적혀 있으면 다음 실행 시각을 센다(스케줄과 같은 UTC 기준) */
-    private AdminIngest.Schedule schedule(String name, @Nullable String enabledKey, String cronKey, Instant now) {
+    /** 켜는 설정이 true(없으면 늘 켜짐)이고 도는 때가 적혀 있으면 다음 실행 시각을 센다(그 작업이 쓰는 시간대 기준) */
+    private AdminIngest.Schedule schedule(String name, @Nullable String enabledKey, String cronKey, ZoneId zone,
+                                          Instant now) {
         String cron = environment.getProperty(cronKey, "");
         boolean enabled = !cron.isBlank()
                 && (enabledKey == null || environment.getProperty(enabledKey, Boolean.class, false));
         Instant next = null;
         if (enabled && CronExpression.isValidExpression(cron)) {
-            ZonedDateTime at = CronExpression.parse(cron).next(now.atZone(ZoneOffset.UTC));
+            ZonedDateTime at = CronExpression.parse(cron).next(now.atZone(zone));
             next = at == null ? null : at.toInstant();
         }
         return new AdminIngest.Schedule(name, enabled, cron, next);
