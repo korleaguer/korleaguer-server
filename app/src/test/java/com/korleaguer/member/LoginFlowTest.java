@@ -356,6 +356,54 @@ class LoginFlowTest {
     @Nested
     class AppLogin {
 
+        /** 앱이 만드는 비밀 값(PKCE verifier)과 그 SHA-256 base64url(challenge). challenge는 파이썬 hashlib로 따로 계산한 값이다 */
+        private static final String VERIFIER = "dBjftJeZ4CVP-mJ92K1qUdQJ2HR3QqbzKkGfC7ExPXk";
+        private static final String CHALLENGE = "6MwJAUe-lHyHcSQAYoT85L6hnhQzz8hR1uYWbsXncJc";
+
+        @Test
+        @DisplayName("PKCE challenge는 verifier의 SHA-256을 채움 없는 base64url로 쓴 값이다")
+        void challengeOfVerifier() {
+            // when // then
+            assertThat(AppLoginCodes.challengeOf(VERIFIER)).isEqualTo(CHALLENGE);
+        }
+
+        @Test
+        @DisplayName("verifier가 틀리면 코드를 바꿀 수 없고, 코드는 남아 맞는 verifier로는 바꿀 수 있다")
+        void wrongVerifier() throws Exception {
+            // given
+            String code = appCode(appLogin("kakao", "kakao-user-1"));
+
+            // when // then
+            redeem(code, "x".repeat(43)).andExpect(status().isBadRequest());
+            redeem(code, VERIFIER).andExpect(status().isNoContent());
+        }
+
+        @Test
+        @DisplayName("challenge 없이 시작한 앱 로그인은 코드를 만들지 않고 실패로 앱에 돌려보낸다")
+        void appLoginNeedsChallenge() throws Exception {
+            // given
+            MvcResult started = mockMvc.perform(get("/oauth2/authorization/kakao").param("app", "1")).andReturn();
+
+            // when
+            MvcResult back = finishAtProvider("kakao", "kakao-user-1", started);
+
+            // then
+            assertThat(back.getResponse().getRedirectedUrl()).isEqualTo("korleaguer://auth?error=login_failed");
+            assertThat(jdbc.queryForObject("select count(*) from app_login_code", Integer.class)).isZero();
+        }
+
+        @Test
+        @DisplayName("verifier가 없거나 모양이 틀리면 400이다")
+        void verifierShape() throws Exception {
+            // given
+            String code = appCode(appLogin("kakao", "kakao-user-1"));
+
+            // when // then
+            mockMvc.perform(post("/api/login/app-code").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"code\":\"" + code + "\"}")).andExpect(status().isBadRequest());
+            redeem(code, "short").andExpect(status().isBadRequest());
+        }
+
         @Test
         @DisplayName("앱이 시작한 로그인은 홈 대신 앱 주소로 코드를 보내고, 시스템 로그인 창에는 로그인 세션을 남기지 않는다")
         void sendsCodeToApp() throws Exception {
@@ -450,7 +498,8 @@ class LoginFlowTest {
 
             // when
             Cookie after = mockMvc.perform(post("/api/login/app-code").cookie(before)
-                            .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"code\":\"" + code + "\",\"verifier\":\"" + VERIFIER + "\"}"))
                     .andExpect(status().isNoContent())
                     .andReturn().getResponse().getCookie(SESSION_COOKIE);
 
@@ -507,8 +556,8 @@ class LoginFlowTest {
         }
 
         private MvcResult appLogin(String provider, String subject) throws Exception {
-            return finishAtProvider(provider, subject,
-                    mockMvc.perform(get("/oauth2/authorization/" + provider).param("app", "1")).andReturn());
+            return finishAtProvider(provider, subject, mockMvc.perform(get("/oauth2/authorization/" + provider)
+                    .param("app", "1").param("challenge", CHALLENGE)).andReturn());
         }
 
         private String appCode(MvcResult back) {
@@ -522,8 +571,12 @@ class LoginFlowTest {
         }
 
         private ResultActions redeem(String code) throws Exception {
+            return redeem(code, VERIFIER);
+        }
+
+        private ResultActions redeem(String code, String verifier) throws Exception {
             return mockMvc.perform(post("/api/login/app-code").contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"code\":\"" + code + "\"}"));
+                    .content("{\"code\":\"" + code + "\",\"verifier\":\"" + verifier + "\"}"));
         }
     }
 
