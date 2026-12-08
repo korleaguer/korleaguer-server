@@ -41,6 +41,11 @@
 				ipv4 24
 				ipv6 48
 			}
+			# 공급자에서 돌아오는 주소의 일회용 코드·state는 기록하지 않는다(쿼리의 다른 값은 그대로)
+			request>uri query {
+				replace code REDACTED
+				replace state REDACTED
+			}
 			request>remote_addr delete
 			request>remote_port delete
 			request>tls delete
@@ -77,7 +82,15 @@
 		}
 	}
 
-	import /etc/caddy/live/web.caddy
+	# 카카오·구글 로그인(#514·#518): 로그인 시작 주소와 공급자에서 돌아오는 주소만 API로 보낸다. 나머지 API는 지금처럼 밖에 열지 않는다.
+	@login path /oauth2/authorization/* /login/oauth2/code/*
+	handle @login {
+		import /etc/caddy/live/api.caddy
+	}
+
+	handle {
+		import /etc/caddy/live/web.caddy
+	}
 }
 
 # 안쪽(도커 망)에서만: 웹 → 지금 받는 API. compose가 이 포트를 밖으로 열지 않는다.
