@@ -783,7 +783,7 @@
             }
           },
           "400" : {
-            "description" : "코드가 없거나, 틀렸거나, 60초가 지났거나, 이미 썼다",
+            "description" : "코드나 verifier가 없거나 틀렸거나, 60초가 지났거나, 이미 썼다",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2391,10 +2391,17 @@
               "string",
               "null"
             ]
+          },
+          "verifier" : {
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
-          "code"
+          "code",
+          "verifier"
         ]
       },
       "BaseballControllerClipResponse" : {
