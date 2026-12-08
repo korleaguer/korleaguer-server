@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  *       이미 옮긴 제목은 번역 표에 있어 다시 옮기지 않는다.</li>
  *   <li>옮기지 않는 제목: 비어 있음, title_en 칸(MAX_TITLE)보다 김, 이미 한글이 들어 있음.</li>
  *   <li>같은 영어 제목은 한 줄이고 모든 선수·경기가 같이 쓴다. 번역기에는 그 제목이 나온 경기 상세의 선수 이름을 넘긴다(제목에서 그 선수 이름을 뺀다).</li>
- *   <li>번역 규칙 판(translator.version())이 다른 옛 번역은 다시 옮겨 덮어쓴다.</li>
+ *   <li>번역 규칙 판(translator.version())이 다른 옛 번역은 다시 옮겨 덮어쓴다. 관리자가 고친 번역(HighlightTitle.isCorrected, 이슈 #530)은 덮어쓰지 않는다.</li>
  *   <li>한 번 실행에 AI를 limit번까지만 부른다(못 옮긴 호출도 센다). 수집 잠금을 오래 잡지 않게 한다.</li>
  *   <li>못 옮긴 제목(빈 답·못 쓸 답)은 RETRY_AFTER 동안 다시 부르지 않고, 또 못 옮길 때마다 쉬는 시간을 두 배로 늘린다(MAX_RETRY_AFTER까지).
  *       영영 못 옮기는 제목을 한 시간마다 끝없이 부르지 않게 한다(서버를 다시 띄우면 처음부터 센다). AI 서비스가 답하지 못하거나 저장에 실패하면 그 실행을 멈추고
@@ -121,9 +121,10 @@ public class HighlightTitleIngest {
                             resting.failures(), resting.notBefore(), title);
                     continue;
                 }
-                save(title, korean.get());
+                if (save(title, korean.get())) {
+                    done++;
+                }
                 waiting.remove(title);
-                done++;
             }
         } catch (Summarizer.Failure e) {
             // AI 서비스가 답하지 못했다(원인은 밖). 이번 실행은 여기서 멈추고 잠시 모든 제목을 쉰다
@@ -221,7 +222,7 @@ public class HighlightTitleIngest {
         }
         String version = translator.version();
         Set<String> upToDate = titles.findByTitleEnIn(wanted).stream()
-                .filter(row -> row.getPromptVersion().equals(version))
+                .filter(row -> row.getPromptVersion().equals(version) || row.isCorrected())
                 .map(HighlightTitle::getTitleEn)
                 .collect(Collectors.toSet());
         // 맨 앞에 넣을 때는 뒤 제목부터 넣어 올라온 순서를 지킨다
@@ -258,8 +259,12 @@ public class HighlightTitleIngest {
                 .toList();
     }
 
-    private void save(String title, String korean) {
+    /** 옮긴 번역을 저장한다. 그 사이 관리자가 고친 제목이면 저장하지 않고 false */
+    private boolean save(String title, String korean) {
         HighlightTitle row = titles.findByTitleEn(title).orElseGet(() -> new HighlightTitle(title));
+        if (row.isCorrected()) {
+            return false; // 대기 줄에 넣은 뒤 관리자가 고쳤다(이슈 #530). 고친 번역을 그대로 둔다
+        }
         row.translated(korean, translator.version(), clock.instant());
         try {
             titles.save(row);
@@ -267,6 +272,7 @@ public class HighlightTitleIngest {
             // 배포 중 겹쳐 뜬 옛 서버가 같은 제목을 먼저 저장했다. 바깥 트랜잭션이 없어야 잡고 끝난다(DuplicateKeyOutsideTransactionTest)
             log.debug("highlight title '{}' saved by another server", title);
         }
+        return true;
     }
 
     private Optional<GameDetail> read(PlayerGameDetail row) {

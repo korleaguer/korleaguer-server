@@ -3,13 +3,14 @@ package com.korleaguer.api.article;
 import com.korleaguer.domain.NewsArticle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 화면에 보일 기사: 지금 받는 언론사의 주인공 기사, 포스팅 선수면 영어 MLB 매체이거나 제목이 MLB 이야기인 국내 기사 */
+/** 화면에 보일 기사: 지금 받는 언론사의 주인공 기사(관리자가 숨기지 않은 것), 포스팅 선수면 영어 MLB 매체이거나 제목이 MLB 이야기인 국내 기사 */
 class ShownNewsTest {
 
     private static final Instant AT = Instant.parse("2026-11-12T01:00:00Z");
@@ -62,6 +63,20 @@ class ShownNewsTest {
         // when // then
         assertThat(ShownNews.isShown(offTopic, publishers)).isFalse();
         assertThat(ShownNews.isShown(notJudged, publishers)).isTrue();
+    }
+
+    @Test
+    @DisplayName("관리자가 숨긴 기사는 숨고, 되살리면 다시 보인다")
+    void hiddenArticleIsNotShownUntilRestored() {
+        // given
+        Set<String> publishers = Set.of("스포츠신문");
+        NewsArticle article = article("노시환 포스팅 신청", "스포츠신문");
+        ReflectionTestUtils.setField(article, "hiddenAt", AT); // 숨기기는 DB 쿼리(NewsArticleRepository.hide)라 값만 넣는다
+
+        // when // then
+        assertThat(ShownNews.isShown(article, publishers)).isFalse();
+        ReflectionTestUtils.setField(article, "hiddenAt", null);
+        assertThat(ShownNews.isShown(article, publishers)).isTrue();
     }
 
     private static NewsArticle article(String title, String publisher) {

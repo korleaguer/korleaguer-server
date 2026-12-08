@@ -2,8 +2,10 @@ package com.korleaguer.domain;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -13,13 +15,14 @@ import java.util.Optional;
 public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> {
 
     /**
-     * 화면에 보일 기사 조건: 선수와 관계없다고 판정된 기사(offTopic = true)를 뺀다. 아직 판정하지 않은 기사(null)는 보인다.
+     * 화면에 보일 기사 조건: 선수와 관계없다고 판정된 기사(offTopic = true)와 관리자가 숨긴 기사(hiddenAt, 이슈 #530)를 뺀다.
+     * 아직 판정하지 않은 기사(null)는 보인다.
      * 별칭이 a인 NewsArticle에만 붙인다. findPage·findPageMatching·findLatestBySubject·findLatestShown·
-     * findLatestSummarized와 거론 구단(NewsDestinationRepository.findMentions)이 쓴다.
+     * findLatestSummarized·findMoveNews와 거론 구단(NewsDestinationRepository.findMentions)이 쓴다.
      * findPublishedBetween은 이 조건 없이 읽고 부르는 쪽이 ShownNews.isShown
-     * (NewsArticle.isOffTopic)으로 거른다. 조건을 바꾸면 두 곳을 함께 바꾼다
+     * (NewsArticle.isOffTopic·isHidden)으로 거른다. 조건을 바꾸면 두 곳을 함께 바꾼다
      */
-    String ON_TOPIC = "(a.offTopic is null or a.offTopic = false)";
+    String SHOWN = "(a.offTopic is null or a.offTopic = false) and a.hiddenAt is null";
 
     boolean existsBySubjectAndUrlHash(String subject, String urlHash);
 
@@ -31,7 +34,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * 최근 기사를 넉넉히 읽은 뒤 자바에서 거르면, 관계없는 기사가 최근에 몰린 선수는 보일 기사가 있어도 모자라게
      * 나왔다(이슈 #424, 2026-12 이정후 선수 화면 10건 중 4건). publishers는 비어 있으면 안 된다
      */
-    @Query("select a from NewsArticle a where a.subject = :subject and a.publisher in :publishers and " + ON_TOPIC
+    @Query("select a from NewsArticle a where a.subject = :subject and a.publisher in :publishers and " + SHOWN
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findLatestShown(@Param("subject") String subject,
                                       @Param("publishers") Collection<String> publishers, Pageable page);
@@ -50,7 +53,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * findLatestShown과 같은 이유로 DB에서 거른다(이슈 #424). publishers는 비어 있으면 안 된다
      */
     @Query("select a from NewsArticle a where a.subject = :subject and a.summary is not null"
-            + " and a.publisher in :publishers and " + ON_TOPIC
+            + " and a.publisher in :publishers and " + SHOWN
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findLatestSummarized(@Param("subject") String subject,
                                            @Param("publishers") Collection<String> publishers, Pageable page);
@@ -60,7 +63,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * 늦은 순). 홈 '이번 겨울 이적 소식'(이슈 #504). subjects·publishers는 비어 있으면 안 된다
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
-            + " and a.moveKind is not null and a.publishedAt >= :since and " + ON_TOPIC
+            + " and a.moveKind is not null and a.publishedAt >= :since and " + SHOWN
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findMoveNews(@Param("subjects") Collection<String> subjects,
                                    @Param("publishers") Collection<String> publishers, @Param("since") Instant since);
@@ -71,7 +74,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * subjects·publishers는 비어 있으면 안 된다
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
-            + " and " + ON_TOPIC
+            + " and " + SHOWN
             + " and (a.publishedAt < :before or (a.publishedAt = :before and a.id < :beforeId))"
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findPage(@Param("subjects") Collection<String> subjects,
@@ -84,7 +87,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      * pattern은 소문자로 바꾸고 '%'·'_'·'!'를 '!'로 막은 뒤 앞뒤에 '%'를 붙인 값이다(NewsListFinder.likePattern)
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
-            + " and " + ON_TOPIC
+            + " and " + SHOWN
             + " and (lower(a.title) like :pattern escape '!' or lower(coalesce(a.titleKo, '')) like :pattern escape '!')"
             + " and (a.publishedAt < :before or (a.publishedAt = :before and a.id < :beforeId))"
             + " order by a.publishedAt desc, a.id desc")
@@ -99,7 +102,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
      */
     @Query("select a.subject as subject, max(a.publishedAt) as latest from NewsArticle a"
             + " where a.subject in :subjects and a.publisher in :publishers"
-            + " and " + ON_TOPIC + " group by a.subject")
+            + " and " + SHOWN + " group by a.subject")
     List<SubjectLatest> findLatestBySubject(@Param("subjects") Collection<String> subjects,
                                             @Param("publishers") Collection<String> publishers);
 
@@ -117,17 +120,18 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     List<NewsArticle> findNeedingPage(@Param("publishers") Collection<String> publishers,
                                       @Param("maxAttempts") int maxAttempts, @Param("since") Instant since, Pageable page);
 
-    /** 아직 요약이 없는 그 언론사들의 기사(시도 횟수가 남고 since 뒤에 나온 것, 최근 순) */
-    @Query("select a from NewsArticle a where a.publisher in :publishers and a.summary is null"
+    /** 아직 요약이 없는 그 언론사들의 기사(시도 횟수가 남고 since 뒤에 나온 것, 관리자가 숨긴 기사는 빼고, 최근 순) */
+    @Query("select a from NewsArticle a where a.publisher in :publishers and a.summary is null and a.hiddenAt is null"
             + " and a.enrichAttempts < :maxAttempts and a.publishedAt >= :since order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findToEnrich(@Param("publishers") Collection<String> publishers,
                                    @Param("maxAttempts") int maxAttempts, @Param("since") Instant since, Pageable page);
 
     /**
      * 지금과 다른 모델·지시문 판(version)으로 요약한 그 언론사들의 기사(시도 횟수가 남고 since 뒤에 나온 것, 최근 순).
-     * 요약 지시문을 바꾸면 이 기사들을 차례로 다시 요약한다. 새 요약을 받을 때까지는 옛 요약을 그대로 보인다
+     * 요약 지시문을 바꾸면 이 기사들을 차례로 다시 요약한다. 새 요약을 받을 때까지는 옛 요약을 그대로 보인다.
+     * 관리자가 숨긴 기사는 보이지 않으니 다시 요약하지 않는다
      */
-    @Query("select a from NewsArticle a where a.publisher in :publishers and a.summary is not null"
+    @Query("select a from NewsArticle a where a.publisher in :publishers and a.summary is not null and a.hiddenAt is null"
             + " and (a.summaryModel is null or a.summaryModel <> :version) and a.enrichAttempts < :maxAttempts"
             + " and a.publishedAt >= :since order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findOutdatedSummaries(@Param("publishers") Collection<String> publishers,
@@ -136,14 +140,15 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
 
     /**
      * 행선지 고르기 대상 조건(아래 두 쿼리가 함께 쓴다). 한 번도 고르지 못한 기사는 실패한 판(destinationsModel)이 지금 판과
-     * 다르면 횟수와 상관없이 다시 고른다(이슈 #148). 고른 적이 있는 기사는 판이 바뀌었거나 고른 뒤 요약이 붙었을 때 다시 고른다
+     * 다르면 횟수와 상관없이 다시 고른다(이슈 #148). 고른 적이 있는 기사는 판이 바뀌었거나 고른 뒤 요약이 붙었을 때 다시 고른다.
+     * 관리자가 숨긴 기사(이슈 #530)는 고르지 않는다
      */
     String TO_TAG = "((a.destinationsAt is null and (a.destinationsModel is null or a.destinationsModel <> :version"
             + " or a.destinationAttempts < :maxAttempts))"
             + " or (a.destinationsAt is not null and (a.destinationsModel <> :version"
             + " or (a.summary is not null and a.enrichedAt > a.destinationsAt))"
             + " and a.destinationAttempts < :maxAttempts))"
-            + " and a.publishedAt >= :since"
+            + " and a.publishedAt >= :since and a.hiddenAt is null"
             + " and (a.summary is not null or a.enrichAttempts >= :summaryGiveUp)";
 
     /**
@@ -178,4 +183,42 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     @Query("select count(a) from NewsArticle a where a.fetchedAt >= :since and a.summary is null"
             + " and a.enrichAttempts >= :giveUp")
     long countSummaryGivenUpSince(@Param("since") Instant since, @Param("giveUp") int giveUp);
+
+    /**
+     * 관리자 기사 목록 한 쪽(이슈 #530): beforeId보다 번호가 작은 기사를 번호가 큰(늦게 받은) 순으로. 화면에 보이는지와 관계없이
+     * 모두 읽는다(숨긴 기사, 주인공이 아닌 기사, 수집을 멈춘 언론사의 기사 포함).
+     * subject·publisher가 null이면 거르지 않는다. givenUpOnly면 요약을 giveUp번 실패해 더 해 보지 않고 요약이 없는 기사만
+     * (대시보드 countSummaryGivenUpSince와 같은 뜻), hiddenOnly면 관리자가 숨긴 기사만
+     */
+    @Query("select a from NewsArticle a where a.id < :beforeId"
+            + " and (:subject is null or a.subject = :subject) and (:publisher is null or a.publisher = :publisher)"
+            + " and (:givenUpOnly = false or (a.summary is null and a.enrichAttempts >= :giveUp))"
+            + " and (:hiddenOnly = false or a.hiddenAt is not null)"
+            + " order by a.id desc")
+    List<NewsArticle> findForAdmin(@Param("beforeId") long beforeId, @Param("subject") String subject,
+                                   @Param("publisher") String publisher, @Param("givenUpOnly") boolean givenUpOnly,
+                                   @Param("giveUp") int giveUp, @Param("hiddenOnly") boolean hiddenOnly, Pageable page);
+
+    /**
+     * 관리자가 기사를 숨긴다(이슈 #530). 숨긴 시각 칸만 바꾼다(기사 전체를 저장하면 수집이 읽어 둔 값과 엇갈린다,
+     * NewsArticle.hiddenAt). 이미 숨긴 기사면 처음 숨긴 시각을 그대로 둔다. 바꾼 줄 수
+     */
+    @Modifying
+    @Transactional
+    @Query("update NewsArticle a set a.hiddenAt = :at where a.id = :id and a.hiddenAt is null")
+    int hide(@Param("id") long id, @Param("at") Instant at);
+
+    /** 숨긴 기사를 되살린다(이슈 #530). 바꾼 줄 수 */
+    @Modifying
+    @Transactional
+    @Query("update NewsArticle a set a.hiddenAt = null where a.id = :id and a.hiddenAt is not null")
+    int unhide(@Param("id") long id);
+
+    /** 기사가 있는 선수(한글 이름) 모두, 가나다순(관리자 기사 목록의 선수 고르기) */
+    @Query("select distinct a.subject from NewsArticle a order by a.subject")
+    List<String> findSubjects();
+
+    /** 기사가 있는 언론사 모두, 가나다순(관리자 기사 목록의 언론사 고르기) */
+    @Query("select distinct a.publisher from NewsArticle a order by a.publisher")
+    List<String> findPublishers();
 }

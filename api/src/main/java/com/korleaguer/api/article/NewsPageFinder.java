@@ -46,7 +46,7 @@ public class NewsPageFinder {
         this.aiPublishers = newsProperties.aiPublishers();
     }
 
-    /** 없는 번호이거나 뺀 언론사의 기사면 NewsNotFoundException(404) */
+    /** 없는 번호이거나 뺀 언론사의 기사이거나 숨긴 기사면 NewsNotFoundException(404) */
     public NewsPageResponse find(long id) {
         NewsArticle article = shown(id).orElseThrow(NewsNotFoundException::new);
         // 포스팅 선수(아직 KBO 선수)면 이름만 나온 KBO 기사는 '다른 기사'에도 같은 기사 언론사에도 넣지 않는다(홈·뉴스 탭 목록과 같은 기준)
@@ -78,9 +78,9 @@ public class NewsPageFinder {
         return shown(id).isPresent();
     }
 
-    /** 이 번호의 기사. 없거나 뺀 언론사의 기사면 빈 값 */
+    /** 이 번호의 기사. 없거나 뺀 언론사의 기사이거나 관리자가 숨긴 기사(이슈 #530)면 빈 값 */
     private Optional<NewsArticle> shown(long id) {
-        return news.findById(id).filter(a -> publishers.contains(a.getPublisher()));
+        return news.findById(id).filter(a -> publishers.contains(a.getPublisher()) && !a.isHidden());
     }
 
     /**

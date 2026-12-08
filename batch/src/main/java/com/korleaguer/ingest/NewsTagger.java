@@ -56,9 +56,13 @@ public class NewsTagger {
     private final DataMode dataMode;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    // 요약(관리자의 다시 요약 포함)과 겹쳐 같은 기사를 저장하지 않게 한다(이슈 #530)
+    private final NewsWriteLock running;
 
     public NewsTagger(NewsArticleRepository articles, NewsDestinationRepository destinations, DestinationTagger tagger,
-                      Postings postings, DataMode dataMode, Clock clock, PlatformTransactionManager transactions) {
+                      Postings postings, DataMode dataMode, Clock clock, PlatformTransactionManager transactions,
+                      NewsWriteLock running) {
+        this.running = running;
         this.articles = articles;
         this.destinations = destinations;
         this.tagger = tagger;
@@ -69,10 +73,19 @@ public class NewsTagger {
     }
 
     /** 구단을 고른 기사 수(거론된 구단이 없던 기사도 센다) */
-    public synchronized int tag() {
+    public int tag() {
         if (dataMode == DataMode.SAMPLE || !tagger.enabled()) {
             return 0;
         }
+        running.lock();
+        try {
+            return tagNow();
+        } finally {
+            running.unlock();
+        }
+    }
+
+    private int tagNow() {
         Instant now = clock.instant();
         // 빈 목록 in은 DB마다 달라 포스팅 선수가 없으면 어떤 선수 이름과도 다른 빈 이름을 넣는다
         List<String> posting = postings.current().stream().map(PostingCase::nameKo).toList();
