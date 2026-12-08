@@ -36,6 +36,8 @@ class DataChangesTest {
             update flyway_schema_history set success=?; NONE
             insert into account (created_at,last_login_at,provider,provider_subject) values (?,?,?,?); NONE
             update account set last_login_at=? where id=?; NONE
+            insert into account_player (account_id,position,player_id) values (?,?,?); NONE
+            delete from account_player where account_id=?; NONE
             """)
     void sortsWritesByTheResponsesTheyChange(String sql, DataChanges.Scope expected) {
         // when // then

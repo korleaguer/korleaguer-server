@@ -290,10 +290,10 @@ final class OpenApiSpec {
         }
         call(mvc, spec, "/api/players/{id}", "/api/players/999999999", 404, errors, answered);
 
-        // 명세에 있는 JSON 응답 주소를 모두 한 번 이상 불렀는지. 공 영상 주소는 외부를 불러 빼고, 로그인 상태(/api/me)는
+        // 명세에 있는 JSON 응답 주소를 모두 한 번 이상 불렀는지. 공 영상 주소는 외부를 불러 빼고, 로그인한 사람의 주소(/api/me, /api/me/players)는
         // 로그인해야 200을 줘서 뺀다(로그인한 응답은 member.LoginFlowTest가 본다)
         spec.path("paths").properties().forEach(e -> {
-            if (e.getValue().has("get") && !e.getKey().endsWith("/clips/{playId}") && !e.getKey().equals("/api/me")
+            if (e.getValue().has("get") && !e.getKey().endsWith("/clips/{playId}") && !e.getKey().startsWith("/api/me")
                     && !answered.contains(e.getKey())) {
                 errors.add(e.getKey() + ": 샘플 데이터로 한 번도 부르지 못했다");
             }
