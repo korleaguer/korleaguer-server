@@ -92,7 +92,7 @@ class AdminMembersController {
         return ResponseEntity.noContent().build();
     }
 
-    /** 관리자 지정(ADMIN)·해제(USER). 자기 자신 해제를 막아 관리자가 늘 한 명은 남는다 */
+    /** 관리자 지정(ADMIN)·해제(USER). 자기 자신 해제를 막아 이 API로는 관리자가 0명이 되지 않는다(마지막 관리자가 스스로 탈퇴하는 것은 막지 않는다) */
     @PutMapping("/{id}/role")
     @ApiResponse(responseCode = "204", description = "바꿨다(이미 그 역할이었어도 같다)")
     @ApiResponse(responseCode = "400", description = "role이 없거나 목록에 없는 값이다", content = @Content)
