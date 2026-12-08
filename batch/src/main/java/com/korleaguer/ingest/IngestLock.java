@@ -21,6 +21,11 @@ public class IngestLock {
         }
     }
 
+    /** 지금 어느 수집이 잠금을 잡고 있는지(관리자 화면의 '도는 중' 표시와 실행 버튼의 409). 보는 순간의 값이라 곧 바뀔 수 있다 */
+    public boolean running() {
+        return lock.isLocked();
+    }
+
     /** 잡은 잠금을 푼다. acquire가 성공한 스레드가 finally에서 부른다. */
     public void release() {
         lock.unlock();

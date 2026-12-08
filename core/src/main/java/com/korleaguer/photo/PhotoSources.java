@@ -53,12 +53,15 @@ public class PhotoSources {
     public static final int VERSION_LENGTH = 8;
 
     private final Map<String, String> sources;
+    /** 사진 이름 → 그 사진의 선수 이름(명단·포스팅 파일의 이름). 관리자 사진 목록이 쓴다 */
+    private final Map<String, String> owners;
     private final boolean officialPhotos;
     /** 사진 이름 → 저장된 본문의 sha256. 우리 파일은 뜰 때 읽고, 받은 사진은 PhotoStore가 알려 준다 */
     private final Map<String, String> hashes = new ConcurrentHashMap<>();
 
     public PhotoSources(RosterProperties roster, Postings postings, KorleaguerProperties properties) {
         Map<String, String> all = new LinkedHashMap<>();
+        Map<String, String> names = new LinkedHashMap<>();
         KorleaguerProperties.Images images = properties.images();
         this.officialPhotos = images != null && images.officialPhotos();
         if (images != null && images.officialPhotos()) {
@@ -68,6 +71,7 @@ public class PhotoSources {
                     if (entry.mlbId() != null) {
                         all.putIfAbsent(mlbKey(entry.mlbId()), template.replace(MLB_ID_PLACEHOLDER,
                                 String.valueOf(entry.mlbId())));
+                        names.putIfAbsent(mlbKey(entry.mlbId()), entry.nameKo());
                     }
                 }
             }
@@ -81,6 +85,7 @@ public class PhotoSources {
                         String key = careerKey(entry.kboId(), photo.season());
                         all.putIfAbsent(key, bundledFile(key, ".png", "roster/baseball.yml " + entry.nameKo()
                                 + " career-photos", "the season's KBO official photo with tools/posting-photo silo"));
+                        names.putIfAbsent(key, entry.nameKo());
                     }
                 }
             }
@@ -91,6 +96,7 @@ public class PhotoSources {
                     if (past.photoUrl() == null && past.kboId() != null) {
                         all.putIfAbsent(kboSeasonKey(past.kboId(), past.season()),
                                 kboUrl(kboTemplate, past.kboId(), past.season()));
+                        names.putIfAbsent(kboSeasonKey(past.kboId(), past.season()), past.nameKo());
                     }
                 }
             }
@@ -100,6 +106,7 @@ public class PhotoSources {
                     String key = pastPostingKey(past.mlbId(), past.photoSeason());
                     all.putIfAbsent(key, bundledFile(key, ".jpg", "roster/posting.yml posting.history "
                             + past.nameKo(), "photo-url with tools/posting-photo cut"));
+                    names.putIfAbsent(key, past.nameKo());
                 }
             }
             // 포스팅 선수: 현 소속 KBO 구단 공식 사진의 편집본(선배 사진과 같은 흰 바탕 정사각형 틀).
@@ -109,10 +116,12 @@ public class PhotoSources {
                     String key = kboKey(posting.slug(), posting.photoSeason());
                     all.putIfAbsent(key, bundledFile(key, ".jpg", "roster/posting.yml posting.current "
                             + posting.nameKo(), "photo-url with tools/posting-photo cut"));
+                    names.putIfAbsent(key, posting.nameKo());
                 }
             }
         }
         this.sources = Collections.unmodifiableMap(all);
+        this.owners = Collections.unmodifiableMap(names);
         all.forEach((key, source) -> {
             if (bundled(source)) {
                 hashes.put(key, Hashes.sha256(readResource(source.substring(BUNDLED.length()))));
@@ -155,6 +164,11 @@ public class PhotoSources {
     /** 이 이름의 원본 주소. 목록에 없으면 빈 값 */
     public Optional<String> source(String key) {
         return Optional.ofNullable(sources.get(key));
+    }
+
+    /** 이 사진의 선수 이름(명단·포스팅 파일). 목록에 없는 사진이면 빈 값 */
+    public Optional<String> owner(String key) {
+        return Optional.ofNullable(owners.get(key));
     }
 
     /** 이름 → 원본 주소 전부(명단 순서, 그다음 포스팅 선수) */
