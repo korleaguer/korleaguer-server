@@ -50,8 +50,12 @@ class LoginSuccessHandler implements AuthenticationSuccessHandler {
         Account.Provider provider = LoginClients.provider(token.getAuthorizedClientRegistrationId());
         long accountId = login(provider, token.getName());
 
-        if (AppLoginStart.takeAppLogin(request)) {
-            response.sendRedirect(APP_RETURN + "?code=" + appCodes.issue(accountId));
+        String challenge = AppLoginStart.takeAppLogin(request);
+        if (challenge != null) {
+            // challenge 없이 시작한 앱 로그인은 코드를 만들지 않는다(가로챈 코드를 막을 수 없다)
+            response.sendRedirect(challenge.isEmpty()
+                    ? APP_RETURN + "?error=login_failed"
+                    : APP_RETURN + "?code=" + appCodes.issue(accountId, challenge));
             return;
         }
         accountSession.logIn(accountId, request, response);
