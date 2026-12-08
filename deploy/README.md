@@ -252,9 +252,11 @@ KORLEAGUER_LOGIN_KAKAO_CLIENT_ID=...       # 카카오 REST API 키
 KORLEAGUER_LOGIN_KAKAO_CLIENT_SECRET=...   # 카카오 로그인 보안의 Client Secret(켜 둔다)
 KORLEAGUER_LOGIN_GOOGLE_CLIENT_ID=...
 KORLEAGUER_LOGIN_GOOGLE_CLIENT_SECRET=...
+KORLEAGUER_LOGIN_KAKAO_ADMIN_KEY=...      # 카카오 앱 키의 어드민 키. 탈퇴한 사람의 앱 연결 끊기에만 쓴다(#522)
 ```
 
 - 키만 넣고 비밀 값을 비우면 API가 뜨지 않는다(설정 실수를 바로 알게). 그러면 배포 스크립트가 옛 자리를 그대로 둔다.
+- 어드민 키가 없으면 탈퇴는 되지만 카카오 앱 연결이 남고 경고 로그(`withdraw: kakao admin key is not set`)가 남는다. 카카오 정책은 탈퇴 때 연결 끊기를 요구하므로 웹에 탈퇴 화면을 열기 전에 넣는다. 어드민 키는 모든 권한을 가진 키라 서버 밖(웹·앱)에 두지 않는다.
 - 공급자 콘솔의 돌아올 주소: `https://pigeon.ddns.net/login/oauth2/code/kakao`, `.../google`.
 - 바깥에서는 Caddy가 로그인 시작 주소(`/oauth2/authorization/*`)와 돌아올 주소(`/login/oauth2/code/*`)만 API로 보낸다(#518). 나머지 API 주소는 지금처럼 밖에 열지 않는다(웹만 안쪽 `caddy:8080`으로 부른다).
 

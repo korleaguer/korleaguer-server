@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.test.context.bean.override.convention.TestBean;
@@ -34,13 +35,16 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -48,7 +52,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 카카오·구글 로그인 전체 흐름(이슈 #514). 공급자는 이 테스트가 띄운 가짜 서버(토큰 주소, 서명 키 주소)다.
- * 로그인 시작 → 공급자에서 돌아옴 → 계정 저장·세션 쿠키 → 로그인 상태 → 로그아웃을 실제 필터와 DB로 지난다.
+ * 로그인 시작 → 공급자에서 돌아옴 → 계정 저장·세션 쿠키 → 로그인 상태 → 로그아웃·탈퇴(이슈 #522)를 실제 필터와 DB로 지난다.
+ * 탈퇴 때 부르는 카카오 연결 끊기도 같은 가짜 서버가 받는다.
  * 계정이 실제로 저장되는지가 핵심이라 되돌리지 않는 DB를 쓴다(TESTING.md). 계정·세션 표는 샘플 줄이 없어 통째로 비운다.
  */
 @CommittedDbTest
@@ -79,10 +84,20 @@ class LoginFlowTest {
                 PROVIDER.pointAt(LoginClients.google(kakaoKey, redirect))));
     }
 
+    /** 카카오 연결 끊기도 가짜 서버로 보낸다 */
+    @TestBean
+    private ProviderUnlink providerUnlink;
+
+    static ProviderUnlink providerUnlink() {
+        return new ProviderUnlink(FakeProvider.ADMIN_KEY, PROVIDER.issuer());
+    }
+
     @BeforeEach
     void clear() {
         accounts.deleteAll();
         jdbc.update("delete from SPRING_SESSION");
+        PROVIDER.unlinkRequests.clear();
+        PROVIDER.unlinkStatus = 200;
     }
 
     @Test
@@ -187,6 +202,94 @@ class LoginFlowTest {
     }
 
     @Test
+    @DisplayName("카카오 계정으로 탈퇴하면 계정과 내 선수가 지워지고, 세션 쿠키도 지워지며, 어드민 키로 그 회원번호의 앱 연결을 끊는다")
+    void withdrawKakao() throws Exception {
+        // given
+        Cookie session = login("kakao", "kakao-user-1");
+        long playerId = jdbc.queryForObject("select min(id) from player", Long.class);
+        mockMvc.perform(put("/api/me/players").cookie(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerIds\":[" + playerId + "]}")).andExpect(status().isOk());
+
+        // when
+        MvcResult withdrawn = mockMvc.perform(delete("/api/me").cookie(session)).andExpect(status().isNoContent()).andReturn();
+
+        // then
+        assertThat(withdrawn.getResponse().getHeader("Set-Cookie")).startsWith(SESSION_COOKIE + "=;").contains("Max-Age=0");
+        mockMvc.perform(get("/api/me").cookie(session)).andExpect(status().isUnauthorized());
+        assertThat(accounts.count()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from account_player", Integer.class)).isZero();
+        assertThat(PROVIDER.unlinkRequests)
+                .containsExactly("KakaoAK " + FakeProvider.ADMIN_KEY + " | target_id_type=user_id&target_id=kakao-user-1");
+    }
+
+    @Test
+    @DisplayName("탈퇴하면 같은 계정으로 로그인해 둔 다른 기기도 로그아웃된다")
+    void withdrawLogsOutEveryDevice() throws Exception {
+        // given
+        Cookie phone = login("kakao", "kakao-user-1");
+        Cookie pc = login("kakao", "kakao-user-1");
+
+        // when
+        mockMvc.perform(delete("/api/me").cookie(phone)).andExpect(status().isNoContent());
+
+        // then
+        mockMvc.perform(get("/api/me").cookie(pc)).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("select count(*) from SPRING_SESSION", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("다른 계정의 세션과 계정은 남는다")
+    void withdrawKeepsOtherAccounts() throws Exception {
+        // given
+        Cookie leaving = login("kakao", "kakao-user-1");
+        Cookie staying = login("kakao", "kakao-user-2");
+
+        // when
+        mockMvc.perform(delete("/api/me").cookie(leaving)).andExpect(status().isNoContent());
+
+        // then
+        mockMvc.perform(get("/api/me").cookie(staying)).andExpect(status().isOk());
+        assertThat(accounts.findAll()).extracting(Account::getProviderSubject).containsExactly("kakao-user-2");
+    }
+
+    @Test
+    @DisplayName("구글 계정으로 탈퇴하면 계정만 지우고 카카오 연결 끊기는 부르지 않는다")
+    void withdrawGoogle() throws Exception {
+        // given
+        Cookie session = login("google", "google-user-1");
+
+        // when
+        mockMvc.perform(delete("/api/me").cookie(session)).andExpect(status().isNoContent());
+
+        // then
+        assertThat(accounts.count()).isZero();
+        assertThat(PROVIDER.unlinkRequests).isEmpty();
+    }
+
+    @Test
+    @DisplayName("카카오 연결 끊기가 실패해도 탈퇴는 끝난다")
+    void withdrawWhenUnlinkFails() throws Exception {
+        // given
+        Cookie session = login("kakao", "kakao-user-1");
+        PROVIDER.unlinkStatus = 500;
+
+        // when
+        mockMvc.perform(delete("/api/me").cookie(session)).andExpect(status().isNoContent());
+
+        // then
+        assertThat(accounts.count()).isZero();
+        assertThat(PROVIDER.unlinkRequests).hasSize(1);
+        mockMvc.perform(get("/api/me").cookie(session)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("로그인하지 않고 탈퇴를 부르면 401이다")
+    void withdrawNeedsLogin() throws Exception {
+        // when // then
+        mockMvc.perform(delete("/api/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("공급자에서 돌아온 값이 로그인을 시작한 세션과 맞지 않으면 계정을 만들지 않고 실패 표시를 달아 홈으로 보낸다")
     void wrongStateFails() throws Exception {
         // given
@@ -242,12 +345,16 @@ class LoginFlowTest {
 
         static final String CLIENT_ID = "test-client";
         static final String CLIENT_SECRET = "test-secret";
+        static final String ADMIN_KEY = "test-admin-key";
 
         private final HttpServer server;
         private final RSAKey key;
         private volatile String subject;
         private volatile String nonce;
         volatile String lastTokenRequest = "";
+        /** 받은 카카오 연결 끊기 요청("Authorization 머리글 | 몸통")과 그 답의 상태 코드 */
+        final List<String> unlinkRequests = new CopyOnWriteArrayList<>();
+        volatile int unlinkStatus = 200;
 
         private FakeProvider(HttpServer server, RSAKey key) {
             this.server = server;
@@ -259,6 +366,7 @@ class LoginFlowTest {
                 HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
                 FakeProvider provider = new FakeProvider(server, new RSAKeyGenerator(2048).keyID("test-key").generate());
                 server.createContext("/token", provider::token);
+                server.createContext("/v1/user/unlink", provider::unlink);
                 server.createContext("/jwks", exchange -> reply(exchange, new JWKSet(provider.key.toPublicJWK()).toString()));
                 server.start();
                 return provider;
@@ -307,6 +415,17 @@ class LoginFlowTest {
             } catch (JOSEException e) {
                 throw new IllegalStateException(e);
             }
+        }
+
+        private void unlink(HttpExchange exchange) throws IOException {
+            unlinkRequests.add(exchange.getRequestHeaders().getFirst("Authorization") + " | "
+                    + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            if (unlinkStatus != 200) {
+                exchange.sendResponseHeaders(unlinkStatus, -1);
+                exchange.close();
+                return;
+            }
+            reply(exchange, "{\"id\":1}");
         }
 
         private static void reply(HttpExchange exchange, String json) throws IOException {
