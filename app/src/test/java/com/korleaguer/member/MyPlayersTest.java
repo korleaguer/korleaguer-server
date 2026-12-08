@@ -276,7 +276,7 @@ class MyPlayersTest {
         S session = repository.createSession();
         session.setAttribute(AccountSession.ACCOUNT_ID, accountId);
         session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, Long.toString(accountId));
-        session.setMaxInactiveInterval(LoginSuccessHandler.LOGGED_IN);
+        session.setMaxInactiveInterval(AccountSession.LOGGED_IN);
         repository.save(session);
         return session.getId();
     }

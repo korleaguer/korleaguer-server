@@ -55,6 +55,66 @@
         }
       }
     },
+    "/api/login/app-code" : {
+      "post" : {
+        "tags" : [
+          "app-login-controller"
+        ],
+        "operationId" : "redeem",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppLoginControllerAppCodeBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "로그인했다. 응답의 세션 쿠키(kl_session)를 브라우저에 넘긴다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "코드가 없거나, 틀렸거나, 60초가 지났거나, 이미 썼다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me" : {
       "get" : {
         "tags" : [
@@ -1073,6 +1133,20 @@
   },
   "components" : {
     "schemas" : {
+      "AppLoginControllerAppCodeBody" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "code"
+        ]
+      },
       "BaseballControllerClipResponse" : {
         "type" : "object",
         "properties" : {

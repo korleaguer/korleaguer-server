@@ -17,6 +17,7 @@ import com.sun.net.httpserver.HttpServer;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -26,6 +27,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
@@ -33,6 +35,7 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Date;
 import java.util.concurrent.Callable;
@@ -58,7 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 카카오·구글 로그인 전체 흐름(이슈 #514). 공급자는 이 테스트가 띄운 가짜 서버(토큰 주소, 서명 키 주소)다.
  * 로그인 시작 → 공급자에서 돌아옴 → 계정 저장·세션 쿠키 → 로그인 상태 → 로그아웃·탈퇴(이슈 #522)를 실제 필터와 DB로 지난다.
- * 탈퇴 때 부르는 카카오 연결 끊기도 같은 가짜 서버가 받는다.
+ * 탈퇴 때 부르는 카카오 연결 끊기도 같은 가짜 서버가 받는다. 앱 로그인(이슈 #524)은 안쪽 묶음 {@link AppLogin}에 있다.
  * 계정이 실제로 저장되는지가 핵심이라 되돌리지 않는 DB를 쓴다(TESTING.md). 계정·세션 표는 샘플 줄이 없어 통째로 비운다.
  */
 @CommittedDbTest
@@ -346,27 +349,218 @@ class LoginFlowTest {
         assertThat(jdbc.queryForObject("select count(*) from SPRING_SESSION", Integer.class)).isZero();
     }
 
+    /**
+     * 앱 로그인(이슈 #524). 앱은 시스템 로그인 창에서 {@code ?app=1}로 로그인을 시작하고, 끝나면 앱 주소로 받은 코드를
+     * 웹뷰가 웹 서버를 거쳐 세션으로 바꾼다.
+     */
+    @Nested
+    class AppLogin {
+
+        @Test
+        @DisplayName("앱이 시작한 로그인은 홈 대신 앱 주소로 코드를 보내고, 시스템 로그인 창에는 로그인 세션을 남기지 않는다")
+        void sendsCodeToApp() throws Exception {
+            // when
+            MvcResult back = appLogin("kakao", "kakao-user-1");
+
+            // then
+            String code = appCode(back);
+            assertThat(code).hasSize(43).matches("[A-Za-z0-9_-]+");
+            assertThat(loggedInSessions()).isZero();
+            assertThat(jdbc.queryForObject("select MAX_INACTIVE_INTERVAL from SPRING_SESSION", Integer.class)).isEqualTo(10 * 60);
+            // DB에는 코드가 아니라 해시만 있다
+            assertThat(jdbc.queryForList("select code_hash from app_login_code", String.class))
+                    .singleElement().asString().hasSize(64).isNotEqualTo(code);
+        }
+
+        @Test
+        @DisplayName("코드를 바꾸면 90일 로그인 세션 쿠키를 받고, 그 쿠키로 로그인 상태를 물으면 그 계정이라고 답한다")
+        void codeBecomesSession() throws Exception {
+            // given
+            String code = appCode(appLogin("google", "google-user-1"));
+
+            // when
+            Cookie session = redeem(code).andExpect(status().isNoContent()).andReturn().getResponse().getCookie(SESSION_COOKIE);
+
+            // then
+            mockMvc.perform(get("/api/me").cookie(session))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.provider").value("GOOGLE"));
+            assertThat(jdbc.queryForObject("select MAX_INACTIVE_INTERVAL from SPRING_SESSION where PRINCIPAL_NAME is not null",
+                    Integer.class)).isEqualTo(90 * 24 * 60 * 60);
+            assertThat(jdbc.queryForObject("select count(*) from app_login_code", Integer.class)).isZero();
+        }
+
+        @Test
+        @DisplayName("같은 코드는 한 번만 바꿀 수 있다")
+        void codeWorksOnce() throws Exception {
+            // given
+            String code = appCode(appLogin("kakao", "kakao-user-1"));
+            redeem(code).andExpect(status().isNoContent());
+
+            // when // then
+            redeem(code).andExpect(status().isBadRequest()).andExpect(header().doesNotExist("Set-Cookie"));
+        }
+
+        @Test
+        @DisplayName("같은 코드를 거의 동시에 두 번 바꾸면 한쪽만 로그인한다")
+        void codeRedeemedTwiceAtOnce() throws Exception {
+            // given
+            String code = appCode(appLogin("kakao", "kakao-user-1"));
+            Callable<Integer> redeem = () -> redeem(code).andReturn().getResponse().getStatus();
+
+            // when
+            List<Integer> statuses;
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                statuses = pool.invokeAll(List.of(redeem, redeem)).stream().map(LoginFlowTest::result).toList();
+            }
+
+            // then
+            assertThat(statuses).containsExactlyInAnyOrder(204, 400);
+            assertThat(loggedInSessions()).isOne();
+        }
+
+        @Test
+        @DisplayName("60초가 지난 코드는 바꿀 수 없고 지워진다")
+        void expiredCode() throws Exception {
+            // given
+            String code = appCode(appLogin("kakao", "kakao-user-1"));
+            jdbc.update("update app_login_code set expires_at = ?", Timestamp.from(Instant.parse("2000-01-01T00:00:00Z")));
+
+            // when // then
+            redeem(code).andExpect(status().isBadRequest());
+            assertThat(jdbc.queryForObject("select count(*) from app_login_code", Integer.class)).isZero();
+            assertThat(loggedInSessions()).isZero();
+        }
+
+        @Test
+        @DisplayName("없는 코드나 빈 코드는 400이다")
+        void wrongCode() throws Exception {
+            // when // then
+            redeem("no-such-code").andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").exists());
+            mockMvc.perform(post("/api/login/app-code").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("웹뷰가 다른 계정으로 로그인해 있었으면 그 세션을 지우고 코드의 계정으로 새 세션을 만든다")
+        void codeReplacesExistingSession() throws Exception {
+            // given
+            Cookie before = login("kakao", "kakao-user-1");
+            String code = appCode(appLogin("kakao", "kakao-user-2"));
+
+            // when
+            Cookie after = mockMvc.perform(post("/api/login/app-code").cookie(before)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
+                    .andExpect(status().isNoContent())
+                    .andReturn().getResponse().getCookie(SESSION_COOKIE);
+
+            // then
+            assertThat(after.getValue()).isNotEqualTo(before.getValue());
+            mockMvc.perform(get("/api/me").cookie(before)).andExpect(status().isUnauthorized());
+            long second = accounts.findByProviderAndProviderSubject(Account.Provider.KAKAO, "kakao-user-2").orElseThrow().getId();
+            assertThat(jdbc.queryForList("select PRINCIPAL_NAME from SPRING_SESSION where PRINCIPAL_NAME is not null", String.class))
+                    .containsExactly(Long.toString(second));
+        }
+
+        @Test
+        @DisplayName("같은 브라우저에서 앱 로그인을 하다 말고 웹 로그인을 하면 웹 로그인처럼 홈으로 돌아간다")
+        void webLoginAfterAbandonedAppLogin() throws Exception {
+            // given
+            Cookie browser = mockMvc.perform(get("/oauth2/authorization/kakao").param("app", "1"))
+                    .andReturn().getResponse().getCookie(SESSION_COOKIE);
+
+            // when
+            MvcResult webStarted = mockMvc.perform(get("/oauth2/authorization/kakao").cookie(browser)).andReturn();
+            MvcResult back = finishAtProvider("kakao", "kakao-user-1", webStarted, browser);
+
+            // then
+            assertThat(back.getResponse().getRedirectedUrl()).isEqualTo("/");
+            assertThat(jdbc.queryForObject("select count(*) from app_login_code", Integer.class)).isZero();
+        }
+
+        @Test
+        @DisplayName("앱이 시작한 로그인이 실패하면 앱 주소로 실패를 알려 시스템 로그인 창이 닫히게 한다")
+        void failureGoesBackToApp() throws Exception {
+            // given
+            Cookie started = mockMvc.perform(get("/oauth2/authorization/kakao").param("app", "1"))
+                    .andReturn().getResponse().getCookie(SESSION_COOKIE);
+
+            // when // then
+            mockMvc.perform(get("/login/oauth2/code/kakao").param("code", "code").param("state", "not-ours").cookie(started))
+                    .andExpect(status().isFound())
+                    .andExpect(redirectedUrl("korleaguer://auth?error=login_failed"));
+        }
+
+        @Test
+        @DisplayName("탈퇴하면 아직 바꾸지 않은 앱 로그인 코드도 지워진다")
+        void withdrawDeletesCodes() throws Exception {
+            // given
+            Cookie session = login("kakao", "kakao-user-1");
+            String code = appCode(appLogin("kakao", "kakao-user-1"));
+
+            // when
+            mockMvc.perform(delete("/api/me").cookie(session)).andExpect(status().isNoContent());
+
+            // then
+            assertThat(jdbc.queryForObject("select count(*) from app_login_code", Integer.class)).isZero();
+            redeem(code).andExpect(status().isBadRequest());
+        }
+
+        private MvcResult appLogin(String provider, String subject) throws Exception {
+            return finishAtProvider(provider, subject,
+                    mockMvc.perform(get("/oauth2/authorization/" + provider).param("app", "1")).andReturn());
+        }
+
+        private String appCode(MvcResult back) {
+            String url = back.getResponse().getRedirectedUrl();
+            assertThat(url).startsWith("korleaguer://auth?code=");
+            return query(url).get("code");
+        }
+
+        private int loggedInSessions() {
+            return jdbc.queryForObject("select count(*) from SPRING_SESSION where PRINCIPAL_NAME is not null", Integer.class);
+        }
+
+        private ResultActions redeem(String code) throws Exception {
+            return mockMvc.perform(post("/api/login/app-code").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"code\":\"" + code + "\"}"));
+        }
+    }
+
     private Cookie login(String provider, String subject) throws Exception {
         return login(provider, subject, mockMvc.perform(get("/oauth2/authorization/" + provider)).andReturn());
     }
 
     /** 공급자로 보낸 요청(started)의 state·nonce로 공급자가 로그인을 마치고 돌려보낸 것처럼 부른다. 로그인한 세션 쿠키를 돌려준다 */
     private Cookie login(String provider, String subject, MvcResult started) throws Exception {
+        MvcResult back = finishAtProvider(provider, subject, started);
+        assertThat(back.getResponse().getRedirectedUrl()).isEqualTo("/");
+        return back.getResponse().getCookie(SESSION_COOKIE);
+    }
+
+    /** 공급자에서 로그인을 마치고 돌아온 응답(302)을 그대로 돌려준다 */
+    private MvcResult finishAtProvider(String provider, String subject, MvcResult started) throws Exception {
+        return finishAtProvider(provider, subject, started, started.getResponse().getCookie(SESSION_COOKIE));
+    }
+
+    /** 브라우저가 이미 세션 쿠키를 갖고 시작했으면(시작 응답에 쿠키가 다시 오지 않는다) 그 쿠키(browser)로 돌아온다 */
+    private MvcResult finishAtProvider(String provider, String subject, MvcResult started, Cookie browser) throws Exception {
         assertThat(started.getResponse().getStatus()).isEqualTo(302);
-        // 주소의 값은 인코딩된 채(state 끝의 = 가 %3D)라 풀어서 쓴다
-        Map<String, String> query = UriComponentsBuilder.fromUriString(started.getResponse().getRedirectedUrl())
-                .build().getQueryParams().toSingleValueMap().entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, e -> URLDecoder.decode(e.getValue(), StandardCharsets.UTF_8)));
+        Map<String, String> query = query(started.getResponse().getRedirectedUrl());
         PROVIDER.nextLogin(subject, query.get("nonce"));
 
-        MvcResult back = mockMvc.perform(get("/login/oauth2/code/" + provider)
+        return mockMvc.perform(get("/login/oauth2/code/" + provider)
                         .param("code", "code-from-provider")
                         .param("state", query.get("state"))
-                        .cookie(started.getResponse().getCookie(SESSION_COOKIE)))
+                        .cookie(browser))
                 .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/"))
                 .andReturn();
-        return back.getResponse().getCookie(SESSION_COOKIE);
+    }
+
+    /** 주소의 값은 인코딩된 채(state 끝의 = 가 %3D)라 풀어서 쓴다 */
+    private static Map<String, String> query(String url) {
+        return UriComponentsBuilder.fromUriString(url).build().getQueryParams().toSingleValueMap().entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> URLDecoder.decode(e.getValue(), StandardCharsets.UTF_8)));
     }
 
     /**
