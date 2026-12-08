@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.time.Duration;
 
 /**
  * 공급자 로그인이 끝난 뒤(이슈 #514): 회원번호로 계정을 찾거나 처음이면 만들고, 세션에 계정 번호를 적고, 홈으로 보낸다.
@@ -25,12 +24,6 @@ import java.time.Duration;
  */
 @Component
 class LoginSuccessHandler implements AuthenticationSuccessHandler {
-
-    /**
-     * 로그인한 세션이 쓰지 않고 지나도 유지되는 기간. 쓸 때마다 다시 센다. 세션 쿠키 수명도 이 값이다
-     * (MemberSecurityConfig.sessionCookie). 로그인하기 전 세션(공급자에 다녀오는 동안 잠깐 쓰는 것)은 짧은 기본값(spring.session.timeout)을 쓴다.
-     */
-    static final Duration LOGGED_IN = Duration.ofDays(90);
 
     /** 앱이 받는 주소(앱 설정의 scheme이 korleaguer). 시스템 로그인 창은 이 주소로 이동하면 닫히고 앱에 주소를 넘긴다 */
     static final String APP_RETURN = "korleaguer://auth";

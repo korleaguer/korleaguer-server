@@ -52,7 +52,7 @@ class MemberSecurityConfig {
         cookie.setUseHttpOnlyCookie(true);
         cookie.setUseSecureCookie(properties.secureCookie());
         cookie.setSameSite("Lax");
-        cookie.setCookieMaxAge((int) LoginSuccessHandler.LOGGED_IN.toSeconds());
+        cookie.setCookieMaxAge((int) AccountSession.LOGGED_IN.toSeconds());
         return cookie;
     }
 

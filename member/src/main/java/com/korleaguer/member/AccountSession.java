@@ -14,6 +14,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -28,6 +29,12 @@ public class AccountSession implements SecurityContextRepository {
 
     /** 세션에 둔 계정 번호 */
     static final String ACCOUNT_ID = "korleaguer.accountId";
+
+    /**
+     * 로그인한 세션이 쓰지 않고 지나도 유지되는 기간. 쓸 때마다 다시 센다. 세션 쿠키 수명도 이 값이다
+     * (MemberSecurityConfig.sessionCookie). 로그인하기 전 세션(공급자에 다녀오는 동안 잠깐 쓰는 것)은 짧은 기본값(spring.session.timeout)을 쓴다.
+     */
+    static final Duration LOGGED_IN = Duration.ofDays(90);
 
     /** 로그인한 계정을 나타내는 로그인 정보. principal이 계정 번호다 */
     static Authentication authenticated(long accountId) {
@@ -44,7 +51,7 @@ public class AccountSession implements SecurityContextRepository {
         context.setAuthentication(authenticated(accountId));
         SecurityContextHolder.getContextHolderStrategy().setContext(context);
         saveContext(context, request, response);
-        request.getSession().setMaxInactiveInterval((int) LoginSuccessHandler.LOGGED_IN.toSeconds());
+        request.getSession().setMaxInactiveInterval((int) LOGGED_IN.toSeconds());
     }
 
     @Override
