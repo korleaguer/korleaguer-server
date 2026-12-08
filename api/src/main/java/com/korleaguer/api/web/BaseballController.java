@@ -13,6 +13,8 @@ import com.korleaguer.api.screen.PlayerTimelineService;
 import com.korleaguer.api.screen.PlayersResponse;
 import com.korleaguer.api.screen.SameGamesResponse;
 import com.korleaguer.api.screen.SameGamesService;
+import com.korleaguer.api.screen.VideosResponse;
+import com.korleaguer.api.screen.VideosService;
 
 import com.korleaguer.domain.GameDetail;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -35,17 +37,19 @@ public class BaseballController {
     private final PlayerTimelineService timelines;
     private final SameGamesService sameGames;
     private final CompareService compare;
+    private final VideosService videos;
 
     public BaseballController(BaseballQueryService queryService, MyPlayersService myPlayers,
                               GameDetailService gameDetails,
                               PlayerTimelineService timelines, SameGamesService sameGames,
-                              CompareService compare) {
+                              CompareService compare, VideosService videos) {
         this.queryService = queryService;
         this.myPlayers = myPlayers;
         this.gameDetails = gameDetails;
         this.timelines = timelines;
         this.sameGames = sameGames;
         this.compare = compare;
+        this.videos = videos;
     }
 
     @GetMapping("/home")
@@ -119,6 +123,12 @@ public class BaseballController {
         return gameDetails.clip(id, gamePk, playId)
                 .map(url -> ResponseEntity.ok(new ClipResponse(url)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /** 영상(쇼츠) 메뉴: 그 시즌 우리 선수 하이라이트를 최신 경기부터, 경기 한 줄과 함께(VideosService, 이슈 #516) */
+    @GetMapping("/videos")
+    public VideosResponse videos() {
+        return videos.find();
     }
 
     /** 공 하나 영상 주소(MLB 서버 mp4) */
