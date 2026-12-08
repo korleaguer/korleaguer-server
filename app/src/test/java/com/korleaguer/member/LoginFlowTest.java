@@ -35,7 +35,12 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -235,6 +240,33 @@ class LoginFlowTest {
         // then
         mockMvc.perform(get("/api/me").cookie(pc)).andExpect(status().isUnauthorized());
         assertThat(jdbc.queryForObject("select count(*) from SPRING_SESSION", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("탈퇴를 거의 동시에 두 번 불러도 둘 다 204이고, 카카오 연결 끊기는 한 번만 나간다")
+    void withdrawTwiceAtOnce() throws Exception {
+        // given
+        Cookie session = login("kakao", "kakao-user-1");
+        Callable<Integer> withdraw = () -> mockMvc.perform(delete("/api/me").cookie(session)).andReturn().getResponse().getStatus();
+
+        // when
+        List<Integer> statuses;
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            statuses = pool.invokeAll(List.of(withdraw, withdraw)).stream().map(LoginFlowTest::result).toList();
+        }
+
+        // then
+        assertThat(statuses).containsOnly(204);
+        assertThat(accounts.count()).isZero();
+        assertThat(PROVIDER.unlinkRequests).hasSize(1);
+    }
+
+    private static <T> T result(Future<T> future) {
+        try {
+            return future.get();
+        } catch (InterruptedException | ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test
