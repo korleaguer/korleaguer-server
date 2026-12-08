@@ -300,7 +300,7 @@ docker build -t korleaguer-server:local .   # 이미지만 만들어 보기
 ## 구조
 
 구조 규칙과 방향(모듈, 누가 누구를 알아도 되나, 정해진 결정, 아직 안 한 일)은 [`ARCHITECTURE.md`](ARCHITECTURE.md)에 있다. 아래는 지금 패키지 모습이다.
-Gradle 모듈은 다섯이다(괄호는 모듈). `core`(`core/src`): `domain`·`support`·`posting`·`photo`·`video`·`config`와 자원(DB 마이그레이션, 명단 `roster/*.yml`, 사진 편집본 `photos/`). `client`(`client/src`): 밖을 부르는 `client`·`news`와 샘플 자원(`sample/mlb.json`). `batch`(`batch/src`): 수집 `ingest`. `api`(`api/src`): 화면용 API `api`. `app`(`app/src`): `ApiApplication`·`AppConfig`와 설정 파일(`application.properties`, `news/sources.yml`), 실행 파일, 앱 전체를 띄우는 테스트. 루트는 모듈을 묶기만 한다. `./gradlew test`와 `./gradlew bootRun`은 전과 같이 루트에서 돌린다.
+Gradle 모듈은 여섯이다(괄호는 모듈). `core`(`core/src`): `domain`·`support`·`posting`·`photo`·`video`·`config`와 자원(DB 마이그레이션, 명단 `roster/*.yml`, 사진 편집본 `photos/`). `client`(`client/src`): 밖을 부르는 `client`·`news`와 샘플 자원(`sample/mlb.json`). `batch`(`batch/src`): 수집 `ingest`. `api`(`api/src`): 화면용 API `api`. `member`(`member/src`): 카카오·구글 로그인과 로그인 세션, 로그인 상태 `member`. `app`(`app/src`): `ApiApplication`·`AppConfig`와 설정 파일(`application.properties`, `news/sources.yml`), 실행 파일, 앱 전체를 띄우는 테스트. 루트는 모듈을 묶기만 한다. `./gradlew test`와 `./gradlew bootRun`은 전과 같이 루트에서 돌린다.
 
 ```
 com.korleaguer

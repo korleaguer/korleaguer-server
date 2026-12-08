@@ -242,6 +242,22 @@ docker compose exec mysql sh -c ': > /var/lib/mysql/slow.log'   # 비우기(파�
 
 쿼리 종류별 횟수·시간은 `performance_schema.events_statements_summary_by_digest`에 있다. 쿼리 모양(`DIGEST_TEXT`, 값을 `?`로 바꾼 글)은 4,096바이트까지 보고 가르므로 긴 JPA 쿼리가 섞이지 않는다. 실제 값이 든 예시(`QUERY_SAMPLE_TEXT`)는 지금처럼 1,024바이트에서 잘린다. 종류는 2,000개까지 센다. MySQL을 다시 띄우면 0부터 다시 센다.
 
+## 로그인 키(카카오·구글)
+
+로그인은 공급자 키가 있어야 켜진다(이슈 #514). 키가 없으면 로그인 주소가 없고 나머지는 그대로 돈다. 키는 사용자가 공급자 콘솔에서 받아 서버 `api.env`에 직접 넣는다(대화·저장소에 옮기지 않는다). 넣은 뒤 API를 다시 배포해야 읽는다.
+
+```
+KORLEAGUER_LOGIN_BASE_URL=https://pigeon.ddns.net
+KORLEAGUER_LOGIN_KAKAO_CLIENT_ID=...       # 카카오 REST API 키
+KORLEAGUER_LOGIN_KAKAO_CLIENT_SECRET=...   # 카카오 로그인 보안의 Client Secret(켜 둔다)
+KORLEAGUER_LOGIN_GOOGLE_CLIENT_ID=...
+KORLEAGUER_LOGIN_GOOGLE_CLIENT_SECRET=...
+```
+
+- 키만 넣고 비밀 값을 비우면 API가 뜨지 않는다(설정 실수를 바로 알게). 그러면 배포 스크립트가 옛 자리를 그대로 둔다.
+- 공급자 콘솔의 돌아올 주소: `https://pigeon.ddns.net/login/oauth2/code/kakao`, `.../google`.
+- 바깥에서 이 두 주소와 로그인 시작 주소(`/oauth2/authorization/*`)가 API로 가려면 Caddy 경로를 열어야 한다(다음 이슈).
+
 ## 관리용 API
 
 API는 밖에 열려 있지 않다. 서버에 SSH로 들어가 컨테이너 안에서 부른다(토큰은 `api.env`의 `KORLEAGUER_ADMIN_TOKEN`).
