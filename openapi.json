@@ -61,6 +61,368 @@
         }
       }
     },
+    "/api/admin/members" : {
+      "get" : {
+        "tags" : [
+          "admin-members-controller"
+        ],
+        "operationId" : "list_1",
+        "parameters" : [
+          {
+            "name" : "provider",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ],
+              "enum" : [
+                "KAKAO",
+                "GOOGLE"
+              ]
+            }
+          },
+          {
+            "name" : "role",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ],
+              "enum" : [
+                "USER",
+                "ADMIN"
+              ]
+            }
+          },
+          {
+            "name" : "page",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "default" : 0
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminMembers"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "provider·role·page가 목록에 없는 값이다"
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/members/{id}" : {
+      "get" : {
+        "tags" : [
+          "admin-members-controller"
+        ],
+        "operationId" : "find_1",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminMembersDetail"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그 계정이 없다"
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [
+          "admin-members-controller"
+        ],
+        "operationId" : "withdraw_1",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "탈퇴시켰다"
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그 계정이 없다(not-found)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "자기 자신(self)이거나 관리자 계정(admin-target)이다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/members/{id}/role" : {
+      "put" : {
+        "tags" : [
+          "admin-members-controller"
+        ],
+        "operationId" : "changeRole",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminMembersRoleChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "바꿨다(이미 그 역할이었어도 같다)"
+          },
+          "400" : {
+            "description" : "role이 없거나 목록에 없는 값이다"
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그 계정이 없다(not-found)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "자기 자신 해제(self), 요청한 사람이 그사이 다른 관리자에게 해제됨(not-admin)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/members/{id}/sessions" : {
+      "delete" : {
+        "tags" : [
+          "admin-members-controller"
+        ],
+        "operationId" : "disconnect",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "모든 세션을 지웠다(세션이 없었어도 같다)"
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그 계정이 없다(not-found)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "자기 자신이다(self)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/home" : {
       "get" : {
         "tags" : [
@@ -1413,6 +1775,169 @@
         "required" : [
           "expected",
           "missing"
+        ]
+      },
+      "AdminMembers" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminMembersMember"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [
+          "members",
+          "page",
+          "totalPages",
+          "total"
+        ]
+      },
+      "AdminMembersDetail" : {
+        "type" : "object",
+        "properties" : {
+          "member" : {
+            "$ref" : "#/components/schemas/AdminMembersMember"
+          },
+          "players" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminMembersPlayerName"
+            }
+          },
+          "sessions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminMembersLoginSession"
+            }
+          },
+          "self" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "member",
+          "players",
+          "sessions",
+          "self"
+        ]
+      },
+      "AdminMembersLoginSession" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastAccessAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [
+          "createdAt",
+          "lastAccessAt",
+          "expiresAt"
+        ]
+      },
+      "AdminMembersMember" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "provider" : {
+            "type" : "string",
+            "enum" : [
+              "KAKAO",
+              "GOOGLE"
+            ]
+          },
+          "subjectHint" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [
+              "USER",
+              "ADMIN"
+            ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastLoginAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "playerCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sessionCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "id",
+          "provider",
+          "subjectHint",
+          "role",
+          "createdAt",
+          "lastLoginAt",
+          "playerCount",
+          "sessionCount"
+        ]
+      },
+      "AdminMembersPlayerName" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "name"
+        ]
+      },
+      "AdminMembersRoleChange" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [
+              "USER",
+              "ADMIN"
+            ]
+          }
+        },
+        "required" : [
+          "role"
         ]
       },
       "AppLoginControllerAppCodeBody" : {
