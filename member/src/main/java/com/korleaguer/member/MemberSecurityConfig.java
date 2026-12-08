@@ -22,6 +22,9 @@ import org.springframework.session.web.http.DefaultCookieSerializer;
  *   <li>로그인: {@code /oauth2/authorization/kakao} → 공급자 → {@code /login/oauth2/code/kakao}. 공급자 키가 없으면 이 두 주소가 없다.</li>
  *   <li>로그아웃: {@code POST /api/me/logout} → 204. 세션을 지운다.</li>
  *   <li>탈퇴: {@code DELETE /api/me} → 204. 계정과 그 계정의 모든 세션을 지운다({@link AccountWithdrawal}).</li>
+ *   <li>앱 로그인(이슈 #524): 시작 주소에 {@code ?app=1}을 붙이면({@link AppLoginStart}) 끝날 때 홈 대신
+ *       {@code korleaguer://auth?code=…}로 보내고(실패면 {@code ?error=login_failed}), 웹 서버가 {@code POST /api/login/app-code}로
+ *       그 코드를 세션으로 바꾼다({@link AppLoginController}).</li>
  * </ul>
  * 바깥(Caddy)에는 로그인 두 주소만 열고, 나머지는 지금처럼 웹 서버만 부른다. 그래서 다른 사이트가 사용자의 브라우저로
  * 이 API에 요청을 보낼 길이 없어 CSRF 토큰을 쓰지 않는다. 로그인 두 주소는 공급자 표준의 state·nonce 값이 같은 공격을 막는다.
@@ -73,13 +76,17 @@ class MemberSecurityConfig {
                         .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/me/logout"))
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)));
         if (!clients.registrations().isEmpty()) {
+            InMemoryClientRegistrationRepository registrations = new InMemoryClientRegistrationRepository(clients.registrations());
             http.oauth2Login(login -> login
-                    .clientRegistrationRepository(new InMemoryClientRegistrationRepository(clients.registrations()))
+                    .clientRegistrationRepository(registrations)
+                    .authorizationEndpoint(start -> start.authorizationRequestResolver(new AppLoginStart(registrations)))
                     .authorizedClientRepository(new NoAuthorizedClients())
                     .successHandler(loginSuccess)
-                    // 실패 예외를 세션에 넣지 않고 안내 주소로만 보낸다. 기본 처리기는 예외를 세션에 넣어 DB 세션에 직렬화한다
-                    .failureHandler((request, response, failure) ->
-                            response.sendRedirect(properties.pageUrl("/?login=failed"))));
+                    // 실패 예외를 세션에 넣지 않고 안내 주소로만 보낸다. 기본 처리기는 예외를 세션에 넣어 DB 세션에 직렬화한다.
+                    // 앱이 시작한 로그인이면 앱 주소로 보내 시스템 로그인 창을 닫는다(취소해도 여기로 온다)
+                    .failureHandler((request, response, failure) -> response.sendRedirect(AppLoginStart.takeAppLogin(request)
+                            ? LoginSuccessHandler.APP_RETURN + "?error=login_failed"
+                            : properties.pageUrl("/?login=failed"))));
         }
         return http.build();
     }

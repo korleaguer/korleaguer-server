@@ -35,6 +35,18 @@ public class AccountSession implements SecurityContextRepository {
                 List.of(new SimpleGrantedAuthority("ROLE_MEMBER")));
     }
 
+    /**
+     * 이 요청의 세션에 계정 로그인을 적고 쓰지 않아도 90일 남게 한다. 공급자 로그인이 끝났을 때({@link LoginSuccessHandler})와
+     * 앱 로그인 코드를 바꿀 때({@link AppLoginController}) 부른다.
+     */
+    void logIn(long accountId, HttpServletRequest request, HttpServletResponse response) {
+        SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
+        context.setAuthentication(authenticated(accountId));
+        SecurityContextHolder.getContextHolderStrategy().setContext(context);
+        saveContext(context, request, response);
+        request.getSession().setMaxInactiveInterval((int) LoginSuccessHandler.LOGGED_IN.toSeconds());
+    }
+
     @Override
     public DeferredSecurityContext loadDeferredContext(HttpServletRequest request) {
         return new DeferredSecurityContext() {
