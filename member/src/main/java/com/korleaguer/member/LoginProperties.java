@@ -12,10 +12,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                여기서 만든다. API는 Caddy 뒤 안쪽 주소로 요청을 받아, 요청에서 주소를 만들면 안쪽 주소가 된다.
  *                비우면(로컬·테스트) 요청 주소를 쓴다
  * @param secureCookie 세션 쿠키를 https로만 보내나. 운영은 true, http로 도는 로컬 개발만 false
+ * @param kakaoAdminKey 카카오 앱의 어드민 키. 탈퇴한 사람의 카카오 앱 연결을 끊는 데만 쓴다(이슈 #522). 비우면 연결을 끊지 않는다
  */
 @ConfigurationProperties("korleaguer.login")
 public record LoginProperties(@Nullable String baseUrl, @DefaultValue Client kakao, @DefaultValue Client google,
-                              @DefaultValue("true") boolean secureCookie) {
+                              @DefaultValue("true") boolean secureCookie, @Nullable String kakaoAdminKey) {
 
     /** 공급자 콘솔에서 받은 앱 키와 비밀 값. 비밀 값은 서버 환경 변수로만 넣는다 */
     public record Client(@Nullable String clientId, @Nullable String clientSecret) {
