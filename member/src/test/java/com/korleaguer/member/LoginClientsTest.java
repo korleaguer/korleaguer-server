@@ -17,7 +17,7 @@ class LoginClientsTest {
     private static final LoginProperties.Client NONE = new LoginProperties.Client(null, null);
 
     private static LoginProperties properties(String baseUrl, LoginProperties.Client kakao, LoginProperties.Client google) {
-        return new LoginProperties(baseUrl, kakao, google, true);
+        return new LoginProperties(baseUrl, kakao, google, true, null);
     }
 
     @Test

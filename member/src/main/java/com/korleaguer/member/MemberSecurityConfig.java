@@ -21,6 +21,7 @@ import org.springframework.session.web.http.DefaultCookieSerializer;
  *       로그인 없이 열려 있다(관리용 /admin/**은 지금처럼 관리 토큰이 막는다).</li>
  *   <li>로그인: {@code /oauth2/authorization/kakao} → 공급자 → {@code /login/oauth2/code/kakao}. 공급자 키가 없으면 이 두 주소가 없다.</li>
  *   <li>로그아웃: {@code POST /api/me/logout} → 204. 세션을 지운다.</li>
+ *   <li>탈퇴: {@code DELETE /api/me} → 204. 계정과 그 계정의 모든 세션을 지운다({@link AccountWithdrawal}).</li>
  * </ul>
  * 바깥(Caddy)에는 로그인 두 주소만 열고, 나머지는 지금처럼 웹 서버만 부른다. 그래서 다른 사이트가 사용자의 브라우저로
  * 이 API에 요청을 보낼 길이 없어 CSRF 토큰을 쓰지 않는다. 로그인 두 주소는 공급자 표준의 state·nonce 값이 같은 공격을 막는다.
