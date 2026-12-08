@@ -92,7 +92,7 @@ class NewsTaggerTest {
     }
 
     private NewsTagger tagger(FakeTagger fake) {
-        return new NewsTagger(articles, destinations, fake, POSTINGS, DataMode.MLB, new MutableClock(NOW), transactions);
+        return new NewsTagger(articles, destinations, fake, POSTINGS, DataMode.MLB, new MutableClock(NOW), transactions, new NewsWriteLock());
     }
 
     @Test
@@ -288,9 +288,9 @@ class NewsTaggerTest {
 
         // when // then
         assertThat(new NewsTagger(articles, destinations, fake, POSTINGS, DataMode.SAMPLE, new MutableClock(NOW),
-                transactions).tag()).isZero();
+                transactions, new NewsWriteLock()).tag()).isZero();
         assertThat(new NewsTagger(articles, destinations, DestinationTagger.OFF, POSTINGS, DataMode.MLB,
-                new MutableClock(NOW), transactions).tag()).isZero();
+                new MutableClock(NOW), transactions, new NewsWriteLock()).tag()).isZero();
         assertThat(fake.asked).isEmpty();
     }
 
@@ -338,7 +338,7 @@ class NewsTaggerTest {
         Postings none = new Postings(new PostingProperties(List.of(), List.of()));
 
         // when
-        new NewsTagger(articles, destinations, fake, none, DataMode.MLB, new MutableClock(NOW), transactions).tag();
+        new NewsTagger(articles, destinations, fake, none, DataMode.MLB, new MutableClock(NOW), transactions, new NewsWriteLock()).tag();
 
         // then
         assertThat(fake.kinds).containsExactly(Kind.MLB);

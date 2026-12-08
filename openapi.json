@@ -5,6 +5,650 @@
     "version" : "1"
   },
   "paths" : {
+    "/api/admin/content/articles" : {
+      "get" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "articles",
+        "parameters" : [
+          {
+            "name" : "subject",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "publisher",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "givenUp",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean",
+              "default" : false
+            }
+          },
+          {
+            "name" : "hidden",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean",
+              "default" : false
+            }
+          },
+          {
+            "name" : "before",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentArticles"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/articles/{id}/hide" : {
+      "post" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "hide",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentArticle"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그런 기사가 없다"
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/articles/{id}/resummarize" : {
+      "post" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "resummarize",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentResummary"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그런 기사가 없다"
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/articles/{id}/unhide" : {
+      "post" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "unhide",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentArticle"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그런 기사가 없다"
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/blocked-hosts" : {
+      "get" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "blockedHosts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentBlockedHosts"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "block",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminContentBlockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentBlockedHosts"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "사이트 이름이나 기간이 맞지 않다"
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/blocked-hosts/{host}" : {
+      "delete" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "unblock",
+        "parameters" : [
+          {
+            "name" : "host",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentBlockedHosts"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "막은 사이트 목록에 없다"
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/destinations/{id}" : {
+      "delete" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "deleteDestination",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentArticle"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그런 거론 구단 줄이 없다"
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/highlight-titles" : {
+      "get" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "highlightTitles",
+        "parameters" : [
+          {
+            "name" : "q",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "before",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentHighlightTitles"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "검색어가 너무 길다"
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/content/highlight-titles/{id}" : {
+      "put" : {
+        "tags" : [
+          "admin-content-controller"
+        ],
+        "operationId" : "correctTitle",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminContentTitleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminContentTitle"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "번역이 비었거나 100자를 넘는다"
+          },
+          "401" : {
+            "description" : "로그인하지 않았다"
+          },
+          "403" : {
+            "description" : "관리자가 아니다"
+          },
+          "404" : {
+            "description" : "그런 번역이 없다"
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/dashboard" : {
       "get" : {
         "tags" : [
@@ -1189,6 +1833,330 @@
   },
   "components" : {
     "schemas" : {
+      "AdminContentArticle" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "publisher" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fetchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "summary" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "summaryModel" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "enrichedAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time"
+          },
+          "enrichAttempts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "summaryGivenUp" : {
+            "type" : "boolean"
+          },
+          "offTopic" : {
+            "type" : [
+              "boolean",
+              "null"
+            ]
+          },
+          "moveKind" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "enum" : [
+              "TRADE_RUMOR",
+              "FA_RUMOR",
+              "SIGNED",
+              "TEAM_ADDITION",
+              null
+            ]
+          },
+          "hiddenAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time"
+          },
+          "activePublisher" : {
+            "type" : "boolean"
+          },
+          "destinations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminContentDestination"
+            }
+          }
+        },
+        "required" : [
+          "id",
+          "subject",
+          "title",
+          "titleKo",
+          "publisher",
+          "url",
+          "publishedAt",
+          "fetchedAt",
+          "summary",
+          "summaryModel",
+          "enrichedAt",
+          "enrichAttempts",
+          "summaryGivenUp",
+          "offTopic",
+          "moveKind",
+          "hiddenAt",
+          "activePublisher",
+          "destinations"
+        ]
+      },
+      "AdminContentArticles" : {
+        "type" : "object",
+        "properties" : {
+          "articles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminContentArticle"
+            }
+          },
+          "next" : {
+            "type" : [
+              "integer",
+              "null"
+            ],
+            "format" : "int64"
+          },
+          "subjects" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "publishers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [
+          "articles",
+          "next",
+          "subjects",
+          "publishers"
+        ]
+      },
+      "AdminContentBlockRequest" : {
+        "type" : "object",
+        "properties" : {
+          "host" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "host",
+          "days"
+        ]
+      },
+      "AdminContentBlockedHost" : {
+        "type" : "object",
+        "properties" : {
+          "host" : {
+            "type" : "string"
+          },
+          "blockedUntil" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "host",
+          "blockedUntil",
+          "active"
+        ]
+      },
+      "AdminContentBlockedHosts" : {
+        "type" : "object",
+        "properties" : {
+          "hosts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminContentBlockedHost"
+            }
+          }
+        },
+        "required" : [
+          "hosts"
+        ]
+      },
+      "AdminContentDestination" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "team" : {
+            "type" : "string"
+          },
+          "stance" : {
+            "type" : "string",
+            "enum" : [
+              "LINKED",
+              "DOUBTED"
+            ]
+          }
+        },
+        "required" : [
+          "id",
+          "team",
+          "stance"
+        ]
+      },
+      "AdminContentHighlightTitles" : {
+        "type" : "object",
+        "properties" : {
+          "titles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminContentTitle"
+            }
+          },
+          "next" : {
+            "type" : [
+              "integer",
+              "null"
+            ],
+            "format" : "int64"
+          }
+        },
+        "required" : [
+          "titles",
+          "next"
+        ]
+      },
+      "AdminContentResummary" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string",
+            "enum" : [
+              "DONE",
+              "FAILED",
+              "WAIT",
+              "SKIP",
+              "OFF"
+            ]
+          },
+          "reason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "article" : {
+            "$ref" : "#/components/schemas/AdminContentArticle"
+          }
+        },
+        "required" : [
+          "outcome",
+          "reason",
+          "article"
+        ]
+      },
+      "AdminContentTitle" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleEn" : {
+            "type" : "string"
+          },
+          "titleKo" : {
+            "type" : "string"
+          },
+          "promptVersion" : {
+            "type" : "string"
+          },
+          "corrected" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [
+          "id",
+          "titleEn",
+          "titleKo",
+          "promptVersion",
+          "corrected",
+          "createdAt"
+        ]
+      },
+      "AdminContentTitleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "titleKo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "titleKo"
+        ]
+      },
       "AdminDashboard" : {
         "type" : "object",
         "properties" : {
