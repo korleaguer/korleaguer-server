@@ -78,6 +78,11 @@ public class Account {
         this.role = Role.ADMIN;
     }
 
+    /** 관리자에서 일반 회원으로 되돌린다(이슈 #528). 자기 자신을 막는 것은 부르는 쪽(member.MemberAdministration)이 한다 */
+    public void revokeAdmin() {
+        this.role = Role.USER;
+    }
+
     /** 관리자 주소에 들어올 수 있나 */
     public boolean isAdmin() {
         return role == Role.ADMIN;
