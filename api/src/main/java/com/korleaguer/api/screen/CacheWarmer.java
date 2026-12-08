@@ -68,6 +68,7 @@ public class CacheWarmer {
     private final MyPlayersService myPlayers;
     private final RecordsService records;
     private final PlayerTimelineService timelines;
+    private final VideosService videos;
     private final CurrentSeason currentSeason;
     private final ResponseCaches responseCaches;
     private final Postings postings;
@@ -82,13 +83,15 @@ public class CacheWarmer {
     private String seenPostingKey;
 
     public CacheWarmer(BaseballQueryService queryService, MyPlayersService myPlayers, RecordsService records,
-                       PlayerTimelineService timelines, CurrentSeason currentSeason, ResponseCaches responseCaches,
+                       PlayerTimelineService timelines, VideosService videos, CurrentSeason currentSeason,
+                       ResponseCaches responseCaches,
                        Postings postings, @Qualifier("ingestExecutor") ExecutorService executor, Clock clock,
                        KorleaguerProperties properties) {
         this.queryService = queryService;
         this.myPlayers = myPlayers;
         this.records = records;
         this.timelines = timelines;
+        this.videos = videos;
         this.currentSeason = currentSeason;
         this.responseCaches = responseCaches;
         this.postings = postings;
@@ -237,6 +240,14 @@ public class CacheWarmer {
             filled++;
         } catch (RuntimeException e) {
             log.warn("cache warm: player timeline failed", e);
+        }
+
+        // 영상 메뉴 목록(이슈 #516)
+        try {
+            videos.find();
+            filled++;
+        } catch (RuntimeException e) {
+            log.warn("cache warm: videos failed", e);
         }
 
         log.info("cache warm: {} responses ready in {} ms", filled, (System.nanoTime() - started) / 1_000_000);

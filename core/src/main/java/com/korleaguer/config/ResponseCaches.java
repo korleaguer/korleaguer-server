@@ -10,10 +10,11 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 화면용 응답 캐시(홈·선수·내 선수·내 선수 카드·한국인 역대 기록·이동 연표·같은 경기·비교)를 지우는 곳. 데이터가 실제로 바뀌었을 때만, 바뀐 것이 나오는 캐시만 지운다.
+ * 화면용 응답 캐시(홈·선수·내 선수·내 선수 카드·한국인 역대 기록·이동 연표·같은 경기·비교·영상)를 지우는 곳. 데이터가 실제로 바뀌었을 때만, 바뀐 것이 나오는 캐시만 지운다.
  * <ul>
  *   <li>clearIfDataChanged: 지난번 확인 뒤 DB에 쓴 것(DataChanges)이 있으면 지운다. 모든 응답에 나오는 데이터면 모두,
- *       기사 표(homeVersion)뿐이면 기사가 나오는 홈·선수 페이지만(NEWS). 수집이 끝날 때(IngestRunner)와
+ *       기사 표(homeVersion)면 기사가 나오는 홈·선수 페이지(NEWS), 경기 상세·하이라이트 제목(videosVersion)이면 영상 목록(VIDEOS)만.
+ *       수집이 끝날 때(IngestRunner)와
  *       12분마다(CacheWarmer, 기사처럼 수집 밖에서 쓴 것) 부른다.</li>
  *   <li>clearAll·clearHome: 그냥 지운다. 시각으로 바뀌는 값(날짜는 모두, 포스팅 상태는 홈만)이 바뀌었을 때 부른다.</li>
  * </ul>
@@ -38,18 +39,23 @@ public class ResponseCaches {
     public static final String SAME_GAMES_CACHE = "sameGames";
     /** 두 선수 비교용 타자 시즌 성적 묶음(GET /api/players/{id}/compare, 이슈 #221). 선수마다 따로 둔다 */
     public static final String COMPARE_CACHE = "compare";
+    /** 영상(쇼츠) 메뉴의 하이라이트 목록(GET /api/videos, 이슈 #516). 응답이 하나뿐이다 */
+    public static final String VIDEOS_CACHE = "videos";
 
     public static final List<String> ALL = List.of(HOME_CACHE, PLAYER_CACHE, MY_CACHE, CARD_CACHE, RECORDS_CACHE,
-            TIMELINE_CACHE, SAME_GAMES_CACHE, COMPARE_CACHE);
+            TIMELINE_CACHE, SAME_GAMES_CACHE, COMPARE_CACHE, VIDEOS_CACHE);
     public static final List<String> HOME = List.of(HOME_CACHE);
     /** 기사가 나오는 응답: 홈(포스팅·성적표 기사)과 선수 페이지(그 선수 기사, 이슈 #133) */
     public static final List<String> NEWS = List.of(HOME_CACHE, PLAYER_CACHE);
+    /** 경기 상세·하이라이트 제목이 나오는 응답: 영상 메뉴 목록(이슈 #516) */
+    public static final List<String> VIDEOS = List.of(VIDEOS_CACHE);
 
     private final CacheManager cacheManager;
     private final ApplicationEventPublisher events;
-    /** 마지막으로 지웠을 때(또는 확인했을 때)의 DataChanges.version()·homeVersion() */
+    /** 마지막으로 지웠을 때(또는 확인했을 때)의 DataChanges.version()·homeVersion()·videosVersion() */
     private long seenVersion = DataChanges.version();
     private long seenHomeVersion = DataChanges.homeVersion();
+    private long seenVideosVersion = DataChanges.videosVersion();
 
     public ResponseCaches(CacheManager cacheManager, ApplicationEventPublisher events) {
         this.cacheManager = cacheManager;
@@ -60,16 +66,23 @@ public class ResponseCaches {
     public boolean clearIfDataChanged(String reason) {
         boolean all;
         boolean home;
+        boolean videos;
         synchronized (this) {
             all = DataChanges.version() != seenVersion;
             home = DataChanges.homeVersion() != seenHomeVersion;
+            videos = DataChanges.videosVersion() != seenVideosVersion;
         }
         if (all) {
             clearAll(reason);
-        } else if (home) {
+            return true;
+        }
+        if (home) {
             clearNews(reason + "(기사)");
         }
-        return all || home;
+        if (videos) {
+            clearVideos(reason + "(영상)");
+        }
+        return home || videos;
     }
 
     /** 캐시를 모두 지우고 알린다 */
@@ -77,6 +90,7 @@ public class ResponseCaches {
         synchronized (this) {
             seenVersion = DataChanges.version();
             seenHomeVersion = DataChanges.homeVersion();
+            seenVideosVersion = DataChanges.videosVersion();
         }
         clear(ALL, reason);
     }
@@ -95,6 +109,14 @@ public class ResponseCaches {
             seenHomeVersion = DataChanges.homeVersion();
         }
         clear(NEWS, reason);
+    }
+
+    /** 영상 목록 캐시만 지우고 알린다 */
+    private void clearVideos(String reason) {
+        synchronized (this) {
+            seenVideosVersion = DataChanges.videosVersion();
+        }
+        clear(VIDEOS, reason);
     }
 
     /**

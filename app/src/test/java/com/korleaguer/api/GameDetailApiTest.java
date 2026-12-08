@@ -6,6 +6,7 @@ import com.korleaguer.client.MlbClient;
 import com.korleaguer.client.MlbGameContent;
 import com.korleaguer.client.MlbPlayByPlay;
 import com.korleaguer.client.SampleMlbClient;
+import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.domain.HighlightTitle;
 import com.korleaguer.domain.HighlightTitleRepository;
 import com.korleaguer.domain.PlayerGameDetail;
@@ -76,6 +77,9 @@ class GameDetailApiTest {
 
     @Autowired
     private HighlightTitleRepository highlightTitles;
+
+    @Autowired
+    private ResponseCaches responseCaches;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -253,6 +257,67 @@ class GameDetailApiTest {
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/players/1/games/1001/clips/not-a-play")).andExpect(status().isNotFound());
         assertThat(fakes.savantAsked).containsExactly(playId);
+    }
+
+    @Test
+    @DisplayName("영상 메뉴는 받아 둔 하이라이트를 최신 경기부터 경기 한 줄과 함께 보여 주고 MLB에 묻지 않는다")
+    void videosListSavedHighlightsNewestFirstWithTheGameLine() throws Exception {
+        // given
+        responseCaches.clearQuietly(ResponseCaches.VIDEOS);
+        int before = fakes.mlbCalls();
+
+        // when
+        String body = mockMvc.perform(get("/api/videos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.season").value(2026))
+                .andExpect(jsonPath("$.videos[0].game.playerId").value(1))
+                .andExpect(jsonPath("$.videos[0].game.summary").isNotEmpty())
+                .andExpect(jsonPath("$.videos[0].highlight.title").value("Jung Hoo Lee's solo home run (10)"))
+                .andExpect(jsonPath("$.videos[0].highlight.durationSec").value(30))
+                .andReturn().getResponse().getContentAsString();
+
+        // then
+        JsonNode videos = json.readTree(body).path("videos");
+        List<String> starts = new ArrayList<>();
+        List<Long> gameIds = new ArrayList<>();
+        for (JsonNode video : videos) {
+            starts.add(video.at("/game/startTimeKst").asString());
+            gameIds.add(video.at("/game/gameId").asLong());
+        }
+        // 가짜 MLB는 모든 경기에 이정후 하이라이트 하나를 준다. 받아 둔 메이저 경기마다 한 개씩, 받지 못한 경기는 없다
+        long savedWithHighlights = details.findAll().stream()
+                .filter(d -> d.getPlayerId() == 1 && d.getPayload() != null
+                        && d.getPayload().contains("\"mp4Url\"") && gameIds.contains(d.getGamePk()))
+                .count();
+        assertThat(videos.size()).isGreaterThan(1).isEqualTo((int) savedWithHighlights);
+        assertThat(gameIds).doesNotContain(BROKEN_GAME);
+        assertThat(starts).isSortedAccordingTo(Collections.reverseOrder());
+        assertThat(fakes.mlbCalls()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("한국어 제목이 나중에 저장되면 수집 뒤 캐시를 비울 때 영상 메뉴에도 붙는다")
+    void videosPickUpAKoreanTitleSavedLaterOnceCachesAreCleared() throws Exception {
+        // given
+        responseCaches.clearQuietly(ResponseCaches.VIDEOS);
+        mockMvc.perform(get("/api/videos"))
+                .andExpect(jsonPath("$.videos[0].highlight.titleKo").doesNotExist());
+        HighlightTitle row = new HighlightTitle("Jung Hoo Lee's solo home run (10)");
+        row.translated("솔로 홈런 (시즌 10호)", "test/t1", Instant.parse("2026-11-01T11:00:00Z"));
+        highlightTitles.save(row);
+        try {
+            // when
+            // 수집이 끝나면 부르는 것과 같다. 제목 표만 바뀌었으므로 영상 목록 캐시만 비운다
+            boolean cleared = responseCaches.clearIfDataChanged("테스트: 하이라이트 제목 번역");
+
+            // then
+            assertThat(cleared).isTrue();
+            mockMvc.perform(get("/api/videos"))
+                    .andExpect(jsonPath("$.videos[0].highlight.titleKo").value("솔로 홈런 (시즌 10호)"));
+        } finally {
+            highlightTitles.delete(row);
+            responseCaches.clearQuietly(ResponseCaches.VIDEOS);
+        }
     }
 
     @Test
