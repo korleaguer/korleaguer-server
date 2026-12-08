@@ -1,4 +1,5 @@
-// batch 모듈(Java 패키지 com.korleaguer.ingest): 수집. 밖에서 받아 바꾸고 저장하는 작업과 그 스케줄, 관리용 수집 엔드포인트.
+// batch 모듈(Java 패키지 com.korleaguer.ingest): 수집. 밖에서 받아 바꾸고 저장하는 작업과 그 스케줄, 관리용 수집 엔드포인트,
+// 관리자 콘텐츠 관리 API(/api/admin/content/**, 요약 코드를 다시 부른다).
 // core와 client만 안다. api를 모른다(ARCHITECTURE.md §3). 실행 파일은 만들지 않고 라이브러리 jar만 만든다.
 plugins {
 	id 'java-library'
@@ -30,6 +31,9 @@ dependencies {
 	// 관리용 수집 엔드포인트(/admin/**, 토큰 검사)와 그 입력 검사
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	// 관리자 콘텐츠 API 응답에서 정해진 값만 오는 글자 필드에 값 목록을 적는 표시(@Schema). 응답 모양 명세(openapi.json)가 읽는다.
+	// 컴파일 때만 쓰고 운영 실행 파일에는 넣지 않는다
+	compileOnly 'io.swagger.core.v3:swagger-annotations-jakarta:2.2.56'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

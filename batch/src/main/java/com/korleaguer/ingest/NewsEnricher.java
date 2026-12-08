@@ -21,11 +21,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 /**
@@ -41,6 +42,8 @@ import java.util.stream.Collectors;
  *   <li>기사 탓이 아닌 실패(사이트가 쉬는 중·429·503·연결 실패, 요약 서비스 장애·키 문제)는 세지 않는다. 요약은 이번 차례를
  *       멈추고(다음 차례에 다시), 페이지 읽기는 그 기사만 건너뛴다. 그 기사만 403·5xx를 주면 기사 탓으로 센다.</li>
  *   <li>샘플 모드에서는 아무것도 받지 않는다.</li>
+ *   <li>관리자가 한 건을 골라 다시 요약하거나(resummarize), 기사 페이지를 막은 사이트를 더하고 뺄 수 있다(blockHost·unblockHost,
+ *       이슈 #530). 막은 사이트는 메모리와 DB를 함께 바꾼다.</li>
  * </ul>
  */
 @Component
@@ -68,10 +71,14 @@ public class NewsEnricher {
     private final Summarizer summarizer;
     private final DataMode dataMode;
     private final Clock clock;
-    // 기사 페이지를 막은 사이트(호스트)와 다시 읽어 볼 시각(DB news_blocked_host를 처음 쓸 때 읽어 둔다)
-    private final Map<String, Instant> pagesBlockedUntil = new HashMap<>();
+    // 기사 페이지를 막은 사이트(호스트)와 다시 읽어 볼 시각(DB news_blocked_host를 처음 쓸 때 읽어 둔다).
+    // 관리자가 요약 중에도 더하고 뺄 수 있게 따로 잠근다(blockedHostsLock)
+    private final Map<String, Instant> pagesBlockedUntil = new ConcurrentHashMap<>();
+    private final Object blockedHostsLock = new Object();
     private final NewsBlockedHostRepository blockedHosts;
-    private boolean blockedHostsLoaded;
+    private volatile boolean blockedHostsLoaded;
+    // 한 번에 하나만 요약한다(스케줄과 관리자가 같은 기사를 함께 저장하거나 같은 사이트를 겹쳐 부르지 않게)
+    private final ReentrantLock running = new ReentrantLock();
 
     public NewsEnricher(NewsProperties properties, PoliteFetcher fetcher, @Qualifier("aiFetcher") PoliteFetcher aiFetcher,
                         NewsArticleRepository articles, NewsBlockedHostRepository blockedHosts, Summarizer summarizer,
@@ -87,7 +94,7 @@ public class NewsEnricher {
     }
 
     /** 한 기사를 해 본 결과 */
-    private enum Outcome {
+    public enum Outcome {
         /** 요약을 붙였다 */
         DONE,
         /** 기사 탓으로 실패했다(시도로 센다) */
@@ -95,17 +102,86 @@ public class NewsEnricher {
         /** 요약 서비스 문제(기사 탓이 아니다). 세지 않고 이번 차례를 멈춘다 */
         WAIT,
         /** 그 사이트만 지금 받을 수 없다(쉬는 중·페이지를 막음). 세지 않고 다음 기사로 */
-        SKIP
+        SKIP,
+        /** 해 보지 않았다: 요약기가 꺼져 있거나, 요약하지 않는 언론사이거나, 지금 수집이 요약하는 중이다(관리자 다시 요약) */
+        OFF
+    }
+
+    /**
+     * 한 기사를 해 본 결과와 그 까닭(관리자 화면에 그대로 보인다). 요약이 붙었으면 reason은 null
+     */
+    public record Tried(Outcome outcome, String reason) {
+
+        static Tried done() {
+            return new Tried(Outcome.DONE, null);
+        }
     }
 
     /** 페이지를 읽어 채우거나 요약을 붙인 기사 수 */
-    public synchronized int enrich() {
+    public int enrich() {
         if (dataMode == DataMode.SAMPLE) {
             return 0;
         }
-        Instant now = clock.instant();
-        // 요약하며 앞부분·사진도 채우므로 요약을 먼저 하고, 남은 기사(요약기 꺼짐·실패)만 페이지를 따로 읽는다
-        return summarize(now) + readPages(now);
+        running.lock();
+        try {
+            Instant now = clock.instant();
+            // 요약하며 앞부분·사진도 채우므로 요약을 먼저 하고, 남은 기사(요약기 꺼짐·실패)만 페이지를 따로 읽는다
+            return summarize(now) + readPages(now);
+        } finally {
+            running.unlock();
+        }
+    }
+
+    /**
+     * 관리자가 고른 기사 하나를 지금 다시 요약한다(이슈 #530). 요약이 이미 있어도 새로 만든다. 스케줄과 같은 규칙으로 하고
+     * (robots.txt·요청 예절·막은 사이트), 기사 탓 실패는 스케줄처럼 시도로 센다. 스케줄이 요약하는 중이면 기다리지 않고
+     * OFF로 답한다(페이지 몇 개를 차례로 받느라 몇십 초 걸릴 수 있다).
+     */
+    public Tried resummarize(NewsArticle article) {
+        if (dataMode == DataMode.SAMPLE || !summarizer.enabled()) {
+            return new Tried(Outcome.OFF, "요약기가 꺼져 있습니다(샘플 모드이거나 AI 키가 없습니다)");
+        }
+        Set<String> aiPublishers = publishers(NewsProperties.Source::ai);
+        boolean ai = aiPublishers.contains(article.getPublisher());
+        if (!ai && !publishers(NewsProperties.Source::lead).contains(article.getPublisher())) {
+            return new Tried(Outcome.OFF, "지금 요약하지 않는 언론사입니다(news/sources.yml)");
+        }
+        if (!running.tryLock()) {
+            return new Tried(Outcome.OFF, "지금 수집이 기사를 요약하는 중입니다. 잠시 뒤 다시 해 주세요");
+        }
+        try {
+            Tried tried = enrich(article, ai ? aiFetcher : fetcher, clock.instant());
+            if (tried.outcome() == Outcome.DONE || tried.outcome() == Outcome.FAILED) {
+                articles.save(article);
+            }
+            return tried;
+        } finally {
+            running.unlock();
+        }
+    }
+
+    /** 관리자가 이 사이트의 기사 페이지를 until까지 읽지 않게 한다(이슈 #530). 이미 있으면 시각을 바꾼다 */
+    public void blockHost(String host, Instant until) {
+        synchronized (blockedHostsLock) {
+            loadBlockedHosts();
+            blockedHosts.save(new NewsBlockedHost(host, until));
+            pagesBlockedUntil.put(host, until);
+        }
+        log.info("news: an admin blocked article pages of {} until {}", host, until);
+    }
+
+    /** 관리자가 막은 사이트에서 뺀다(이슈 #530). 다음 차례부터 그 사이트의 기사 페이지를 다시 읽는다. 목록에 있었으면 true */
+    public boolean unblockHost(String host) {
+        synchronized (blockedHostsLock) {
+            loadBlockedHosts();
+            boolean existed = blockedHosts.existsById(host);
+            blockedHosts.deleteById(host);
+            pagesBlockedUntil.remove(host);
+            if (existed) {
+                log.info("news: an admin unblocked article pages of {}", host);
+            }
+            return existed;
+        }
     }
 
     /** 앞부분만 쓰는 출처의 기사 중 피드가 앞부분·사진을 주지 않은 것의 페이지를 읽는다. 채운 기사 수 */
@@ -173,15 +249,29 @@ public class NewsEnricher {
     }
 
     private boolean pageBlocked(String host, Instant now) {
+        return blockedUntil(host, now) != null;
+    }
+
+    /** 이 사이트의 기사 페이지를 지금 읽지 않는다면 다시 읽어 볼 시각, 읽어도 되면 null */
+    private Instant blockedUntil(String host, Instant now) {
         if (host == null) {
-            return false;
+            return null;
         }
-        if (!blockedHostsLoaded) {
-            blockedHosts.findAll().forEach(b -> pagesBlockedUntil.put(b.getHost(), b.getBlockedUntil()));
-            blockedHostsLoaded = true;
-        }
+        loadBlockedHosts();
         Instant until = pagesBlockedUntil.get(host);
-        return until != null && now.isBefore(until);
+        return until != null && now.isBefore(until) ? until : null;
+    }
+
+    private void loadBlockedHosts() {
+        if (blockedHostsLoaded) {
+            return;
+        }
+        synchronized (blockedHostsLock) {
+            if (!blockedHostsLoaded) {
+                blockedHosts.findAll().forEach(b -> pagesBlockedUntil.putIfAbsent(b.getHost(), b.getBlockedUntil()));
+                blockedHostsLoaded = true;
+            }
+        }
     }
 
     private void blockPages(String host, int status, Instant now) {
@@ -189,8 +279,10 @@ public class NewsEnricher {
             return;
         }
         Instant until = now.plus(PAGE_BLOCK);
-        pagesBlockedUntil.put(host, until);
-        blockedHosts.save(new NewsBlockedHost(host, until));
+        synchronized (blockedHostsLock) {
+            pagesBlockedUntil.put(host, until);
+            blockedHosts.save(new NewsBlockedHost(host, until));
+        }
         log.warn("news: {} refused an article page ({}); not reading its pages until {}", host, status, until);
     }
 
@@ -225,7 +317,7 @@ public class NewsEnricher {
             if (requested >= PER_RUN) {
                 break;
             }
-            Outcome outcome = enrich(article, aiPublishers.contains(article.getPublisher()) ? aiFetcher : fetcher, now);
+            Outcome outcome = enrich(article, aiPublishers.contains(article.getPublisher()) ? aiFetcher : fetcher, now).outcome();
             if (outcome == Outcome.SKIP) {
                 continue; // 그 사이트만 쉬거나 페이지를 막았다. 다른 언론사 기사를 요약한다
             }
@@ -249,25 +341,33 @@ public class NewsEnricher {
      *
      * @param pages 이 출처를 받을 수집기(AI 요약 출처는 aiFetcher, 앞부분 출처는 우리 이름으로 보는 fetcher)
      */
-    private Outcome enrich(NewsArticle article, PoliteFetcher pages, Instant now) {
+    private Tried enrich(NewsArticle article, PoliteFetcher pages, Instant now) {
         try {
             URI uri = URI.create(article.getUrl());
             String host = uri.getHost();
-            if (pageBlocked(host, now) || pages.paused(uri)) {
-                return Outcome.SKIP;
+            Instant blockedUntil = blockedUntil(host, now);
+            if (blockedUntil != null) {
+                return new Tried(Outcome.SKIP, "이 사이트는 기사 페이지를 막아 " + KoreanTime.kstDate(blockedUntil)
+                        + "까지 읽지 않습니다");
+            }
+            if (pages.paused(uri)) {
+                return new Tried(Outcome.SKIP, "사이트가 잠시 쉬라고 해서 지금은 읽지 않습니다");
             }
             PoliteFetcher.Page html = pages.getPage(uri);
             if (!html.ok()) {
                 int status = html.status();
                 if (status == 401 || status == 403 || status == 451) {
                     blockPages(host, status, now); // 페이지를 막은 사이트: 피드는 계속, 페이지만 쉰다
-                    return Outcome.SKIP;
+                    return new Tried(Outcome.SKIP, "사이트가 기사 페이지를 막았습니다(HTTP " + status + "). "
+                            + PAGE_BLOCK.toDays() + "일 동안 이 사이트의 페이지를 읽지 않습니다");
                 }
                 if (status == 429 || status == 503 || (status == 0 && pages.paused(uri))) {
-                    return Outcome.SKIP; // 사이트가 천천히 하라고 했거나 연결이 안 된다: 기사 탓이 아니다
+                    // 사이트가 천천히 하라고 했거나 연결이 안 된다: 기사 탓이 아니다
+                    return new Tried(Outcome.SKIP, "사이트가 지금 답하지 않습니다(HTTP " + status + ")");
                 }
                 article.enrichFailed(now); // 기사가 없어졌거나(404·410) robots.txt가 막았거나 이 기사만 5xx
-                return Outcome.FAILED;
+                return new Tried(Outcome.FAILED, "기사 페이지를 받지 못했습니다(HTTP " + status
+                        + ". 기사가 없어졌거나 robots.txt가 막았을 수 있습니다)");
             }
             ArticlePage page = ArticlePage.parse(html.body());
             article.pageRead(page.description(), page.imageUrl(), now);
@@ -276,14 +376,14 @@ public class NewsEnricher {
                 // 왜 못 찾았는지 다음에 고칠 수 있게 페이지 모양을 남긴다(기사 내용은 남기지 않는다, 이슈 #107)
                 log.warn("news: no article body found at {} ({})", article.getUrl(), ArticlePage.outline(html.body()));
                 article.enrichFailed(now);
-                return Outcome.FAILED;
+                return new Tried(Outcome.FAILED, "기사 본문을 찾지 못했습니다(" + page.text().length() + "자)");
             }
             // 기사 날짜(한국 날짜)를 함께 준다. 모델이 '올해'·'last February'를 학습 시점의 해로 잘못 옮기지 않게
             Optional<Summarizer.Summary> summary = summarizer.summarize(article.getSubject(), article.getTitle(),
                     KoreanTime.kstDate(article.getPublishedAt()), page.text());
             if (summary.isEmpty()) {
                 article.enrichFailed(now); // 거절·빈 답
-                return Outcome.FAILED;
+                return new Tried(Outcome.FAILED, "요약이 거절되었거나 빈 답이 왔습니다");
             }
             // 국내 기사는 언론사 제목을 그대로 둔다(AI 제목은 영어 기사에만). 사진은 pageRead가 채웠다
             // 다시 요약한 답에 제목 줄이 없으면 있던 한국어 제목을 지킨다(영어 기사)
@@ -295,16 +395,16 @@ public class NewsEnricher {
             // 요약 길이가 본문 분량을 따르는지 보려고 둘 다 남긴다(지시문 v2, 이슈 #103). 본문은 8000자에서 잘린다
             log.info("news: summarized {}: body {} chars -> summary {} chars in {} lines{}", article.getUrl(),
                     page.text().length(), text.length(), text.lines().count(), replaced);
-            return Outcome.DONE;
+            return Tried.done();
         } catch (Summarizer.Failure e) {
             log.warn("news: summary service failed for {}: {}", article.getUrl(), e.getMessage());
-            return Outcome.WAIT;
+            return new Tried(Outcome.WAIT, "요약 서비스가 답하지 못했습니다: " + e.getMessage());
         } catch (RuntimeException e) {
             // 요약 서비스의 실패는 위에서 잡았다. 여기 오는 것은 페이지나 답을 다루는 우리 코드의 실패라
             // 고칠 줄을 찾게 스택 트레이스를 남긴다
             log.warn("news: could not summarize {}", article.getUrl(), e);
             article.enrichFailed(now);
-            return Outcome.FAILED;
+            return new Tried(Outcome.FAILED, "처리 중 오류가 났습니다: " + e.getClass().getSimpleName());
         }
     }
 }

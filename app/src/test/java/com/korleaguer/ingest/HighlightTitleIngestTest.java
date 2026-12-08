@@ -185,6 +185,51 @@ class HighlightTitleIngestTest {
     }
 
     @Test
+    @DisplayName("관리자가 고친 번역은 규칙 판이 바뀌어도 다시 번역하지 않는다")
+    void aTitleCorrectedByAnAdminIsNotTranslatedAgain() {
+        // given
+        HighlightTitle corrected = new HighlightTitle(SOLO);
+        corrected.corrected("이정후 솔로 홈런(7호)", clock.instant());
+        realTitles.save(corrected);
+        saveDetail(lee, SOLO, CATCH);
+
+        // when // then
+        assertThat(ingest().translate(10)).isEqualTo("하이라이트 제목 번역 1개");
+
+        assertThat(translator.asked).containsExactly(CATCH);
+        assertThat(realTitles.findByTitleEn(SOLO)).hasValueSatisfying(row -> {
+            assertThat(row.getTitleKo()).isEqualTo("이정후 솔로 홈런(7호)");
+            assertThat(row.isCorrected()).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("번역을 기다리는 사이 관리자가 고친 제목은 옮긴 번역으로 덮어쓰지 않고 번역 수에도 넣지 않는다")
+    void aTitleCorrectedWhileWaitingKeepsTheCorrection() {
+        // given
+        saveDetail(lee, SOLO);
+        translator.unusable.add(SOLO);
+        HighlightTitleIngest ingest = ingest();
+        assertThat(ingest.translate(10)).isEmpty(); // 못 옮겨 대기 줄에서 쉬는 중
+        HighlightTitle corrected = new HighlightTitle(SOLO);
+        corrected.corrected("이정후 솔로 홈런(7호)", clock.instant());
+        realTitles.save(corrected);
+        translator.unusable.clear();
+        clock.advance(HighlightTitleIngest.RETRY_AFTER);
+
+        // when
+        String result = ingest.translate(10);
+
+        // then
+        assertThat(result).isEmpty();
+        assertThat(realTitles.findByTitleEn(SOLO)).hasValueSatisfying(row -> {
+            assertThat(row.getTitleKo()).isEqualTo("이정후 솔로 홈런(7호)");
+            assertThat(row.isCorrected()).isTrue();
+        });
+        assertThat(ingest.waitingCount()).isZero();
+    }
+
+    @Test
     @DisplayName("번역에 실패한 호출도 횟수 상한에 넣고 그 제목만 쉬었다가 다시 번역한다")
     void anUnusableAnswerRestsOnlyThatTitleUntilTheRetryTimeAndCountsTowardTheLimit() {
         // given

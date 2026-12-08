@@ -548,6 +548,125 @@ class NewsEnricherTest {
         assertThat(asked).isEmpty();
     }
 
+    @Test
+    @DisplayName("관리자가 고른 기사는 요약이 지금 판이어도 바로 다시 요약한다")
+    void anAdminCanRedoASummaryThatIsAlreadyUpToDate() {
+        // given
+        NewsArticle article = roh();
+        article.enriched(null, "옛 제목", "옛 요약", "test-model", NOV_11);
+        articles.save(article);
+        NewsEnricher enricher = enricher(summarizer("새 요약"));
+
+        // when
+        NewsEnricher.Tried tried = enricher.resummarize(stored(article));
+
+        // then
+        assertThat(tried.outcome()).isEqualTo(NewsEnricher.Outcome.DONE);
+        assertThat(tried.reason()).isNull();
+        assertThat(stored(article).getSummary()).isEqualTo("새 요약");
+        assertThat(asked).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("관리자가 고른 기사의 본문을 찾지 못하면 그 까닭을 돌려주고 실패 한 번으로 센다")
+    void aFailedAdminResummaryTellsWhyAndCountsAsAnAttempt() {
+        // given
+        NewsArticle article = articles.save(new NewsArticle("노시환", MLB + "/2026/11/empty.html", "e", "Roh Notes",
+                "MLB Trade Rumors", Instant.parse("2026-11-02T20:40:00Z"), NOV_11));
+        http.on(MLB + "/2026/11/empty.html", ok("<html>no article here</html>"));
+
+        // when
+        NewsEnricher.Tried tried = enricher(summarizer("요약")).resummarize(stored(article));
+
+        // then
+        assertThat(tried.outcome()).isEqualTo(NewsEnricher.Outcome.FAILED);
+        assertThat(tried.reason()).startsWith("기사 본문을 찾지 못했습니다");
+        assertThat(stored(article).getEnrichAttempts()).isEqualTo(1);
+        assertThat(asked).isEmpty();
+    }
+
+    @Test
+    @DisplayName("요약기가 꺼져 있거나 요약하지 않는 언론사면 관리자 다시 요약은 페이지를 받지 않고 까닭만 돌려준다")
+    void anAdminResummaryIsNotTriedWithoutASummarizerOrForAnUnknownPublisher() {
+        // given
+        NewsArticle article = roh();
+        NewsArticle elsewhere = articles.save(new NewsArticle("노시환", MLB + "/2026/11/other.html", "o", "Roh Elsewhere",
+                "뺀 언론사", NOV_11, NOV_11));
+
+        // when
+        NewsEnricher.Tried off = new NewsEnricher(properties("ai"), fetcher(), fetcher(), articles, blockedHosts,
+                Summarizer.OFF, DataMode.MLB, clock).resummarize(stored(article));
+        NewsEnricher.Tried unknown = enricher(summarizer("요약")).resummarize(stored(elsewhere));
+
+        // then
+        assertThat(off.outcome()).isEqualTo(NewsEnricher.Outcome.OFF);
+        assertThat(off.reason()).contains("요약기가 꺼져");
+        assertThat(unknown.outcome()).isEqualTo(NewsEnricher.Outcome.OFF);
+        assertThat(unknown.reason()).contains("요약하지 않는 언론사");
+        assertThat(http.urls()).isEmpty();
+        assertThat(stored(article).getEnrichAttempts()).isZero();
+    }
+
+    @Test
+    @DisplayName("관리자가 막은 사이트는 바로 다음 차례부터 읽지 않고, 막기를 풀면 다시 읽는다")
+    void anAdminBlockStopsPageReadsAtOnceAndUnblockingResumesThem() {
+        // given
+        NewsArticle article = roh();
+        NewsEnricher enricher = enricher(summarizer("요약"));
+        enricher.enrich(); // 막힌 사이트 목록을 메모리에 읽어 둔 뒤다
+        article = articles.save(new NewsArticle("노시환", MLB + "/2026/11/roh.html", "h2", "Roh Again",
+                "MLB Trade Rumors", Instant.parse("2026-11-02T20:40:00Z"), NOV_11));
+        int before = http.urls().size();
+
+        // when
+        enricher.blockHost("mlb.example.com", NOV_11.plus(java.time.Duration.ofDays(7)));
+        enricher.enrich();
+        List<String> whileBlocked = http.urls().subList(before, http.urls().size());
+        boolean existed = enricher.unblockHost("mlb.example.com");
+        enricher.enrich();
+
+        // then
+        assertThat(whileBlocked).isEmpty();
+        assertThat(existed).isTrue();
+        assertThat(blockedHosts.findById("mlb.example.com")).isEmpty();
+        assertThat(stored(article).getSummary()).isEqualTo("요약");
+        assertThat(enricher.unblockHost("mlb.example.com")).isFalse();
+    }
+
+    @Test
+    @DisplayName("관리자가 막은 사이트는 DB에 남아 서버가 다시 떠도 읽지 않는다")
+    void anAdminBlockIsSavedForTheNextServer() {
+        // given
+        roh();
+        enricher(summarizer("요약")).blockHost("mlb.example.com", NOV_11.plus(java.time.Duration.ofDays(7)));
+
+        // when
+        int done = enricher(summarizer("요약")).enrich();
+
+        // then
+        assertThat(done).isZero();
+        assertThat(blockedHosts.findById("mlb.example.com")).hasValueSatisfying(
+                h -> assertThat(h.getBlockedUntil()).isEqualTo(NOV_11.plus(java.time.Duration.ofDays(7))));
+        assertThat(http.urls()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("관리자가 숨긴 기사는 요약하지 않는다")
+    void hiddenArticlesAreNotSummarized() {
+        // given
+        NewsArticle article = roh();
+        article.hide(NOV_11);
+        articles.save(article);
+
+        // when
+        int done = enricher(summarizer("요약")).enrich();
+
+        // then
+        assertThat(done).isZero();
+        assertThat(stored(article).getSummary()).isNull();
+        assertThat(asked).isEmpty();
+    }
+
     /** 아직 요약이 없는 기사 하나(DB에 저장) */
     private NewsArticle roh() {
         return articles.save(new NewsArticle("노시환", MLB + "/2026/11/roh.html", "h",
