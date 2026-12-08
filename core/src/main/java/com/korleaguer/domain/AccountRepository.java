@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.Optional;
 
 public interface AccountRepository extends JpaRepository<Account, Long> {
@@ -15,4 +16,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(long id);
+
+    /** 그 공급자로 만든 계정 수(관리자 대시보드) */
+    long countByProvider(Account.Provider provider);
+
+    /** since 뒤(같은 시각 포함)에 만든 계정 수(관리자 대시보드의 최근 가입) */
+    long countByCreatedAtGreaterThanEqual(Instant since);
 }
