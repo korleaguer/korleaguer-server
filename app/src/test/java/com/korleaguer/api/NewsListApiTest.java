@@ -399,6 +399,23 @@ class NewsListApiTest {
     }
 
     @Test
+    @DisplayName("DFA·fans처럼 영어 낱말 속에 든 fa는 자주 나온 말 FA로 세지 않는다")
+    void latinTopicsCountWholeWordsOnly() throws Exception {
+        // given
+        // FA는 두 번뿐이다. 낱말 속 fa(DFA·Fans)까지 세면 세 번을 넘어 버튼에 오른다
+        save("김하성", "김하성 FA 시장 1위", "마이데일리", T0);
+        save("김하성", "김하성 FA 소식", "마이데일리", T0.minusSeconds(60));
+        save("김혜성", "다저스, 김혜성 DFA 처리할 수도", "마이데일리", T0.minusSeconds(120));
+        save("이정후", "Fans love Lee", "MLB Trade Rumors", T0.minusSeconds(180));
+
+        // when
+        JsonNode first = page(null, null, null);
+
+        // then
+        assertThat(first.get("topics")).extracting(t -> t.get("word").asString()).doesNotContain("FA");
+    }
+
+    @Test
     @DisplayName("한 구단의 두 이름이 함께 나와도 자주 나온 말 버튼은 하나만 나온다")
     void oneTeamTakesOneTopicEvenWithTwoNames() throws Exception {
         // given
