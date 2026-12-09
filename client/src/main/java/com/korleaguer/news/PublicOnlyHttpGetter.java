@@ -81,11 +81,13 @@ public class PublicOnlyHttpGetter implements HttpGetter {
         return false;
     }
 
-    /** InetAddress가 따로 알려 주지 않는 IPv4 대역: 0.0.0.0/8, 100.64.0.0/10(통신사 공유), 198.18.0.0/15(시험용), 240.0.0.0/4(예약·브로드캐스트) */
+    /**
+     * InetAddress가 따로 알려 주지 않는 IPv4 대역: 0.0.0.0/8, 100.64.0.0/10(통신사 공유), 240.0.0.0/4(예약·브로드캐스트).
+     * 시험용 198.18.0.0/15는 막지 않는다. 개발 PC의 프록시 도구가 바깥 사이트를 이 대역의 가짜 주소로 풀어 주는 일이 있다.
+     */
     private static boolean isInternalV4(int first, int second) {
         return first == 0
                 || (first == 100 && second >= 64 && second <= 127)
-                || (first == 198 && (second == 18 || second == 19))
                 || first >= 240;
     }
 }
