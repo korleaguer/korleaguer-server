@@ -31,7 +31,7 @@
 |---|---|---|---|
 | `core` | 엔티티, 리포지토리, DB 마이그레이션, 기본 야구 계산, 설정 값·상수, 응답 캐시 비우기 | 데이터 모양 | `domain`, `support`, `posting`, `config`, `photo`(사진 목록), `video`(공 영상 주소 문) |
 | `client` | 밖과 말하는 법(남의 서버를 부르는 코드): MLB 클라이언트, 기사 가져오기(robots·예절), Claude 요약, 사진 원본 받기 | 외부 API와 예절 | `client`(공 영상 주소 `SavantClips` 포함), `news`(가져오기·요약) |
-| `batch` | 수집: 받아서 바꾸고 저장하는 작업과 그 스케줄 | 무엇을 언제 받나 | `ingest`(사진 받기 `PhotoStore`, 기사 수집 `NewsCollector`·`NewsEnricher`·`NewsTagger`, 관리용 수집 엔드포인트 `AdminController` 포함) |
+| `batch` | 수집: 받아서 바꾸고 저장하는 작업과 그 스케줄 | 무엇을 언제 받나 | `ingest`(사진 받기 `PhotoStore`, 기사 수집 `NewsCollector`·`NewsEnricher`·`NewsTagger`, 스크립트용 관리 엔드포인트 `AdminController`, 관리자 화면용 수집·데이터 운영 API `AdminIngestController`(`/api/admin/ingest/**`, #529) 포함) |
 | `api` | 컨트롤러, 화면 조립, 화면용 계산 규칙, 응답 | 화면 요구 | `api`(주제 패키지 `web`·`screen`·`card`·`records`·`offseason`·`season`·`article`·`game`·`player`) |
 | `app` | 조립만(main, 실행 파일) | 배포 방식 | `ApiApplication`, `AppConfig`, 설정 파일(`application.properties`, `news/sources.yml`) |
 | `member` | 계정, 로그인, 내 선수 저장, 댓글·반응(앞으로), 알림(앞으로) | 정책과 보안 | `member`(카카오·구글 로그인, 로그인 세션, 로그인 상태 `/api/me` #514, 계정의 내 선수 `/api/me/players` #520, 탈퇴 `DELETE /api/me` #522, 앱 로그인 코드 `/api/login/app-code` #524, 관리자 권한·작업 기록·대시보드 `/api/admin/**` #526). 계정 표(`domain.Account`, 내 선수 목록·역할 포함), 앱 로그인 코드 표(`domain.AppLoginCode`), 작업 기록 표(`domain.AdminAudit`)는 `core` |

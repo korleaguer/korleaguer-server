@@ -53,6 +53,10 @@ public class MlbAsk {
         this.askedAt = at;
     }
 
+    public Long getId() {
+        return id;
+    }
+
     public Subject getSubject() {
         return subject;
     }
