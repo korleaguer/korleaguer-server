@@ -113,7 +113,9 @@ final class NewsTopics {
             if (skip.contains(word)) {
                 continue;
             }
-            int n = (int) texts.stream().filter(t -> mentions(t, word)).count();
+            String needle = word.toLowerCase(Locale.ROOT);
+            boolean latin = LATIN_WORD.matcher(word).matches();
+            int n = (int) texts.stream().filter(t -> contains(t, needle, latin)).count();
             if (n >= MIN_COUNT) {
                 counts.put(word, n);
             }
@@ -138,9 +140,15 @@ final class NewsTopics {
         if (text == null || word == null || word.isBlank()) {
             return false;
         }
-        String lower = text.toLowerCase(Locale.ROOT);
-        String needle = word.toLowerCase(Locale.ROOT);
-        if (!LATIN_WORD.matcher(word).matches()) {
+        return contains(text.toLowerCase(Locale.ROOT), word.toLowerCase(Locale.ROOT), LATIN_WORD.matcher(word).matches());
+    }
+
+    /**
+     * mentions의 본체: 소문자 글 lower에 소문자 말 needle이 있나(latin이면 낱말 단위로). count는 묶음 글을 한 번만 소문자로 바꿔
+     * 두고(text) 말 80여 개에 견주므로, 글과 말을 견줄 때마다 다시 바꾸지 않게 나눴다(이슈 #548). 소문자로 바꾼 글은 다시 바꿔도 같다
+     */
+    private static boolean contains(String lower, String needle, boolean latin) {
+        if (!latin) {
             return lower.contains(needle);
         }
         for (int at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + 1)) {

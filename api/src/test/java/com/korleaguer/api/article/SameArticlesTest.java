@@ -3,6 +3,8 @@ package com.korleaguer.api.article;
 import com.korleaguer.domain.NewsArticle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
@@ -48,6 +50,66 @@ class SameArticlesTest {
         // when // then
         assertThat(SameArticles.same(article(1, "노시환과 메츠 코치의 인연, 미국 현지서 화제", "연합뉴스", "2026-11-11T00:30:00Z", WIRE),
                 article(2, "메츠 새 코치와 노시환의 인연 화제", "스포츠신문", "2026-11-11T01:00:00Z", OWN))).isFalse();
+    }
+
+    @ParameterizedTest(name = "함께 쓴 글 {0}글자(조각 {0}-2개), 한쪽에만 있는 조각 {1}개면 같은 기사: {2}")
+    @CsvSource({"47, 55, false", "47, 54, true", "152, 184, false", "152, 183, true"})
+    @DisplayName("첫머리 3글자 조각이 겹친 비율이 0.45를 넘어야 같은 기사로 본다")
+    void leadOverlapMustBeAboveTheLimit(int sharedLetters, int own, boolean same) {
+        // given
+        // 글자가 모두 다른 글이라 3글자 조각 수는 글자 수 - 2다. 원문 뒤와 사본 앞(앞에 한 문장을 붙여 실은 사본)에 붙인 글자
+        // 수만큼 한쪽에만 있는 조각이 생긴다. 겹친 비율 = 함께 있는 조각 ÷ (함께 있는 조각 + own): 45÷100은 꼭 0.45,
+        // 45÷99는 0.4545, 150÷334는 0.4491, 150÷333은 0.4505
+        String shared = distinctHangul(1000, sharedLetters);
+        NewsArticle wire = article(1, "이정후 재계약 소식", "연합뉴스", "2026-11-11T00:30:00Z",
+                shared + distinctHangul(2000, own / 2));
+        NewsArticle copy = article(2, "이정후 새 계약", "노컷뉴스", "2026-11-11T01:00:00Z",
+                distinctHangul(0, own - own / 2) + shared);
+
+        // when // then
+        assertThat(SameArticles.same(wire, copy)).isEqualTo(same);
+    }
+
+    @Test
+    @DisplayName("첫머리에 같은 구절이 되풀이돼도 조각은 한 번씩만 센다")
+    void repeatedPassagesInALeadCountOnce() {
+        // given
+        // 원문은 47글자(조각 45개)를 세 번 되풀이했다. 되풀이를 한 번씩만 세면 원문 조각 47개(이음매 2개 포함), 사본 조각
+        // 85개 가운데 45개가 겹친다(45 ÷ 87 = 0.52). 되풀이를 모두 세면 0.25로 떨어져 다른 기사가 된다
+        String passage = distinctHangul(0, 47);
+        NewsArticle wire = article(1, "이정후 재계약 소식", "연합뉴스", "2026-11-11T00:30:00Z", passage + passage + passage);
+        NewsArticle copy = article(2, "이정후 새 계약", "노컷뉴스", "2026-11-11T01:00:00Z", passage + distinctHangul(100, 40));
+
+        // when // then
+        assertThat(SameArticles.same(wire, copy)).isTrue();
+    }
+
+    @Test
+    @DisplayName("첫머리가 아주 긴 같은 글도 같은 기사로 본다")
+    void veryLongIdenticalLeadsAreTheSameArticle() {
+        // given
+        // 조각이 2천 개쯤인 같은 글. 조각을 다 견주기 전에 겹칠 수 있는 최대치를 어림하는데(이슈 #548), 조각이 많아도 그 어림이
+        // 실제로 겹친 수보다 작아지지 않아야 같은 글을 놓치지 않는다
+        String lead = distinctHangul(0, 2000);
+        NewsArticle wire = article(1, "이정후 재계약 소식", "연합뉴스", "2026-11-11T00:30:00Z", lead);
+        NewsArticle copy = article(2, "이정후 새 계약", "노컷뉴스", "2026-11-11T01:00:00Z", lead);
+
+        // when // then
+        assertThat(SameArticles.same(wire, copy)).isTrue();
+    }
+
+    @Test
+    @DisplayName("이모지처럼 두 칸짜리 글자가 붙은 제목도 글자만 같으면 같은 기사로 본다")
+    void titlesWithEmojiAreComparedByLettersOnly() {
+        // when // then
+        assertThat(SameArticles.same(
+                article(1, "\uD83D\uDD25 이정후, 샌프란시스코와 재계약", "뉴시스", "2026-11-11T02:13:00Z", null),
+                article(2, "이정후, 샌프란시스코와 재계약 \uD83D\uDD25", "동아일보", "2026-11-11T02:25:00Z", null)))
+                .isTrue();
+        assertThat(SameArticles.same(
+                article(1, "\uD83D\uDD25 이정후, 샌프란시스코와 재계약", "뉴시스", "2026-11-11T02:13:00Z", null),
+                article(2, "\uD83D\uDD25 이정후, 샌프란시스코와 연장 계약", "동아일보", "2026-11-11T02:25:00Z", null)))
+                .isFalse();
     }
 
     @Test
@@ -139,6 +201,15 @@ class SameArticlesTest {
         // then
         assertThat(group.article().getId()).isEqualTo(2L);
         assertThat(group.alsoBy()).containsExactly("스포츠조선");
+    }
+
+    /** 서로 다른 한글 count글자('가'에서 from번째 글자부터 차례로) */
+    private static String distinctHangul(int from, int count) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            text.append((char) ('가' + from + i));
+        }
+        return text.toString();
     }
 
     private static NewsArticle summarized(NewsArticle article) {
