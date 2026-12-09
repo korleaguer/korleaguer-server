@@ -258,7 +258,7 @@ KORLEAGUER_LOGIN_KAKAO_ADMIN_KEY=...      # 카카오 앱 키의 어드민 키. 
 - 키만 넣고 비밀 값을 비우면 API가 뜨지 않는다(설정 실수를 바로 알게). 그러면 배포 스크립트가 옛 자리를 그대로 둔다.
 - 어드민 키가 없으면 탈퇴는 되지만 카카오 앱 연결이 남고 경고 로그(`withdraw: kakao admin key is not set`)가 남는다. 카카오 정책은 탈퇴 때 연결 끊기를 요구하므로 웹에 탈퇴 화면을 열기 전에 넣는다. 어드민 키는 모든 권한을 가진 키라 서버 밖(웹·앱)에 두지 않는다.
 - 공급자 콘솔의 돌아올 주소: `https://pigeon.ddns.net/login/oauth2/code/kakao`, `.../google`.
-- 바깥에서는 Caddy가 로그인 시작 주소(`/oauth2/authorization/*`)와 돌아올 주소(`/login/oauth2/code/*`)만 API로 보낸다(#518). 나머지 API 주소는 지금처럼 밖에 열지 않는다(웹만 안쪽 `caddy:8080`으로 부른다).
+- 바깥에서는 Caddy가 로그인 시작 주소(`/oauth2/authorization/*`)와 돌아올 주소(`/login/oauth2/code/*`)만 API로 보낸다(#518). 나머지 API 주소는 지금처럼 밖에 열지 않는다(웹만 안쪽 `caddy:8080`으로 부른다). 두 주소도 끝이 공급자 이름(영문 소문자) 하나인 모양만 보내고, `;`·`..`·퍼센트로 쓴 글자·겹친 빗금이 든 변형은 Caddy가 400으로 끊는다(#542).
 
 ## 관리자 지정
 
@@ -299,7 +299,7 @@ docker compose exec api sh -c 'curl -s -X POST -H "X-Admin-Token: $KORLEAGUER_AD
 
 Caddy가 밖에서 오는 요청(웹 페이지 요청)을 JSON 한 줄씩 `/srv/korleaguer/logs/access.log`(컨테이너 안 `/var/log/caddy`)에 남긴다. 2026-11-19부터. 설정은 `Caddyfile`의 `log` 블록이다.
 
-- **개인정보:** IP는 IPv4 /24(`1.2.3.0`)·IPv6 /48까지만 남긴다(`remote_ip`·`client_ip`). 원래 IP·포트·쿠키·Authorization·`X-Forwarded-For`·`Accept*`·`Sec-*`·응답 머리글은 지운다. 남기는 것은 시각, 마스킹한 IP, 방법·주소(쿼리 포함, 단 로그인에서 돌아오는 주소의 `code`·`state`는 `REDACTED`로 바꾼다)·호스트, `User-Agent`·`Next-Router-Prefetch`, 상태·크기·걸린 시간이다. 저장소가 공개이므로 기록 파일·실제 IP는 커밋하지 않는다. 지우는 머리글은 목록(denylist)이라 새 프록시·CDN을 앞에 두면 그 IP 머리글도 `Caddyfile`에 더해야 한다.
+- **개인정보:** IP는 IPv4 /24(`1.2.3.0`)·IPv6 /48까지만 남긴다(`remote_ip`·`client_ip`). 원래 IP·포트·쿠키·Authorization·`X-Forwarded-For`·`Accept*`·`Sec-*`·응답 머리글은 지운다. 남기는 것은 시각, 마스킹한 IP, 방법·주소(쿼리 포함, 단 로그인에서 돌아오는 주소의 `code`·`state`와 앱 로그인 마무리 주소의 `verifier`는 `REDACTED`로 바꾼다)·호스트, `User-Agent`·`Next-Router-Prefetch`, 상태·크기·걸린 시간이다. 저장소가 공개이므로 기록 파일·실제 IP는 커밋하지 않는다. 지우는 머리글은 목록(denylist)이라 새 프록시·CDN을 앞에 두면 그 IP 머리글도 `Caddyfile`에 더해야 한다.
 - **정적 파일 제외:** `/_next/static/*`, `/_next/image*`, `/healthz`, js·css·이미지·글꼴 확장자는 기록하지 않는다.
 - **굴리기·보관:** 10MiB가 되면 새 파일로 굴리고 옛것은 gzip(`access-<시각>.log.gz`). 90일(`roll_keep_for 2160h`)이 지난 굴려진 파일과 60개를 넘은 것은 지운다. 파일 하나는 굴러야만 지워지므로 하루 요청이 적으면 현재 파일에 90일보다 오래된 줄이 남을 수 있다.
 - **세기:** 서버에서 `sudo python3 - --date 2026-11-19 < tools/access-report/access-report.py`(스크립트를 표준입력으로 넘긴다). 경로별 방문 수, 순방문자(마스킹 IP+User-Agent 해시), 앱 비율(`KORLeaguerApp`), 봇·미리 받기 제외 수를 표로 낸다. 자세한 옵션은 스크립트 맨 위 설명.
