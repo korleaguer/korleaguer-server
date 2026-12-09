@@ -1,5 +1,7 @@
 package com.korleaguer.member;
 
+import com.korleaguer.domain.Account;
+import com.korleaguer.domain.AccountRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -36,6 +38,19 @@ public class AccountSession implements SecurityContextRepository {
      */
     static final Duration LOGGED_IN = Duration.ofDays(90);
 
+    /**
+     * 관리자 계정의 세션이 쓰지 않고 지나도 유지되는 기간(이슈 #551). 관리자 세션은 회원 탈퇴·기사 숨기기·수집 실행을 할 수 있어,
+     * 잃어버린 기기나 오래 안 쓴 브라우저에 남은 세션을 일반 계정보다 빨리 끝낸다. 쓸 때마다 다시 세는 것은 같다.
+     * 쿠키 수명은 일반 계정과 같은 90일로 둔다(세션이 먼저 끝나면 쿠키는 로그인 안 한 것으로 읽힌다).
+     */
+    static final Duration ADMIN = Duration.ofDays(14);
+
+    private final AccountRepository accounts;
+
+    AccountSession(AccountRepository accounts) {
+        this.accounts = accounts;
+    }
+
     /** 로그인한 계정을 나타내는 로그인 정보. principal이 계정 번호다 */
     static Authentication authenticated(long accountId) {
         return UsernamePasswordAuthenticationToken.authenticated(accountId, null,
@@ -43,15 +58,27 @@ public class AccountSession implements SecurityContextRepository {
     }
 
     /**
-     * 이 요청의 세션에 계정 로그인을 적고 쓰지 않아도 90일 남게 한다. 공급자 로그인이 끝났을 때({@link LoginSuccessHandler})와
-     * 앱 로그인 코드를 바꿀 때({@link AppLoginController}) 부른다.
+     * 이 요청의 세션에 계정 로그인을 적고 쓰지 않아도 90일(관리자 계정은 14일) 남게 한다. 공급자 로그인이 끝났을 때
+     * ({@link LoginSuccessHandler})와 앱 로그인 코드를 바꿀 때({@link AppLoginController}) 부른다.
      */
     void logIn(long accountId, HttpServletRequest request, HttpServletResponse response) {
         SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
         context.setAuthentication(authenticated(accountId));
         SecurityContextHolder.getContextHolderStrategy().setContext(context);
         saveContext(context, request, response);
-        request.getSession().setMaxInactiveInterval((int) LOGGED_IN.toSeconds());
+        boolean admin = accounts.findById(accountId).map(Account::isAdmin).orElse(false);
+        request.getSession().setMaxInactiveInterval((int) (admin ? ADMIN : LOGGED_IN).toSeconds());
+    }
+
+    /**
+     * 관리자 기능을 쓴 세션의 유지 기간이 관리자 기간보다 길면 그만큼으로 줄인다({@link AdminOnly}가 관리자 요청마다 부른다).
+     * 로그인한 뒤에 관리자가 된 계정과, 이 규칙이 생기기 전에 90일로 로그인해 둔 관리자 세션이 여기서 줄어든다. 늘리지는 않는다.
+     */
+    static void shortenForAdmin(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null && session.getMaxInactiveInterval() > ADMIN.toSeconds()) {
+            session.setMaxInactiveInterval((int) ADMIN.toSeconds());
+        }
     }
 
     @Override

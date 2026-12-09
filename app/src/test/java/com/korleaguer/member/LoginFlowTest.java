@@ -182,6 +182,24 @@ class LoginFlowTest {
     }
 
     @Test
+    @DisplayName("관리자 계정으로 로그인한 세션은 14일 동안 쓰지 않으면 끝난다")
+    void anAdminSessionEndsAfterFourteenIdleDays() throws Exception {
+        // given
+        login("kakao", "kakao-admin-1");
+        Account admin = accounts.findAll().getFirst();
+        admin.grantAdmin();
+        accounts.save(admin);
+        jdbc.update("delete from SPRING_SESSION");
+
+        // when
+        login("kakao", "kakao-admin-1");
+
+        // then
+        assertThat(jdbc.queryForObject("select MAX_INACTIVE_INTERVAL from SPRING_SESSION", Integer.class))
+                .isEqualTo(14 * 24 * 60 * 60);
+    }
+
+    @Test
     @DisplayName("로그인하면 세션 번호가 바뀌어, 로그인 전 쿠키로는 로그인 상태가 보이지 않는다")
     void loginChangesSessionId() throws Exception {
         // given
