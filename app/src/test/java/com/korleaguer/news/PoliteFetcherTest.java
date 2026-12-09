@@ -316,6 +316,59 @@ class PoliteFetcherTest {
     }
 
     @Test
+    @DisplayName("피드가 서버 안쪽 주소로 옮겨 가라고 하면 그 주소의 robots.txt도 피드도 요청하지 않는다")
+    void aRedirectToAnAddressInsideTheServerIsNeverFollowed() {
+        // given
+        String inside = "http://169.254.169.254";
+        http.on(ROBOTS, ok(""))
+                .on(FEED, reply(302, "", "Location", inside + "/latest/meta-data/"))
+                .on(inside + "/robots.txt", ok(""))
+                .on(inside + "/latest/meta-data/", ok("secret"));
+        PoliteFetcher guarded = new PoliteFetcher(publicOnly(http), AGENTS, clock, clock::advance);
+
+        // when // then
+        assertThat(guarded.fetch(URI.create(FEED))).isEmpty();
+        assertThat(http.urls()).containsExactly(ROBOTS, FEED);
+    }
+
+    @Test
+    @DisplayName("기사 주소가 서버 안쪽 주소면 요청하지 않고, 같은 수집에서 바깥 사이트 기사는 그대로 받는다")
+    void anArticleAddressInsideTheServerIsNeverRequestedWhileOutsideArticlesStillAre() {
+        // given
+        String inside = "http://172.22.0.6:8080";
+        String page = SITE + "/view/1";
+        http.on(inside + "/robots.txt", ok("")).on(inside + "/api/admin/dashboard", ok("secret"))
+                .on(ROBOTS, ok("")).on(page, ok("<html>기사</html>"));
+        PoliteFetcher guarded = new PoliteFetcher(publicOnly(http), AGENTS, clock, clock::advance);
+
+        // when // then
+        assertThat(guarded.getPage(URI.create(inside + "/api/admin/dashboard"))).isEqualTo(new PoliteFetcher.Page(0, null));
+        assertThat(guarded.getPage(URI.create(page)).ok()).isTrue();
+        assertThat(http.urls()).containsExactly(ROBOTS, page);
+    }
+
+    @Test
+    @DisplayName("robots.txt가 서버 안쪽 주소로 옮겨 가라고 하면 그 주소를 요청하지 않고 피드도 받지 않는다")
+    void aRobotsRedirectToAnAddressInsideTheServerIsNeverFollowed() {
+        // given
+        String inside = "http://172.22.0.6:8080";
+        http.on(ROBOTS, reply(301, "", "Location", inside + "/api/admin/dashboard"))
+                .on(inside + "/api/admin/dashboard", ok("User-agent: *\nAllow: /\n"))
+                .on(FEED, ok("<rss/>"));
+        PoliteFetcher guarded = new PoliteFetcher(publicOnly(http), AGENTS, clock, clock::advance);
+
+        // when // then
+        assertThat(guarded.fetch(URI.create(FEED))).isEmpty();
+        assertThat(http.urls()).containsExactly(ROBOTS);
+    }
+
+    /** 운영처럼 안쪽 주소를 거르는 덧씌우개를 씌운다. 숫자 주소는 그대로 보고, 이름은 바깥 주소(문서용 대역)로 푼다 */
+    private static HttpGetter publicOnly(FakeHttp http) {
+        return new PublicOnlyHttpGetter(http, host -> new java.net.InetAddress[]{java.net.InetAddress.getByName(
+                Character.isDigit(host.charAt(0)) ? host : "203.0.113.10")});
+    }
+
+    @Test
     @DisplayName("사진을 받을 때 robots.txt가 403이면 막지 않은 것으로 보고 받는다")
     void photoFetcherTreatsForbiddenRobotsAsNoRobotsLikeTheStandard() {
         // given
