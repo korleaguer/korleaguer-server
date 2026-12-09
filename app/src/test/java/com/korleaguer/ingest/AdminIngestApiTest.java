@@ -39,7 +39,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -356,10 +355,11 @@ class AdminIngestApiTest {
         assertThat(ingest.path("nextRunAt").isNull()).isTrue();
         JsonNode sessionsJob = body.path("schedules").get(3);
         assertThat(sessionsJob.path("enabled").asBoolean()).isTrue();
-        assertThat(sessionsJob.path("cron").asText()).isEqualTo("0 0 * * * *");
+        assertThat(sessionsJob.path("cron").asText()).isEqualTo("0 */5 * * * *");
         Instant next = Instant.parse(sessionsJob.path("nextRunAt").asText());
         Instant now = Instant.parse(body.path("now").asText());
-        assertThat(next).isEqualTo(now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1))); // 서버 시각 다음 정각
+        long fiveMinutes = Duration.ofMinutes(5).toSeconds();
+        assertThat(next).isEqualTo(Instant.ofEpochSecond((now.getEpochSecond() / fiveMinutes + 1) * fiveMinutes)); // 서버 시각 다음 5분 정각
         assertThat(mismatches("/api/admin/ingest/server", "get", 200, body)).isEmpty();
     }
 

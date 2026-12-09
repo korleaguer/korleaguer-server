@@ -36,7 +36,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,6 +64,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminMembersTest {
 
     private static final String PLAYER = "회원관리시험선수";
+
+    /** 동시 요청 시험을 되풀이하는 횟수 */
+    private static final int ROUNDS = 20;
 
     @Autowired
     private MockMvc mockMvc;
@@ -356,6 +364,85 @@ class AdminMembersTest {
     }
 
     @Test
+    @DisplayName("같은 회원에게 관리자 지정과 대리 탈퇴가 동시에 와도 관리자가 된 계정은 지워지지 않는다")
+    void grantAndWithdrawAtOnce() throws Exception {
+        // given
+        Instant now = Instant.now();
+        long admin = account(Account.Provider.KAKAO, "admin", true, now);
+        Cookie cookie = signedIn(admin);
+        List<String> outcomes = new ArrayList<>();
+
+        // when: 한 번만으로는 겹치지 않을 수 있어 여러 번 보낸다
+        for (int round = 0; round < ROUNDS; round++) {
+            long fan = account(Account.Provider.KAKAO, "fan-" + round, false, now);
+            List<Integer> statuses = atOnce(
+                    () -> mockMvc.perform(role(fan, "ADMIN").cookie(cookie)).andReturn().getResponse().getStatus(),
+                    () -> mockMvc.perform(delete("/api/admin/members/" + fan).cookie(cookie)).andReturn().getResponse().getStatus());
+            outcomes.add(statuses + " " + accounts.findById(fan).map(a -> a.getRole().name()).orElse("지워짐"));
+        }
+
+        // then: 지정이 먼저면 탈퇴가 409로 막혀 관리자로 남고, 탈퇴가 먼저면 지정이 계정을 못 찾는다(404)
+        assertThat(outcomes).allMatch(o -> o.equals("[204, 409] ADMIN") || o.equals("[404, 204] 지워짐"));
+    }
+
+    @Test
+    @DisplayName("마지막 관리자는 스스로 탈퇴할 수 없고, 관리자가 둘이면 탈퇴할 수 있다")
+    void lastAdminCannotWithdraw() throws Exception {
+        // given
+        Instant now = Instant.now();
+        long admin = account(Account.Provider.KAKAO, "admin", true, now);
+        Cookie cookie = signedIn(admin);
+
+        // when // then
+        mockMvc.perform(delete("/api/me").cookie(cookie))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("last-admin"));
+        assertThat(accounts.findById(admin)).isPresent();
+        mockMvc.perform(get("/api/me").cookie(cookie)).andExpect(status().isOk());
+        assertThat(unlinks()).isEmpty();
+
+        // given
+        long second = account(Account.Provider.KAKAO, "admin-2", true, now);
+
+        // when // then
+        mockMvc.perform(delete("/api/me").cookie(cookie)).andExpect(status().isNoContent());
+        assertThat(accounts.findAll()).extracting(Account::getId).containsExactly(second);
+    }
+
+    @Test
+    @DisplayName("관리자 둘이 동시에 스스로 탈퇴해도 한 명은 남는다")
+    void twoAdminsWithdrawAtOnce() throws Exception {
+        // given
+        Instant now = Instant.now();
+        List<String> outcomes = new ArrayList<>();
+
+        // when
+        for (int round = 0; round < ROUNDS; round++) {
+            Cookie first = signedIn(account(Account.Provider.KAKAO, "admin-a-" + round, true, now));
+            Cookie second = signedIn(account(Account.Provider.KAKAO, "admin-b-" + round, true, now));
+            List<Integer> statuses = atOnce(
+                    () -> mockMvc.perform(delete("/api/me").cookie(first)).andReturn().getResponse().getStatus(),
+                    () -> mockMvc.perform(delete("/api/me").cookie(second)).andReturn().getResponse().getStatus());
+            outcomes.add(statuses.stream().sorted().toList() + " 남은 관리자 " + accounts.findAll().stream().filter(Account::isAdmin).count());
+            accounts.deleteAll();
+        }
+
+        // then
+        assertThat(outcomes).containsOnly("[204, 409] 남은 관리자 1");
+    }
+
+    @ParameterizedTest(name = "page={0}이면 {1}")
+    @CsvSource({"10000, 200", "10001, 400", "999999999, 400"})
+    @DisplayName("회원 목록 쪽 번호는 10000까지 받고 넘으면 400이다")
+    void pageLimit(String page, int expected) throws Exception {
+        // given
+        Cookie cookie = signedIn(account(Account.Provider.KAKAO, "admin", true, Instant.now()));
+
+        // when // then
+        mockMvc.perform(get("/api/admin/members?page=" + page).cookie(cookie)).andExpect(status().is(expected));
+    }
+
+    @Test
     @DisplayName("역할이 없거나 목록에 없는 값이면 400이고 바뀌지 않는다")
     void badRole() throws Exception {
         // given
@@ -455,6 +542,16 @@ class AdminMembersTest {
 
     private static String sessionId(Cookie cookie) {
         return new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8);
+    }
+
+    /** 두 요청을 두 스레드에서 같은 순간에 출발시키고, 넘긴 순서대로 응답 코드를 준다 */
+    private static List<Integer> atOnce(Callable<Integer> first, Callable<Integer> second) throws Exception {
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Integer> a = pool.submit(() -> { start.await(); return first.call(); });
+            Future<Integer> b = pool.submit(() -> { start.await(); return second.call(); });
+            return List.of(a.get(), b.get());
+        }
     }
 
     private List<String> unlinks() {

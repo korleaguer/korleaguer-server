@@ -2,7 +2,7 @@ package com.korleaguer.member;
 
 import org.springframework.http.HttpStatus;
 
-/** 관리자의 회원 관리 요청을 할 수 없다(이슈 #528). 컨트롤러가 status와 {"error": code}로 답한다 */
+/** 관리자의 회원 관리 요청(이슈 #528)이나 마지막 관리자의 탈퇴(이슈 #543)를 할 수 없다. 컨트롤러가 status와 {"error": code}로 답한다 */
 class AdminMemberRejected extends RuntimeException {
 
     /** 그 계정이 없다(404) */
@@ -13,6 +13,8 @@ class AdminMemberRejected extends RuntimeException {
     static final String ADMIN_TARGET = "admin-target";
     /** 요청한 사람이 그사이 관리자에서 해제됐다(409) */
     static final String NOT_ADMIN = "not-admin";
+    /** 마지막 관리자는 스스로 탈퇴할 수 없다. 다른 사람을 먼저 관리자로 지정한다(409) */
+    static final String LAST_ADMIN = "last-admin";
 
     private final HttpStatus status;
 

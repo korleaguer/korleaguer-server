@@ -34,16 +34,23 @@ class AdminMembersController {
         this.administration = administration;
     }
 
-    /** 회원 목록 한 쪽(가입이 늦은 순, 한 쪽 50명). provider·role을 주면 그것만 거른다. page가 0보다 작으면 0쪽이다 */
+    /**
+     * 회원 목록 한 쪽(가입이 늦은 순, 한 쪽 50명). provider·role을 주면 그것만 거른다. page가 0보다 작으면 0쪽이고,
+     * {@link MemberAdministration#MAX_PAGE}보다 크면 400이다
+     */
     @GetMapping
     @ApiResponse(responseCode = "200")
-    @ApiResponse(responseCode = "400", description = "provider·role·page가 목록에 없는 값이다", content = @Content)
+    @ApiResponse(responseCode = "400", description = "provider·role·page가 목록에 없는 값이거나 page가 10000보다 크다",
+            content = @Content)
     @ApiResponse(responseCode = "401", description = "로그인하지 않았다", content = @Content)
     @ApiResponse(responseCode = "403", description = "관리자가 아니다", content = @Content)
-    AdminMembers list(@RequestParam(required = false) Account.@Nullable Provider provider,
-                      @RequestParam(required = false) Account.@Nullable Role role,
-                      @RequestParam(defaultValue = "0") int page) {
-        return administration.list(provider, role, page);
+    ResponseEntity<AdminMembers> list(@RequestParam(required = false) Account.@Nullable Provider provider,
+                                      @RequestParam(required = false) Account.@Nullable Role role,
+                                      @RequestParam(defaultValue = "0") int page) {
+        if (page > MemberAdministration.MAX_PAGE) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(administration.list(provider, role, page));
     }
 
     @GetMapping("/{id}")
@@ -92,7 +99,7 @@ class AdminMembersController {
         return ResponseEntity.noContent().build();
     }
 
-    /** 관리자 지정(ADMIN)·해제(USER). 자기 자신 해제를 막아 이 API로는 관리자가 0명이 되지 않는다(마지막 관리자가 스스로 탈퇴하는 것은 막지 않는다) */
+    /** 관리자 지정(ADMIN)·해제(USER). 자기 자신 해제를 막아 이 API로는 관리자가 0명이 되지 않는다(마지막 관리자의 탈퇴는 MeController가 막는다) */
     @PutMapping("/{id}/role")
     @ApiResponse(responseCode = "204", description = "바꿨다(이미 그 역할이었어도 같다)")
     @ApiResponse(responseCode = "400", description = "role이 없거나 목록에 없는 값이다", content = @Content)
