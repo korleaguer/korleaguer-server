@@ -896,7 +896,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "photos",
+        "operationId" : "ingestPhotos",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -959,7 +959,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "refetch",
+        "operationId" : "refetchPhoto",
         "parameters" : [
           {
             "name" : "key",
@@ -1025,7 +1025,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "runs",
+        "operationId" : "ingestRuns",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -1088,7 +1088,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "catchUp",
+        "operationId" : "startCatchUp",
         "responses" : {
           "202" : {
             "description" : "Accepted",
@@ -1141,7 +1141,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "games",
+        "operationId" : "startGames",
         "parameters" : [
           {
             "name" : "date",
@@ -1205,7 +1205,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "players",
+        "operationId" : "startPlayers",
         "responses" : {
           "202" : {
             "description" : "Accepted",
@@ -1258,7 +1258,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "season",
+        "operationId" : "startSeason",
         "parameters" : [
           {
             "name" : "season",
@@ -1324,7 +1324,7 @@
         "tags" : [
           "admin-ingest-controller"
         ],
-        "operationId" : "server",
+        "operationId" : "serverInfo",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -2308,7 +2308,7 @@
         "tags" : [
           "baseball-controller"
         ],
-        "operationId" : "players_1",
+        "operationId" : "players",
         "responses" : {
           "200" : {
             "description" : "OK",

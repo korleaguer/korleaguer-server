@@ -101,9 +101,12 @@ class AdminIngestController {
         this.clock = clock;
     }
 
+    // 메서드 이름은 응답 명세의 작업 이름(operationId)이 된다. 다른 컨트롤러와 겹치면 그쪽 이름이 players_1처럼 밀려서
+    // 관리자 쪽은 겹치지 않는 이름(ingest…, start…)을 쓴다
+
     /** 최근 수집 기록 50개(늦게 시작한 순)와 지금 도는 중인지 */
     @GetMapping("/runs")
-    AdminIngest.Runs runs() {
+    AdminIngest.Runs ingestRuns() {
         return new AdminIngest.Runs(ingestLock.running(),
                 ingestLogs.findTop50ByOrderByStartedAtDescIdDesc().stream().map(AdminIngestController::run).toList());
     }
@@ -112,7 +115,7 @@ class AdminIngestController {
     @PostMapping("/runs/players")
     @ApiResponse(responseCode = "202")
     @ApiResponse(responseCode = "409", description = "다른 수집이 도는 중이다", content = @Content)
-    ResponseEntity<AdminIngest.Started> players(HttpServletRequest request) {
+    ResponseEntity<AdminIngest.Started> startPlayers(HttpServletRequest request) {
         return start(request, IngestKind.PLAYERS, "선수 정보 다시 받기", ingestService::syncPlayers);
     }
 
@@ -120,7 +123,7 @@ class AdminIngestController {
     @PostMapping("/runs/season")
     @ApiResponse(responseCode = "202")
     @ApiResponse(responseCode = "409", description = "다른 수집이 도는 중이다", content = @Content)
-    ResponseEntity<AdminIngest.Started> season(@RequestParam @Min(2000) @Max(2100) int season,
+    ResponseEntity<AdminIngest.Started> startSeason(@RequestParam @Min(2000) @Max(2100) int season,
                                                HttpServletRequest request) {
         return start(request, IngestKind.SEASON, season + " 시즌 다시 받기", () -> ingestService.ingestSeason(season));
     }
@@ -129,7 +132,7 @@ class AdminIngestController {
     @PostMapping("/runs/games")
     @ApiResponse(responseCode = "202")
     @ApiResponse(responseCode = "409", description = "다른 수집이 도는 중이다", content = @Content)
-    ResponseEntity<AdminIngest.Started> games(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+    ResponseEntity<AdminIngest.Started> startGames(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                               HttpServletRequest request) {
         return start(request, IngestKind.GAMES, date + "(미국 날짜)와 전날 경기 다시 받기",
                 () -> ingestService.ingestGames(date));
@@ -139,7 +142,7 @@ class AdminIngestController {
     @PostMapping("/runs/catch-up")
     @ApiResponse(responseCode = "202")
     @ApiResponse(responseCode = "409", description = "다른 수집이 도는 중이다", content = @Content)
-    ResponseEntity<AdminIngest.Started> catchUp(HttpServletRequest request) {
+    ResponseEntity<AdminIngest.Started> startCatchUp(HttpServletRequest request) {
         return start(request, IngestKind.SCHEDULED, "따라잡기 한 번", () -> ingestService.catchUp(true));
     }
 
@@ -167,7 +170,7 @@ class AdminIngestController {
 
     /** 원본에서 받는 사진 목록(우리 편집본은 빼고). 받을 것이 급한 순 */
     @GetMapping("/photos")
-    AdminIngest.Photos photos() {
+    AdminIngest.Photos ingestPhotos() {
         Map<String, PhotoRepository.StoredInfo> stored = photos.findAllInfo().stream()
                 .collect(Collectors.toMap(PhotoRepository.StoredInfo::getPhotoKey, Function.identity()));
         List<AdminIngest.Photo> list = photoSources.all().entrySet().stream()
@@ -203,7 +206,7 @@ class AdminIngestController {
     @PostMapping("/photos/{key}/refetch")
     @ApiResponse(responseCode = "200")
     @ApiResponse(responseCode = "404", description = "원본에서 받는 사진 목록에 없다", content = @Content)
-    ResponseEntity<AdminIngest.PhotoRefetch> refetch(@PathVariable String key, HttpServletRequest request) {
+    ResponseEntity<AdminIngest.PhotoRefetch> refetchPhoto(@PathVariable String key, HttpServletRequest request) {
         String owner = photoSources.owner(key).map(name -> name + " ").orElse("");
         request.setAttribute(AdminAudit.DETAIL, "사진 다시 받기: " + owner + key);
         PhotoStore.Refetch result = photoStore.refetch(key);
@@ -252,7 +255,7 @@ class AdminIngestController {
 
     /** 이 서버 정보: 커밋, 뜬 시각, 데이터 출처, 수집 중인지, 주기 작업 넷의 다음 실행 */
     @GetMapping("/server")
-    AdminIngest.Server server() {
+    AdminIngest.Server serverInfo() {
         Instant now = clock.instant();
         BuildProperties properties = build.getIfAvailable();
         return new AdminIngest.Server(properties == null ? null : properties.get("commit"),
