@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -29,7 +31,14 @@ import java.util.Set;
 @Component
 class AdminAuditFilter extends OncePerRequestFilter {
 
-    static final String ADMIN_PATH = "/api/admin";
+    /** 관리자 주소: /api/admin 자체와 그 아래. 보안 규칙(MemberSecurityConfig)도 이 값을 쓴다 */
+    static final String ADMIN_PATHS = "/api/admin/**";
+
+    /**
+     * 보안 규칙과 같은 방식으로 관리자 주소인지 본다(주소를 풀어서 비교). 주소 글자로만 보면 '/api/%61dmin/…'처럼 퍼센트로 쓴
+     * 요청이 권한 검사와 컨트롤러는 지나면서 기록에서만 빠진다(이슈 #538)
+     */
+    private static final RequestMatcher ADMIN = PathPatternRequestMatcher.withDefaults().matcher(ADMIN_PATHS);
 
     private static final Logger log = LoggerFactory.getLogger(AdminAuditFilter.class);
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
@@ -44,10 +53,7 @@ class AdminAuditFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        // 보안 규칙 /api/admin/**와 같은 범위: /api/admin 자체와 그 아래
-        boolean admin = uri.equals(ADMIN_PATH) || uri.startsWith(ADMIN_PATH + "/");
-        return READ_METHODS.contains(request.getMethod()) || !admin;
+        return READ_METHODS.contains(request.getMethod()) || !ADMIN.matches(request);
     }
 
     @Override
