@@ -347,6 +347,21 @@ class PoliteFetcherTest {
         assertThat(http.urls()).containsExactly(ROBOTS, page);
     }
 
+    @Test
+    @DisplayName("robots.txt가 서버 안쪽 주소로 옮겨 가라고 하면 그 주소를 요청하지 않고 피드도 받지 않는다")
+    void aRobotsRedirectToAnAddressInsideTheServerIsNeverFollowed() {
+        // given
+        String inside = "http://172.22.0.6:8080";
+        http.on(ROBOTS, reply(301, "", "Location", inside + "/api/admin/dashboard"))
+                .on(inside + "/api/admin/dashboard", ok("User-agent: *\nAllow: /\n"))
+                .on(FEED, ok("<rss/>"));
+        PoliteFetcher guarded = new PoliteFetcher(publicOnly(http), AGENTS, clock, clock::advance);
+
+        // when // then
+        assertThat(guarded.fetch(URI.create(FEED))).isEmpty();
+        assertThat(http.urls()).containsExactly(ROBOTS);
+    }
+
     /** 운영처럼 안쪽 주소를 거르는 덧씌우개를 씌운다. 숫자 주소는 그대로 보고, 이름은 바깥 주소(문서용 대역)로 푼다 */
     private static HttpGetter publicOnly(FakeHttp http) {
         return new PublicOnlyHttpGetter(http, host -> new java.net.InetAddress[]{java.net.InetAddress.getByName(
