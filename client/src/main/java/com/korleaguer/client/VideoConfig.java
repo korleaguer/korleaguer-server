@@ -2,8 +2,10 @@ package com.korleaguer.client;
 
 import com.korleaguer.config.KorleaguerProperties;
 import com.korleaguer.config.NewsProperties;
+import com.korleaguer.news.HttpGetter;
 import com.korleaguer.news.JdkHttpGetter;
 import com.korleaguer.news.PoliteFetcher;
+import com.korleaguer.news.PublicOnlyHttpGetter;
 import com.korleaguer.video.PlayVideoFinder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,8 +26,9 @@ public class VideoConfig {
 
     @Bean
     public PlayVideoFinder savantClips(KorleaguerProperties properties, NewsProperties news, Clock clock) {
-        JdkHttpGetter http = new JdkHttpGetter(properties.mlb().userAgent(), Duration.ofSeconds(3),
-                Duration.ofSeconds(5), MAX_PAGE_BYTES);
+        // 리다이렉트가 서버 안쪽을 가리켜도 요청하지 않는다(이슈 #550)
+        HttpGetter http = new PublicOnlyHttpGetter(new JdkHttpGetter(properties.mlb().userAgent(),
+                Duration.ofSeconds(3), Duration.ofSeconds(5), MAX_PAGE_BYTES));
         return new SavantClips(new PoliteFetcher(http, news.robotsAgents(), clock, VideoConfig::sleep));
     }
 
