@@ -19,8 +19,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
@@ -480,6 +482,83 @@ class AdminMembersTest {
                 json.readTree(list.getContentAsByteArray()))).isEmpty();
         assertThat(OpenApiSpec.mismatches(spec, "/api/admin/members/{id}", "get", 200,
                 json.readTree(one.getContentAsByteArray()))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("관리자로 지정하면 그 회원이 90일로 로그인해 둔 세션이 모두 14일로 줄고, 다른 회원의 세션은 그대로다")
+    void grantingShortensThatMembersSessions() throws Exception {
+        // given
+        Instant now = Instant.now();
+        long admin = account(Account.Provider.KAKAO, "admin", true, now);
+        long fan = account(Account.Provider.KAKAO, "fan", false, now);
+        long other = account(Account.Provider.GOOGLE, "other", false, now);
+        Cookie cookie = signedIn(admin);
+        signedIn(fan);
+        signedIn(fan);
+        signedIn(other);
+
+        // when
+        mockMvc.perform(role(fan, "ADMIN").cookie(cookie)).andExpect(status().isNoContent());
+
+        // then
+        assertThat(idleDays(fan)).containsExactly(14, 14);
+        assertThat(idleDays(other)).containsExactly(90);
+    }
+
+    @Test
+    @DisplayName("관리자로 지정한 회원의 세션 가운데 14일 넘게 쉰 것은 바로 끝나고, 14일이 안 된 것은 남는다")
+    void grantingEndsSessionsIdleForOverFourteenDays() throws Exception {
+        // given
+        Instant now = Instant.now();
+        long admin = account(Account.Provider.KAKAO, "admin", true, now);
+        long fan = account(Account.Provider.KAKAO, "fan", false, now);
+        Cookie cookie = signedIn(admin);
+        Cookie idleTooLong = signedIn(fan);
+        Cookie idleWithin = signedIn(fan);
+        touch(idleTooLong, now.minus(Duration.ofDays(14)).minus(Duration.ofHours(1)));
+        touch(idleWithin, now.minus(Duration.ofDays(14)).plus(Duration.ofHours(1)));
+
+        // when
+        mockMvc.perform(role(fan, "ADMIN").cookie(cookie)).andExpect(status().isNoContent());
+
+        // then
+        mockMvc.perform(get("/api/admin/members").cookie(idleTooLong)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/members").cookie(idleWithin)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("배포 때 한 번 도는 정리(V37)는 관리자의 90일 세션만 14일로 줄이고, 그 가운데 14일 넘게 쉰 세션은 끝낸다")
+    void theDeployCleanupShortensOnlyAdminSessions() throws Exception {
+        // given
+        Instant now = Instant.now();
+        long admin = account(Account.Provider.KAKAO, "admin", true, now);
+        long fan = account(Account.Provider.KAKAO, "fan", false, now);
+        Cookie adminIdleTooLong = signedIn(admin);
+        Cookie adminIdleWithin = signedIn(admin);
+        Cookie fanIdle = signedIn(fan);
+        anonymousSession();
+        touch(adminIdleTooLong, now.minus(Duration.ofDays(14)).minus(Duration.ofHours(1)));
+        touch(adminIdleWithin, now.minus(Duration.ofDays(14)).plus(Duration.ofHours(1)));
+        touch(fanIdle, now.minus(Duration.ofDays(15)));
+
+        // when
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V37__admin_session_fourteen_days.sql"))
+                .execute(jdbc.getDataSource());
+
+        // then
+        assertThat(idleDays(admin)).containsExactly(14, 14);
+        assertThat(idleDays(fan)).containsExactly(90);
+        assertThat(jdbc.queryForObject("select count(*) from SPRING_SESSION where PRINCIPAL_NAME is null", Integer.class))
+                .isEqualTo(1);
+        mockMvc.perform(get("/api/admin/members").cookie(adminIdleTooLong)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/members").cookie(adminIdleWithin)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/me").cookie(fanIdle)).andExpect(status().isOk());
+    }
+
+    /** 이 계정의 세션마다, 쓰지 않고 지나도 유지되는 날 수 */
+    private List<Integer> idleDays(long accountId) {
+        return jdbc.queryForList("select MAX_INACTIVE_INTERVAL / 86400 from SPRING_SESSION where PRINCIPAL_NAME = ?",
+                Integer.class, Long.toString(accountId));
     }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder role(long accountId, String role) {
