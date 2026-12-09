@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -234,6 +235,21 @@ class AdminAccessTest {
         // then
         assertThat(audits.findAll()).singleElement()
                 .satisfies(audit -> assertThat(audit.getPath()).isEqualTo("/api/admin"));
+    }
+
+    @Test
+    @DisplayName("관리자 주소의 글자를 퍼센트로 써서 보낸 바꾸는 요청도 작업 기록에 남는다")
+    void recordsPercentEncodedAdminPath() throws Exception {
+        // given
+        Cookie admin = signedIn(newAccount("admin", true));
+
+        // when: 권한 검사와 컨트롤러는 주소를 풀어서('%61' → 'a') 관리자 주소로 본다
+        mockMvc.perform(post(URI.create("/api/%61dmin/test/probe?id=7")).cookie(admin)).andExpect(status().isOk());
+
+        // then
+        assertThat(audits.findAll()).singleElement()
+                .satisfies(audit -> assertThat(audit.getPath()).isEqualTo("/api/%61dmin/test/probe?id=7"))
+                .satisfies(audit -> assertThat(audit.getDetail()).isEqualTo("시험 대상 7 바꿈"));
     }
 
     @Test

@@ -72,7 +72,7 @@ class MemberSecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .securityContext(context -> context.securityContextRepository(accountSession))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/api/admin/**").access(adminOnly)
+                        .requestMatchers(AdminAuditFilter.ADMIN_PATHS).access(adminOnly)
                         .requestMatchers("/api/me", "/api/me/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(errors -> errors
