@@ -23,13 +23,15 @@ STATE_DIR="${KORLEAGUER_ALERT_STATE:-$DEPLOY_DIR/alert-state}"
 SITE_URL="${KORLEAGUER_SITE_URL:-https://pigeon.ddns.net}"
 LOGS_URL="${KORLEAGUER_LOGS_URL:-http://127.0.0.1:9428}"
 CONTAINER_PREFIX="${COMPOSE_PROJECT_NAME:-korleaguer}"
-# 인증서 남은 날 문턱. Caddy는 유효 기간의 1/3이 남으면 갱신한다(90일 인증서면 30일 전). 인증서 유효 기간이 짧아지면 함께 줄인다
-CERT_WARN_DAYS="${KORLEAGUER_CERT_WARN_DAYS:-14}"
-CERT_URGENT_DAYS="${KORLEAGUER_CERT_URGENT_DAYS:-3}"
 
 ALERT_CHANNEL=none
 # shellcheck disable=SC1091
 [ -r "$DEPLOY_DIR/alert.env" ] && . "$DEPLOY_DIR/alert.env"
+
+# 인증서 남은 날 문턱. Caddy는 유효 기간의 1/3이 남으면 갱신한다(90일 인증서면 30일 전). 인증서 유효 기간이 짧아지면 함께 줄인다.
+# alert.env에 CERT_WARN_DAYS=·CERT_URGENT_DAYS=로 적어 바꾼다. 숫자가 아니면 기본값을 쓴다(잘못 적어 알람이 꺼지지 않게)
+case "${CERT_WARN_DAYS:-}" in '' | *[!0-9]*) CERT_WARN_DAYS=14 ;; esac
+case "${CERT_URGENT_DAYS:-}" in '' | *[!0-9]*) CERT_URGENT_DAYS=3 ;; esac
 
 mkdir -p "$STATE_DIR"
 exec 9> "$STATE_DIR/.lock"
@@ -158,26 +160,29 @@ fi
 # 2-1) HTTPS 인증서의 남은 날. 사이트는 HSTS를 내보내므로(korleaguer-web#544) 만료되면 방문자가 경고를 넘겨 들어올 수 없다.
 # 인증서를 읽지 못하면 판단하지 않는다(사이트가 죽은 것은 2가 알린다). http만 쓰는 주소면 보지 않는다
 cert_days() {
-  local hostport="${1#https://}" end end_s
+  local hostport="${1#https://}" end end_s left
   hostport="${hostport%%/*}"
   case "$hostport" in *:*) ;; *) hostport="$hostport:443" ;; esac
   end="$(timeout 15 openssl s_client -connect "$hostport" -servername "${hostport%:*}" < /dev/null 2> /dev/null \
     | openssl x509 -noout -enddate 2> /dev/null | cut -d= -f2)"
   [ -n "$end" ] || return 1
   end_s="$(date -d "$end" +%s 2> /dev/null)" || return 1
-  # 남은 시간을 날로 내림한다. 이미 만료됐으면 음수
-  echo $(((end_s - $(date +%s)) / 86400))
+  # 남은 시간을 날로 내림한다. 이미 만료됐으면 -1(bash 나눗셈은 0 쪽으로 잘라, 만료된 지 하루가 안 되면 0이 나온다)
+  left=$((end_s - $(date +%s)))
+  if [ "$left" -lt 0 ]; then echo -1; else echo $((left / 86400)); fi
 }
 case "$SITE_URL" in
   https://*)
     if days="$(cert_days "$SITE_URL")"; then
+      left="남은 날 ${days}일"
+      [ "$days" -lt 0 ] && left="이미 만료됐습니다"
       if [ "$days" -lt "$CERT_WARN_DAYS" ]; then
-        problem cert 1 경고 "HTTPS 인증서 만료가 ${CERT_WARN_DAYS}일 안" "남은 날 ${days}일. 자동 갱신이 실패하고 있습니다. 로그: service.name:caddy, 밖에서 80·443이 들어오는지 확인하세요"
+        problem cert 1 경고 "HTTPS 인증서 만료가 ${CERT_WARN_DAYS}일 안" "$left. 자동 갱신이 실패하고 있습니다. 로그: service.name:caddy, 밖에서 80·443이 들어오는지 확인하세요"
       else
         fine cert "HTTPS 인증서"
       fi
       if [ "$days" -lt "$CERT_URGENT_DAYS" ]; then
-        problem cert-urgent 1 심각 "HTTPS 인증서가 곧 만료" "남은 날 ${days}일. 만료되면 방문자가 사이트에 들어올 수 없습니다(HSTS)"
+        problem cert-urgent 1 심각 "HTTPS 인증서가 곧 만료" "$left. 만료되면 방문자가 사이트에 들어올 수 없습니다(HSTS)"
       else
         fine cert-urgent "HTTPS 인증서(만료 임박)"
       fi
