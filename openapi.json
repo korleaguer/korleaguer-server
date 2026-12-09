@@ -1442,7 +1442,7 @@
             }
           },
           "400" : {
-            "description" : "provider·role·page가 목록에 없는 값이다"
+            "description" : "provider·role·page가 목록에 없는 값이거나 page가 10000보다 크다"
           },
           "401" : {
             "description" : "로그인하지 않았다"
@@ -1934,6 +1934,16 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "마지막 관리자다(last-admin). 다른 사람을 먼저 관리자로 지정한다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberError"
                 }
               }
             }
