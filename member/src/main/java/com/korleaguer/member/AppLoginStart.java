@@ -8,6 +8,8 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2Authorization
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.util.regex.Pattern;
 
@@ -20,6 +22,9 @@ import java.util.regex.Pattern;
  * 못한다. 값이 없거나 모양이 틀리면 빈 값으로 적어, 로그인이 끝날 때 실패로 앱에 돌려보낸다.
  * 표시가 없는 로그인을 시작하면 지운다(같은 브라우저에서 앱 로그인을 하다 만 뒤 웹 로그인을 해도 웹 로그인으로 끝나게).
  * 공급자에게 보낼 요청은 Spring Security 기본 그대로 만든다.
+ * <p>
+ * 등록하지 않은 공급자 이름({@code /oauth2/authorization/nope}, 대문자 {@code KAKAO})이면 요청을 만들지 않는다(이슈 #539).
+ * 기본 구현은 그때 예외를 던져 500이 되는데, 이 주소는 바깥에 열려 있어 누구나 서버 오류를 만들 수 있었다. 만들지 않으면 없는 주소(404)로 끝난다.
  */
 class AppLoginStart implements OAuth2AuthorizationRequestResolver {
 
@@ -29,21 +34,35 @@ class AppLoginStart implements OAuth2AuthorizationRequestResolver {
     /** PKCE S256 challenge 모양: SHA-256(32바이트)을 base64url로 쓴 43자 */
     private static final Pattern CHALLENGE = Pattern.compile("[A-Za-z0-9_-]{43}");
 
+    private static final String PROVIDER = "provider";
+
+    /** 로그인 시작 주소. 기본 구현이 공급자 이름을 꺼내는 것과 같은 모양이다 */
+    private static final RequestMatcher START = PathPatternRequestMatcher.withDefaults().matcher(
+            OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI + "/{" + PROVIDER + "}");
+
+    private final ClientRegistrationRepository registrations;
+
     private final OAuth2AuthorizationRequestResolver resolver;
 
     AppLoginStart(ClientRegistrationRepository registrations) {
+        this.registrations = registrations;
         this.resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations,
                 OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI);
     }
 
     @Override
     public @Nullable OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-        return mark(request, resolver.resolve(request));
+        String provider = START.matcher(request).getVariables().get(PROVIDER);
+        return provider == null || unknown(provider) ? null : mark(request, resolver.resolve(request));
     }
 
     @Override
     public @Nullable OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
-        return mark(request, resolver.resolve(request, clientRegistrationId));
+        return unknown(clientRegistrationId) ? null : mark(request, resolver.resolve(request, clientRegistrationId));
+    }
+
+    private boolean unknown(String provider) {
+        return registrations.findByRegistrationId(provider) == null;
     }
 
     private static @Nullable OAuth2AuthorizationRequest mark(HttpServletRequest request,

@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -338,6 +340,17 @@ class LoginFlowTest {
         // 실패 예외를 세션에 넣지 않는다(DB 세션에 직렬화되면 원인 예외에 따라 500이 난다)
         assertThat(jdbc.queryForObject("select count(*) from SPRING_SESSION_ATTRIBUTES where ATTRIBUTE_NAME = ?",
                 Integer.class, "SPRING_SECURITY_LAST_EXCEPTION")).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"nope", "KAKAO", "kakao2"})
+    @DisplayName("등록하지 않은 공급자 이름으로 로그인을 시작하면 서버 오류가 아니라 없는 주소로 답하고 세션을 만들지 않는다")
+    void unknownProviderIsNotFound(String provider) throws Exception {
+        // when // then
+        mockMvc.perform(get("/oauth2/authorization/" + provider).param("app", "1"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        assertThat(jdbc.queryForObject("select count(*) from SPRING_SESSION", Integer.class)).isZero();
     }
 
     @Test
