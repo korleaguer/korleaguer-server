@@ -41,10 +41,11 @@
 				ipv4 24
 				ipv6 48
 			}
-			# 공급자에서 돌아오는 주소의 일회용 코드·state는 기록하지 않는다(쿼리의 다른 값은 그대로)
+			# 공급자에서 돌아오는 주소의 일회용 코드·state와 앱 로그인 마무리 주소의 비밀 값(verifier, #542)은 기록하지 않는다(쿼리의 다른 값은 그대로)
 			request>uri query {
 				replace code REDACTED
 				replace state REDACTED
+				replace verifier REDACTED
 			}
 			request>remote_addr delete
 			request>remote_port delete
@@ -85,6 +86,11 @@
 	# 카카오·구글 로그인(#514·#518): 로그인 시작 주소와 공급자에서 돌아오는 주소만 API로 보낸다. 나머지 API는 지금처럼 밖에 열지 않는다.
 	@login path /oauth2/authorization/* /login/oauth2/code/*
 	handle @login {
+		# 공급자 이름(영문 소문자) 하나만 붙은 모양만 API로 보낸다(#542). path 매처는 경로를 정리해서 맞춰 보므로
+		# '..;'·'%3b'·'kakao/../google'·겹친 빗금 같은 변형도 여기 들어온다. 정리하지 않은 경로를 다시 보고 그 밖은 400으로 끊는다
+		# (API의 Spring Security 방화벽도 막지만 한 겹 더 둔다)
+		@login_odd not vars_regexp {http.request.uri.path} ^/(?:oauth2/authorization|login/oauth2/code)/[a-z]+$
+		respond @login_odd 400
 		import /etc/caddy/live/api.caddy
 	}
 
