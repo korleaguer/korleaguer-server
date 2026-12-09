@@ -351,6 +351,46 @@ class AdminAccessTest {
         assertThat(body.path("recentAdminActions").get(0).path("detail").asText()).isEqualTo("시험 대상 3 바꿈");
     }
 
+    @Test
+    @DisplayName("90일로 로그인해 둔 관리자가 관리자 주소를 쓰면 그 세션은 14일로 줄고, 관리자가 아닌 계정의 세션은 90일 그대로다")
+    void usingAnAdminAddressShortensOnlyTheAdminSession() throws Exception {
+        // given
+        long adminId = newAccount("3901230001", true);
+        long memberId = newAccount("3901230002", false);
+        Cookie admin = signedIn(adminId);
+        Cookie member = signedIn(memberId);
+
+        // when
+        mockMvc.perform(get("/api/admin/dashboard").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/dashboard").cookie(member)).andExpect(status().isForbidden());
+
+        // then
+        assertThat(idleSeconds(adminId)).isEqualTo(14 * 24 * 60 * 60);
+        assertThat(idleSeconds(memberId)).isEqualTo(90 * 24 * 60 * 60);
+    }
+
+    @Test
+    @DisplayName("14일보다 짧게 남는 관리자 세션은 관리자 주소를 써도 늘어나지 않는다")
+    void usingAnAdminAddressNeverLengthensASession() throws Exception {
+        // given
+        long adminId = newAccount("3901230003", true);
+        Cookie admin = signedIn(adminId);
+        jdbc.update("update SPRING_SESSION set MAX_INACTIVE_INTERVAL = ? where PRINCIPAL_NAME = ?",
+                24 * 60 * 60, Long.toString(adminId));
+
+        // when
+        mockMvc.perform(get("/api/admin/dashboard").cookie(admin)).andExpect(status().isOk());
+
+        // then
+        assertThat(idleSeconds(adminId)).isEqualTo(24 * 60 * 60);
+    }
+
+    /** 이 계정의 세션이 쓰지 않고 지나도 유지되는 시간(초) */
+    private int idleSeconds(long accountId) {
+        return jdbc.queryForObject("select MAX_INACTIVE_INTERVAL from SPRING_SESSION where PRINCIPAL_NAME = ?",
+                Integer.class, Long.toString(accountId));
+    }
+
     private long newAccount(String subject, boolean admin) {
         Account account = new Account(Account.Provider.KAKAO, subject, Instant.now());
         if (admin) {

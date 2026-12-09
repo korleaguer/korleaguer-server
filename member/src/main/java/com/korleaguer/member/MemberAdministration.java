@@ -141,12 +141,27 @@ class MemberAdministration {
                 .orElseThrow(() -> new AdminMemberRejected(HttpStatus.NOT_FOUND, AdminMemberRejected.NOT_FOUND));
         if (role == Account.Role.ADMIN) {
             account.grantAdmin();
+            shortenSessions(accountId);
             return;
         }
         if (account.getId() == actorId) {
             throw new AdminMemberRejected(HttpStatus.CONFLICT, AdminMemberRejected.SELF);
         }
         account.revokeAdmin();
+    }
+
+    /**
+     * 관리자가 된 계정이 90일로 로그인해 둔 세션(다른 기기 포함)을 관리자 기간({@link AccountSession#ADMIN})으로 줄인다(#551).
+     * 마지막으로 쓴 때부터 다시 세므로, 이미 그 기간 넘게 쉰 세션은 바로 끝난다. 여기서 줄이지 않으면 그런 세션이 관리자 주소를
+     * 한 번은 통과한다: 세션 필터가 '마지막으로 쓴 때'를 지금으로 바꾼 뒤라 {@link AdminOnly}는 얼마나 쉬었는지 모른다.
+     * 해제할 때 다시 늘리지는 않는다(짧은 쪽이 안전하고, 다시 로그인하면 90일이 된다).
+     */
+    private void shortenSessions(long accountId) {
+        long seconds = AccountSession.ADMIN.toSeconds();
+        jdbc.update("update SPRING_SESSION set MAX_INACTIVE_INTERVAL = :seconds, EXPIRY_TIME = LAST_ACCESS_TIME + :millis"
+                        + " where PRINCIPAL_NAME = :name and MAX_INACTIVE_INTERVAL > :seconds",
+                new MapSqlParameterSource("name", Long.toString(accountId))
+                        .addValue("seconds", seconds).addValue("millis", seconds * 1000));
     }
 
     private Account existing(long accountId) {
