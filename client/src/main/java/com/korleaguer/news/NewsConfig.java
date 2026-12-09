@@ -19,8 +19,9 @@ public class NewsConfig {
 
     @Bean
     public HttpGetter newsHttpGetter(NewsProperties properties) {
-        return new JdkHttpGetter(properties.userAgent(), Duration.ofSeconds(5), Duration.ofSeconds(10),
-                MAX_FEED_BYTES);
+        // 피드에 적힌 주소나 리다이렉트가 서버 안쪽을 가리켜도 요청하지 않는다(이슈 #550)
+        return new PublicOnlyHttpGetter(new JdkHttpGetter(properties.userAgent(), Duration.ofSeconds(5),
+                Duration.ofSeconds(10), MAX_FEED_BYTES));
     }
 
     /**
