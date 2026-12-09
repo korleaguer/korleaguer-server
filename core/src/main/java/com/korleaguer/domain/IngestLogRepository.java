@@ -9,6 +9,9 @@ import java.util.Optional;
 
 public interface IngestLogRepository extends JpaRepository<IngestLog, Long> {
 
+    /** 늦게 시작한 순으로 50개(관리자 수집 기록) */
+    List<IngestLog> findTop50ByOrderByStartedAtDescIdDesc();
+
     /** 가장 최근에 시작한 수집(관리자 대시보드) */
     Optional<IngestLog> findFirstByOrderByStartedAtDescIdDesc();
 

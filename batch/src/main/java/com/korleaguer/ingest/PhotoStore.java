@@ -200,6 +200,54 @@ public class PhotoStore implements PhotoLoader {
         return changed;
     }
 
+    /** 관리자가 사진 한 장을 다시 받은 결과(refetch) */
+    public enum Refetch {
+        /** 새 본문으로 바꿨다(처음 받았거나 그림이 달라졌다) */
+        SAVED,
+        /** 받았지만 저장본과 같은 그림이라 확인 시각만 바꿨다 */
+        UNCHANGED,
+        /** 사람 사진이 아닌 그림(MLB 기본 그림, 다른 선수와 같은 그림)이라 저장하지 않았다. 저장본은 그대로다 */
+        PLACEHOLDER,
+        /** 원본에서 받지 못했다(원본 404, 쉬는 중인 사이트, 이미지가 아닌 응답, 샘플 모드). 저장본은 그대로다 */
+        FAILED,
+        /** 우리 파일(편집본)이라 받을 것이 없다 */
+        BUNDLED,
+        /** 사진 목록에 없는 이름이다 */
+        NOT_LISTED
+    }
+
+    /**
+     * 관리자 요청: 사진 한 장을 지금 원본에서 다시 받는다. 7일을 기다리지 않고 조건 없이(If-None-Match 없이) 받는다.
+     * 요청 예절(PoliteFetcher), 사람 사진이 아닌 그림 거르기, 저장 규칙은 주기 작업(refresh)과 같다. 주기 작업과 겹치지 않게
+     * 같은 잠금을 잡는다(주기 작업이 도는 중이면 끝날 때까지 기다린다)
+     */
+    public Refetch refetch(String key) {
+        Optional<String> source = sources.source(key);
+        if (source.isEmpty()) {
+            return Refetch.NOT_LISTED;
+        }
+        if (PhotoSources.bundled(source.get())) {
+            return Refetch.BUNDLED;
+        }
+        synchronized (lock) {
+            Instant now = clock.instant();
+            Photo old = photos.findById(key).orElse(null);
+            Optional<Received> fetched = download(key, source.get(), old, now);
+            if (fetched.isEmpty()) {
+                return Refetch.FAILED;
+            }
+            Received received = fetched.get();
+            if (placeholders(List.of(received)).contains(received.sha256())) {
+                return Refetch.PLACEHOLDER;
+            }
+            boolean same = old != null && received.sha256().equals(old.getSha256())
+                    && source.get().equals(old.getSourceUrl());
+            save(key, source.get(), old, received.fetched(), now);
+            log.info("photos: {} fetched again by an admin ({})", key, same ? "unchanged" : "saved");
+            return same ? Refetch.UNCHANGED : Refetch.SAVED;
+        }
+    }
+
     /**
      * 빠진 사진(저장본 없음), 옛 주소 사진(새 주소에서 못 받음), 사람 사진이 아닌 그림을 받은 사진을 알린다.
      * 지난번과 같으면 다시 경고하지 않는다
