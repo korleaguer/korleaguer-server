@@ -130,7 +130,7 @@ class NewsTaggerTest {
     @DisplayName("요약을 기다리는 기사는 두고 요약을 포기한 기사에서 구단을 고른다")
     void waitsForTheSummaryButTagsArticlesWhoseSummaryWasGivenUp() {
         // given
-        article("요약 기다리는 기사", "2026-11-12T01:00:00Z", false, 0);
+        article("요약 기다리는 기사", "2026-11-12T09:00:00Z", false, 0);
         article("요약 포기한 기사", "2026-11-12T00:00:00Z", false, 3);
         FakeTagger fake = new FakeTagger(Map.of());
 
@@ -139,6 +139,24 @@ class NewsTaggerTest {
 
         // then
         assertThat(fake.asked).containsExactly("요약 포기한 기사");
+    }
+
+    @Test
+    @DisplayName("받은 지 두 시간이 지나도 요약이 없는 기사는 제목·앞부분으로 주인공을 판단해 다른 사람 기사를 뺀다")
+    void anArticleStillWithoutASummaryAfterTwoHoursIsJudgedFromItsTitle() {
+        // given
+        // 기사 페이지를 막은 언론사의 기사는 요약이 '건너뜀'으로 끝나 시도로 세지 않는다(이슈 #556)
+        article("이정후", "두 시간째 기다리는 기사", "2026-11-12T08:00:00Z", false, 0);
+        NewsArticle namesake = article("이정후", "아역 배우 이정후 10주기", "2026-11-12T07:59:59Z", false, 0);
+        FakeTagger fake = new FakeTagger(Map.of());
+        fake.offTopicTitles.add("아역 배우 이정후 10주기");
+
+        // when
+        tagger(fake).tag();
+
+        // then
+        assertThat(fake.asked).containsExactly("아역 배우 이정후 10주기");
+        assertThat(articles.findById(namesake.getId()).orElseThrow().isOffTopic()).isTrue();
     }
 
     @Test

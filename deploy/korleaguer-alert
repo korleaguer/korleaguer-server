@@ -3,7 +3,9 @@
 # 서버가 죽거나 수집이 멈추면 휴대폰(또는 텔레그램·슬랙)으로 알린다. 문턱은 운영 기록으로 정했다(#480).
 #   심각(소리 켬): API·웹 컨테이너가 두 번 연속(10분) 비정상, 공개 주소가 두 번 연속 응답 없음,
 #                  MLB가 수집을 거절(BLOCKED), 수집이 두 번 연속 실패, 수집이 1시간 넘게 끝나지 않음
-#   경고(조용히): 최근 6시간에 요약을 포기한 기사 3건 이상, API 오류 로그·사진 받기 실패 로그(10분 안)
+#                  HTTPS 인증서 만료까지 3일 아래
+#   경고(조용히): 최근 6시간에 요약을 포기한 기사 3건 이상, API 오류 로그·사진 받기 실패 로그(10분 안),
+#                  HTTPS 인증서 만료까지 14일 아래(자동 갱신이 2주 넘게 실패하고 있다는 뜻, #554)
 # 같은 문제는 한 번만 알리고, 나으면 '복구'를 한 번 알린다(상태는 $DEPLOY_DIR/alert-state/).
 # 비시즌의 '수집 0건'은 정상이라 보지 않는다. 할 일이 없던 수집은 기록이 지워지므로 '마지막 성공 뒤 시간'도 보지 않는다.
 #
@@ -25,6 +27,11 @@ CONTAINER_PREFIX="${COMPOSE_PROJECT_NAME:-korleaguer}"
 ALERT_CHANNEL=none
 # shellcheck disable=SC1091
 [ -r "$DEPLOY_DIR/alert.env" ] && . "$DEPLOY_DIR/alert.env"
+
+# 인증서 남은 날 문턱. Caddy는 유효 기간의 1/3이 남으면 갱신한다(90일 인증서면 30일 전). 인증서 유효 기간이 짧아지면 함께 줄인다.
+# alert.env에 CERT_WARN_DAYS=·CERT_URGENT_DAYS=로 적어 바꾼다. 숫자가 아니면 기본값을 쓴다(잘못 적어 알람이 꺼지지 않게)
+case "${CERT_WARN_DAYS:-}" in '' | *[!0-9]*) CERT_WARN_DAYS=14 ;; esac
+case "${CERT_URGENT_DAYS:-}" in '' | *[!0-9]*) CERT_URGENT_DAYS=3 ;; esac
 
 mkdir -p "$STATE_DIR"
 exec 9> "$STATE_DIR/.lock"
@@ -149,6 +156,41 @@ if curl -fsS -m 15 "$SITE_URL/healthz" 2> /dev/null | grep -q '^ok'; then
 else
   problem site 2 심각 "사이트가 응답하지 않음" "$SITE_URL/healthz 가 10분 넘게 ok를 주지 않습니다"
 fi
+
+# 2-1) HTTPS 인증서의 남은 날. 사이트는 HSTS를 내보내므로(korleaguer-web#544) 만료되면 방문자가 경고를 넘겨 들어올 수 없다.
+# 인증서를 읽지 못하면 판단하지 않는다(사이트가 죽은 것은 2가 알린다). http만 쓰는 주소면 보지 않는다
+cert_days() {
+  local hostport="${1#https://}" end end_s left
+  hostport="${hostport%%/*}"
+  case "$hostport" in *:*) ;; *) hostport="$hostport:443" ;; esac
+  end="$(timeout 15 openssl s_client -connect "$hostport" -servername "${hostport%:*}" < /dev/null 2> /dev/null \
+    | openssl x509 -noout -enddate 2> /dev/null | cut -d= -f2)"
+  [ -n "$end" ] || return 1
+  end_s="$(date -d "$end" +%s 2> /dev/null)" || return 1
+  # 남은 시간을 날로 내림한다. 이미 만료됐으면 -1(bash 나눗셈은 0 쪽으로 잘라, 만료된 지 하루가 안 되면 0이 나온다)
+  left=$((end_s - $(date +%s)))
+  if [ "$left" -lt 0 ]; then echo -1; else echo $((left / 86400)); fi
+}
+case "$SITE_URL" in
+  https://*)
+    if days="$(cert_days "$SITE_URL")"; then
+      left="남은 날 ${days}일"
+      [ "$days" -lt 0 ] && left="이미 만료됐습니다"
+      if [ "$days" -lt "$CERT_WARN_DAYS" ]; then
+        problem cert 1 경고 "HTTPS 인증서 만료가 ${CERT_WARN_DAYS}일 안" "$left. 자동 갱신이 실패하고 있습니다. 로그: service.name:caddy, 밖에서 80·443이 들어오는지 확인하세요"
+      else
+        fine cert "HTTPS 인증서"
+      fi
+      if [ "$days" -lt "$CERT_URGENT_DAYS" ]; then
+        problem cert-urgent 1 심각 "HTTPS 인증서가 곧 만료" "$left. 만료되면 방문자가 사이트에 들어올 수 없습니다(HSTS)"
+      else
+        fine cert-urgent "HTTPS 인증서(만료 임박)"
+      fi
+    else
+      say "cert: 인증서를 읽지 못해 건너뜀"
+    fi
+    ;;
+esac
 
 # 3) 수집: 끝난 수집 기록 가운데 최근 둘, 그리고 1시간 넘게 RUNNING인 기록(최근 하루 안)
 if rows="$(sql "SELECT id, status FROM ingest_log WHERE status <> 'RUNNING' ORDER BY id DESC LIMIT 2;" 2> /dev/null)"; then
