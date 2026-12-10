@@ -109,6 +109,8 @@ public class NewsTagger {
                     .forEach(a -> todo.add(new Todo(a, Kind.MLB, mlbVersion)));
         }
         int done = 0;
+        // 주인공이 아니라 목록에서 빠진 기사 수. 이름만 같은 사람 기사가 빠지는지 운영 로그로 본다(이슈 #556)
+        int offTopic = 0;
         for (Todo next : todo) {
             NewsArticle article = next.article();
             Optional<DestinationTagger.Tagging> picked;
@@ -125,9 +127,12 @@ public class NewsTagger {
             }
             save(article, picked.get(), next.version(), now);
             done++;
+            if (Boolean.FALSE.equals(picked.get().aboutPlayer())) {
+                offTopic++;
+            }
         }
         if (done > 0) {
-            log.info("news: tagged destinations on {} article(s)", done);
+            log.info("news: tagged destinations on {} article(s), {} not about the player", done, offTopic);
         }
         return done;
     }
