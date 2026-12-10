@@ -141,7 +141,9 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     /**
      * 행선지 고르기 대상 조건(아래 두 쿼리가 함께 쓴다). 한 번도 고르지 못한 기사는 실패한 판(destinationsModel)이 지금 판과
      * 다르면 횟수와 상관없이 다시 고른다(이슈 #148). 고른 적이 있는 기사는 판이 바뀌었거나 고른 뒤 요약이 붙었을 때 다시 고른다.
-     * 관리자가 숨긴 기사(이슈 #530)는 고르지 않는다
+     * 관리자가 숨긴 기사(이슈 #530)는 고르지 않는다. 요약이 없는 기사는 요약을 포기했거나, 받은 지 오래돼(summaryWaitUntil
+     * 전에 받음) 요약이 곧 붙지 않을 기사만 고른다. 기사 페이지를 막은 언론사는 요약이 늘 '건너뜀'이라 시도로 세지 않아,
+     * 기다리기만 하면 주인공 판단을 한 번도 거치지 않는다(이슈 #556)
      */
     String TO_TAG = "((a.destinationsAt is null and (a.destinationsModel is null or a.destinationsModel <> :version"
             + " or a.destinationAttempts < :maxAttempts))"
@@ -149,28 +151,31 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
             + " or (a.summary is not null and a.enrichedAt > a.destinationsAt))"
             + " and a.destinationAttempts < :maxAttempts))"
             + " and a.publishedAt >= :since and a.hiddenAt is null"
-            + " and (a.summary is not null or a.enrichAttempts >= :summaryGiveUp)";
+            + " and (a.summary is not null or a.enrichAttempts >= :summaryGiveUp or a.fetchedAt < :summaryWaitUntil)";
 
     /**
      * subjects 선수의 기사 가운데 행선지로 거론된 구단을 아직 고르지 않았거나 지금과 다른 판(version)으로 고른 기사(시도 횟수가
      * 남고 since 뒤에 나온 것, 최근 순). 고른 뒤 요약이 붙거나 다시 요약된 기사도 다시 고른다. 요약이 있거나(요약을 읽고
-     * 고른다), 요약을 포기한 기사(요약 시도가 summaryGiveUp번, 제목·앞부분으로 고른다)만. 요약이 곧 붙을 기사는 기다린다.
+     * 고른다), 요약을 포기했거나 summaryWaitUntil 전에 받아 아직 요약이 없는 기사(제목·앞부분으로 고른다)만.
+     * 요약이 곧 붙을 기사는 기다린다.
      * subjects는 비어 있으면 안 된다(빈 목록 in은 DB마다 다르다)
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and " + TO_TAG
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findToTagDestinations(@Param("subjects") Collection<String> subjects,
                                             @Param("version") String version, @Param("maxAttempts") int maxAttempts,
-                                            @Param("summaryGiveUp") int summaryGiveUp, @Param("since") Instant since,
-                                            Pageable page);
+                                            @Param("summaryGiveUp") int summaryGiveUp,
+                                            @Param("summaryWaitUntil") Instant summaryWaitUntil,
+                                            @Param("since") Instant since, Pageable page);
 
     /** findToTagDestinations와 같되 subjects가 아닌 선수의 기사. subjects는 비어 있으면 안 된다 */
     @Query("select a from NewsArticle a where a.subject not in :subjects and " + TO_TAG
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findToTagDestinationsBesides(@Param("subjects") Collection<String> subjects,
                                                    @Param("version") String version, @Param("maxAttempts") int maxAttempts,
-                                                   @Param("summaryGiveUp") int summaryGiveUp, @Param("since") Instant since,
-                                                   Pageable page);
+                                                   @Param("summaryGiveUp") int summaryGiveUp,
+                                                   @Param("summaryWaitUntil") Instant summaryWaitUntil,
+                                                   @Param("since") Instant since, Pageable page);
 
     /** since 뒤(같은 시각 포함)에 받은 기사 수(관리자 대시보드). 화면에 보이는지와 관계없이 모두 센다 */
     long countByFetchedAtGreaterThanEqual(Instant since);

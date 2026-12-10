@@ -28,7 +28,9 @@ import java.util.Optional;
  * 기사마다 그 선수의 행선지로 거론된 MLB 구단을 골라 둔다(DestinationTagger, 이슈 #115). 홈 MLB 도전 카드의
  * '행선지로 거론된 구단'이 센다. MLB 선수 기사는 이적 소식 종류도 함께 고른다(홈 '이번 겨울 이적 소식', 이슈 #504). NewsScheduler가 요약(NewsEnricher) 다음에 부른다.
  * <ul>
- *   <li>요약이 붙은 기사는 요약을 읽고, 요약을 포기한 기사는 제목·앞부분으로 고른다. 요약이 곧 붙을 기사는 기다린다.</li>
+ *   <li>요약이 붙은 기사는 요약을 읽고, 요약을 포기했거나 받은 지 SUMMARY_WAIT가 지나도 요약이 없는 기사는 제목·앞부분으로
+ *       고른다. 요약이 곧 붙을 기사는 기다린다. 기사 페이지를 막은 언론사(MHN스포츠 등)의 기사는 요약이 붙지 않아도
+ *       주인공 판단은 거쳐야 이름만 같은 다른 사람 기사가 빠진다(이슈 #556).</li>
  *   <li>최근 기사부터 한 번에 PER_RUN건. 답을 읽을 수 없으면(기사 탓) MAX_ATTEMPTS번까지만 다시 해 본다.
  *       한 번도 고르지 못한 기사는 판이 바뀌면 다시 MAX_ATTEMPTS번(이슈 #148).</li>
  *   <li>AI 서비스가 답하지 못하면(키·사용량·장애) 이번 차례를 멈추고 다음 차례에 다시 한다(세지 않는다).</li>
@@ -48,6 +50,11 @@ public class NewsTagger {
     static final int MAX_ATTEMPTS = 3;
     /** 홈은 최근 7일만 센다. 그보다 넉넉히 고른다 */
     static final Duration OLDEST = Duration.ofDays(30);
+    /**
+     * 요약을 기다리는 시간. 요약은 30분마다 돌고 한 차례에 몇 건씩이라 보통 한 시간 안에 붙는다. 이보다 오래 요약이 없으면
+     * 제목·앞부분으로 고르고, 나중에 요약이 붙으면 다시 고른다
+     */
+    static final Duration SUMMARY_WAIT = Duration.ofHours(2);
 
     private final NewsArticleRepository articles;
     private final NewsDestinationRepository destinations;
@@ -93,12 +100,12 @@ public class NewsTagger {
         List<Todo> todo = new ArrayList<>();
         String postingVersion = tagger.version(Kind.POSTING);
         articles.findToTagDestinations(postingNames, postingVersion, MAX_ATTEMPTS, NewsEnricher.MAX_ATTEMPTS,
-                        now.minus(OLDEST), PageRequest.of(0, PER_RUN))
+                        now.minus(SUMMARY_WAIT), now.minus(OLDEST), PageRequest.of(0, PER_RUN))
                 .forEach(a -> todo.add(new Todo(a, Kind.POSTING, postingVersion)));
         if (todo.size() < PER_RUN) {
             String mlbVersion = tagger.version(Kind.MLB);
             articles.findToTagDestinationsBesides(postingNames, mlbVersion, MAX_ATTEMPTS, NewsEnricher.MAX_ATTEMPTS,
-                            now.minus(OLDEST), PageRequest.of(0, PER_RUN - todo.size()))
+                            now.minus(SUMMARY_WAIT), now.minus(OLDEST), PageRequest.of(0, PER_RUN - todo.size()))
                     .forEach(a -> todo.add(new Todo(a, Kind.MLB, mlbVersion)));
         }
         int done = 0;
