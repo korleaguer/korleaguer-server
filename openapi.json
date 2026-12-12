@@ -5876,6 +5876,19 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "moveKind" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "enum" : [
+              "TRADE_RUMOR",
+              "FA_RUMOR",
+              "SIGNED",
+              "TEAM_ADDITION",
+              null
+            ]
           }
         },
         "required" : [
@@ -5887,7 +5900,8 @@
           "titleKo",
           "imageUrl",
           "alsoBy",
-          "who"
+          "who",
+          "moveKind"
         ]
       },
       "NewsListResponseSubject" : {
