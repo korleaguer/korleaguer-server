@@ -132,6 +132,22 @@ class NewsListApiTest {
     }
 
     @Test
+    @DisplayName("대표 기사를 이적 소식이 아니라고 판정했으면 사본의 종류로 바꾸지 않는다")
+    void aLeadJudgedNotAMoveKeepsNoMoveKind() throws Exception {
+        // given
+        moveKind(save("김하성", "김하성 디트로이트 이야기", "마이데일리", T0), null); // 대표, AI가 이적 소식 아님으로 봄
+        moveKind(save("김하성", "김하성 디트로이트 이야기", "스포츠조선", T0.plusSeconds(600)), NewsArticle.MoveKind.TRADE_RUMOR);
+
+        // when
+        JsonNode page = page("김하성", null);
+
+        // then
+        assertThat(titles(page)).containsExactly("김하성 디트로이트 이야기");
+        JsonNode kind = page.get("items").get(0).get("moveKind");
+        assertThat(kind == null || kind.isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("선수를 고르면 그 선수 기사만 나온다")
     void onePlayerKeepsOnlyThatPlayersArticles() throws Exception {
         // given

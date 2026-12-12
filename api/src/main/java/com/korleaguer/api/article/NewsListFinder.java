@@ -429,8 +429,9 @@ public class NewsListFinder {
                 .map(NewsArticle::getSubject)
                 .distinct()
                 .toList();
-        // 이적 소식 종류는 선수마다 따로 고른다. 대표 기사 선수의 것을 대표 기사에서, 없으면 같은 묶음의 그 선수 사본에서 가져온다
-        NewsArticle.MoveKind moveKind = Stream.concat(Stream.of(a), g.members().stream())
+        // 이적 소식 종류는 선수마다 따로 고른다. 대표 기사 선수의 것을 대표 기사에서 쓴다. 대표 기사를 AI가 아직 보지 않았을
+        // 때만 같은 묶음의 그 선수 사본에서 가져온다(이미 '이적 소식 아님'으로 본 대표를 사본 값으로 뒤집지 않는다)
+        NewsArticle.MoveKind moveKind = a.getDestinationsAt() != null ? a.getMoveKind() : g.members().stream()
                 .filter(m -> m.getSubject().equals(a.getSubject()) && m.getMoveKind() != null)
                 .map(NewsArticle::getMoveKind)
                 .findFirst()
