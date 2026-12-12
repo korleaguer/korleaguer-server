@@ -148,6 +148,21 @@ class NewArticleCountsApiTest {
     }
 
     @Test
+    @DisplayName("지금보다 늦은 기준 시각은 지금으로 잘라 센다")
+    void sinceInTheFutureIsCutToNow() throws Exception {
+        // given
+        save("이정후", "이정후 새 타격코치", "마이데일리", now.minus(Duration.ofMinutes(5)));
+
+        // when
+        JsonNode body = counts(String.valueOf(leeId), now.plus(Duration.ofDays(1)).toString());
+
+        // then
+        Instant cut = Instant.parse(body.get("since").asString());
+        assertThat(cut).isBetween(now, now.plus(Duration.ofMinutes(1)));
+        assertThat(count(body, leeId)).isZero();
+    }
+
+    @Test
     @DisplayName("없는 선수 번호는 빠지고 겹친 번호는 한 번만 나온다")
     void unknownIdsAreLeftOutAndRepeatsCountOnce() throws Exception {
         // given

@@ -158,34 +158,48 @@ public class NewsListFinder {
      * 두 선수에게 같이 실린 기사는 선수마다 한 건씩 센다(그 선수를 골라 본 목록에 나온다).
      * <p>
      * 읽는 기사는 최대 MAX_ROWS건이다. 운영은 12-13까지 모은 기사가 모두 1,100건 남짓이라 30일·20명이어도 닿지 않는다.
+     * 닿으면 덜 센다(더 세지는 않는다). 응답 캐시는 두지 않는다: since가 기기마다 달라 맞지 않고, 뉴스 탭 목록도 캐시하지 않는다.
      *
      * @param ids   쉼표로 이은 선수 번호(1~MAX_NEW_COUNT_IDS개, 겹치면 한 번). 뉴스 탭에서 고를 수 없는 선수는 응답에서 빠진다
-     * @param since 기준 시각(ISO-8601, 예: 2026-12-10T15:00:00Z). NEW_COUNT_WINDOW보다 오래됐으면 그만큼으로 자른다
+     * @param since 기준 시각(ISO-8601, 예: 2026-12-10T15:00:00Z). NEW_COUNT_WINDOW보다 오래됐으면 그만큼으로, 지금보다 늦으면
+     *              지금으로 자른다
      * @throws BadRequestException ids나 since 모양이 틀렸을 때
      */
     public NewArticleCountsResponse newCounts(String ids, String since) {
         List<Long> wanted = parseIds(ids);
         Instant asked = parseSince(since);
-        Instant floor = clock.instant().minus(NEW_COUNT_WINDOW);
-        Instant from = asked.isBefore(floor) ? floor : asked;
+        Instant now = clock.instant();
+        Instant floor = now.minus(NEW_COUNT_WINDOW);
+        // 기기 시계가 빨라 지금보다 늦은 시각이 오면 지금으로 자른다. 그 뒤에 나온 기사를 다음 방문에서 놓치지 않게 한다
+        Instant from = asked.isBefore(floor) ? floor : asked.isAfter(now) ? now : asked;
         Map<Long, NewsListResponse.Subject> byId = new HashMap<>();
         subjects().values().stream()
                 .filter(s -> s.playerId() != null)
                 .forEach(s -> byId.putIfAbsent(s.playerId(), s));
         List<NewsListResponse.Subject> scope = wanted.stream().map(byId::get).filter(Objects::nonNull).toList();
         Map<String, List<NewsArticle>> bySubject = new HashMap<>();
+        // 묶음의 첫 기사가 이 시각 뒤여야 센다. 상한에 걸려 오래된 쪽이 잘렸으면, 읽은 끝에서 NEAR 안의 묶음은 덜 모였을 수
+        // 있어(옛 원문이 빠져 늦은 사본이 첫 기사로 보인다) 세지 않는다(page의 capped와 같은 처리)
+        Instant countAfter = from;
         if (!scope.isEmpty() && !publishers.isEmpty()) {
             Set<String> postingOnly = new HashSet<>();
             scope.stream().filter(NewsListResponse.Subject::posting).forEach(s -> postingOnly.add(s.nameKo()));
             List<String> names = scope.stream().map(NewsListResponse.Subject::nameKo).toList();
-            news.findShownFrom(names, publishers, from.minus(SameArticles.NEAR), PageRequest.of(0, MAX_ROWS)).stream()
+            List<NewsArticle> read = news.findShownFrom(names, publishers, from.minus(SameArticles.NEAR),
+                    PageRequest.of(0, MAX_ROWS));
+            if (read.size() >= MAX_ROWS) {
+                Instant complete = read.getLast().getPublishedAt().plus(SameArticles.NEAR);
+                countAfter = complete.isAfter(from) ? complete : from;
+            }
+            read.stream()
                     .filter(a -> kept(a, postingOnly))
                     .forEach(a -> bySubject.computeIfAbsent(a.getSubject(), k -> new ArrayList<>()).add(a));
         }
+        Instant after = countAfter;
         List<NewArticleCountsResponse.Count> counts = scope.stream()
                 .map(s -> new NewArticleCountsResponse.Count(s.playerId(),
                         (int) SameArticles.group(bySubject.getOrDefault(s.nameKo(), List.of())).stream()
-                                .filter(g -> earliest(g).getPublishedAt().isAfter(from))
+                                .filter(g -> earliest(g).getPublishedAt().isAfter(after))
                                 .count()))
                 .toList();
         return new NewArticleCountsResponse(from, counts);
