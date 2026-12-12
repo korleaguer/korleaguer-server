@@ -8465,11 +8465,23 @@
           },
           "highlight" : {
             "$ref" : "#/components/schemas/GameDetailGameHighlight"
+          },
+          "scene" : {
+            "type" : "string",
+            "enum" : [
+              "WALK_OFF",
+              "HOME_RUN",
+              "HIT",
+              "FIELDING",
+              "OUT",
+              "CHALLENGE"
+            ]
           }
         },
         "required" : [
           "game",
-          "highlight"
+          "highlight",
+          "scene"
         ]
       },
       "WinterMoves" : {
