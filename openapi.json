@@ -2221,6 +2221,74 @@
         }
       }
     },
+    "/api/news/new-counts" : {
+      "get" : {
+        "tags" : [
+          "news-controller"
+        ],
+        "operationId" : "newCounts",
+        "parameters" : [
+          {
+            "name" : "ids",
+            "in" : "query",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "since",
+            "in" : "query",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NewArticleCountsResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "Service Unavailable",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/news/{id}" : {
       "get" : {
         "tags" : [
@@ -5667,6 +5735,42 @@
           "primary",
           "mlb",
           "minors"
+        ]
+      },
+      "NewArticleCountsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "since" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NewArticleCountsResponseCount"
+            }
+          }
+        },
+        "required" : [
+          "since",
+          "counts"
+        ]
+      },
+      "NewArticleCountsResponseCount" : {
+        "type" : "object",
+        "properties" : {
+          "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "playerId",
+          "count"
         ]
       },
       "NewsListResponse" : {

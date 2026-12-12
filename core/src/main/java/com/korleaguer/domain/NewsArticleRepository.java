@@ -17,7 +17,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     /**
      * 화면에 보일 기사 조건: 선수와 관계없다고 판정된 기사(offTopic = true)와 관리자가 숨긴 기사(hiddenAt, 이슈 #530)를 뺀다.
      * 아직 판정하지 않은 기사(null)는 보인다.
-     * 별칭이 a인 NewsArticle에만 붙인다. findPage·findPageMatching·findLatestBySubject·findLatestShown·
+     * 별칭이 a인 NewsArticle에만 붙인다. findPage·findPageMatching·findShownFrom·findLatestBySubject·findLatestShown·
      * findLatestSummarized·findMoveNews와 거론 구단(NewsDestinationRepository.findMentions)이 쓴다.
      * findPublishedBetween은 이 조건 없이 읽고 부르는 쪽이 ShownNews.isShown
      * (NewsArticle.isOffTopic·isHidden)으로 거른다. 조건을 바꾸면 두 곳을 함께 바꾼다
@@ -80,6 +80,17 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     List<NewsArticle> findPage(@Param("subjects") Collection<String> subjects,
                                @Param("publishers") Collection<String> publishers,
                                @Param("before") Instant before, @Param("beforeId") long beforeId, Pageable page);
+
+    /**
+     * 선수별 새 기사 수의 재료(이슈 #560): subjects 선수들의 기사 가운데 그 언론사들의, 선수가 주인공인 기사를 from 뒤(같은 시각
+     * 포함)에 나온 것만 늦은 순으로. 뉴스 탭 목록(findPage)과 같은 조건이다. subjects·publishers는 비어 있으면 안 된다
+     */
+    @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
+            + " and " + SHOWN + " and a.publishedAt >= :from"
+            + " order by a.publishedAt desc, a.id desc")
+    List<NewsArticle> findShownFrom(@Param("subjects") Collection<String> subjects,
+                                    @Param("publishers") Collection<String> publishers,
+                                    @Param("from") Instant from, Pageable page);
 
     /**
      * findPage와 같되 제목(원제·한국어 제목)에 검색어가 있는 기사만(뉴스 탭 검색, 이슈 #158). 요약은 보지 않는다:

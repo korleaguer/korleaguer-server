@@ -17,6 +17,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -24,9 +26,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -62,6 +66,10 @@ public class NewsListFinder {
     static final int MAX_QUERY = 30;
     /** 많이 나온 말을 셀 최근 기사 수(운영 규모에서 2~3주치) */
     public static final int TOPIC_ROWS = 300;
+    /** 새 기사 수를 세는 가장 먼 과거(이슈 #560). 기기에 둔 마지막 방문 시각이 이보다 오래면 지금에서 이만큼 전으로 자른다 */
+    public static final Duration NEW_COUNT_WINDOW = Duration.ofDays(30);
+    /** 새 기사 수를 한 번에 물을 수 있는 선수 수(내 선수 목록의 상한과 같다) */
+    static final int MAX_NEW_COUNT_IDS = 20;
 
     private final NewsArticleRepository news;
     private final Postings postings;
@@ -69,6 +77,7 @@ public class NewsListFinder {
     private final PlayerRepository players;
     private final AffiliationRepository affiliations;
     private final PhotoSources photos;
+    private final Clock clock;
     /** 지금 news/sources.yml에 있는 언론사 */
     private final Set<String> publishers;
     /** 영어 MLB 매체. 포스팅 선수의 국내 기사만 제목이 MLB 이야기인지 본다 */
@@ -76,13 +85,14 @@ public class NewsListFinder {
 
     public NewsListFinder(NewsArticleRepository news, Postings postings, RosterProperties roster,
                           PlayerRepository players, AffiliationRepository affiliations, PhotoSources photos,
-                          NewsProperties newsProperties) {
+                          NewsProperties newsProperties, Clock clock) {
         this.news = news;
         this.postings = postings;
         this.roster = roster;
         this.players = players;
         this.affiliations = affiliations;
         this.photos = photos;
+        this.clock = clock;
         this.publishers = newsProperties.publishers();
         this.aiPublishers = newsProperties.aiPublishers();
     }
@@ -138,6 +148,96 @@ public class NewsListFinder {
         // 검색 줄 수도 첫 쪽에만(이슈 #183). 웹은 둘째 쪽부터 첫 쪽 값을 그대로 쓴다
         Integer queryCount = top && q != null ? searchRows(scope, postingOnly, q, counted) : null;
         return new NewsListResponse(chips, wanted, page.items(), page.next(), q, topics, queryCount);
+    }
+
+    /**
+     * 선수마다 since 뒤에 처음 나온 기사 수(이슈 #560, 홈·선수 화면의 '새 기사 n건'). 뉴스 탭 목록과 같은 기사만 센다: 지금
+     * 수집하는 언론사, 선수가 주인공인 기사(숨긴 기사 제외), 포스팅 선수의 국내 기사는 MLB 이야기만(kept). 같은 글을 여러
+     * 언론사가 실었으면 한 건이다(SameArticles). 묶음에서 가장 먼저 낸 기사가 since 뒤일 때만 새 기사로 센다: 목록도 그 시각으로
+     * 줄을 세우고, 옛 기사를 다른 언론사가 늦게 실은 것은 새 소식이 아니다. 그래서 since보다 NEAR만큼 이른 기사까지 읽어 묶는다.
+     * 두 선수에게 같이 실린 기사는 선수마다 한 건씩 센다(그 선수를 골라 본 목록에 나온다).
+     * <p>
+     * 읽는 기사는 최대 MAX_ROWS건이다. 운영은 12-13까지 모은 기사가 모두 1,100건 남짓이라 30일·20명이어도 닿지 않는다.
+     * 닿으면 덜 센다(더 세지는 않는다). 응답 캐시는 두지 않는다: since가 기기마다 달라 맞지 않고, 뉴스 탭 목록도 캐시하지 않는다.
+     *
+     * @param ids   쉼표로 이은 선수 번호(1~MAX_NEW_COUNT_IDS개, 겹치면 한 번). 뉴스 탭에서 고를 수 없는 선수는 응답에서 빠진다
+     * @param since 기준 시각(ISO-8601, 예: 2026-12-10T15:00:00Z). NEW_COUNT_WINDOW보다 오래됐으면 그만큼으로, 지금보다 늦으면
+     *              지금으로 자른다
+     * @throws BadRequestException ids나 since 모양이 틀렸을 때
+     */
+    public NewArticleCountsResponse newCounts(String ids, String since) {
+        List<Long> wanted = parseIds(ids);
+        Instant asked = parseSince(since);
+        Instant now = clock.instant();
+        Instant floor = now.minus(NEW_COUNT_WINDOW);
+        // 기기 시계가 빨라 지금보다 늦은 시각이 오면 지금으로 자른다. 그 뒤에 나온 기사를 다음 방문에서 놓치지 않게 한다
+        Instant from = asked.isBefore(floor) ? floor : asked.isAfter(now) ? now : asked;
+        Map<Long, NewsListResponse.Subject> byId = new HashMap<>();
+        subjects().values().stream()
+                .filter(s -> s.playerId() != null)
+                .forEach(s -> byId.putIfAbsent(s.playerId(), s));
+        List<NewsListResponse.Subject> scope = wanted.stream().map(byId::get).filter(Objects::nonNull).toList();
+        Map<String, List<NewsArticle>> bySubject = new HashMap<>();
+        // 묶음의 첫 기사가 이 시각 뒤여야 센다. 상한에 걸려 오래된 쪽이 잘렸으면, 읽은 끝에서 NEAR 안의 묶음은 덜 모였을 수
+        // 있어(옛 원문이 빠져 늦은 사본이 첫 기사로 보인다) 세지 않는다(page의 capped와 같은 처리)
+        Instant countAfter = from;
+        if (!scope.isEmpty() && !publishers.isEmpty()) {
+            Set<String> postingOnly = new HashSet<>();
+            scope.stream().filter(NewsListResponse.Subject::posting).forEach(s -> postingOnly.add(s.nameKo()));
+            List<String> names = scope.stream().map(NewsListResponse.Subject::nameKo).toList();
+            List<NewsArticle> read = news.findShownFrom(names, publishers, from.minus(SameArticles.NEAR),
+                    PageRequest.of(0, MAX_ROWS));
+            if (read.size() >= MAX_ROWS) {
+                Instant complete = read.getLast().getPublishedAt().plus(SameArticles.NEAR);
+                countAfter = complete.isAfter(from) ? complete : from;
+            }
+            read.stream()
+                    .filter(a -> kept(a, postingOnly))
+                    .forEach(a -> bySubject.computeIfAbsent(a.getSubject(), k -> new ArrayList<>()).add(a));
+        }
+        Instant after = countAfter;
+        List<NewArticleCountsResponse.Count> counts = scope.stream()
+                .map(s -> new NewArticleCountsResponse.Count(s.playerId(),
+                        (int) SameArticles.group(bySubject.getOrDefault(s.nameKo(), List.of())).stream()
+                                .filter(g -> earliest(g).getPublishedAt().isAfter(after))
+                                .count()))
+                .toList();
+        return new NewArticleCountsResponse(from, counts);
+    }
+
+    /** "1, 2,5" → [1, 2, 5](겹치면 한 번). 빈 칸은 건너뛴다. 숫자가 아니거나 1~MAX_NEW_COUNT_IDS개가 아니면 400 */
+    static List<Long> parseIds(String ids) {
+        if (ids == null) {
+            throw new BadRequestException("ids is required");
+        }
+        Set<Long> unique = new LinkedHashSet<>();
+        for (String token : ids.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                unique.add(Long.parseLong(trimmed));
+            } catch (NumberFormatException e) {
+                throw new BadRequestException("ids must be numbers");
+            }
+        }
+        if (unique.isEmpty() || unique.size() > MAX_NEW_COUNT_IDS) {
+            throw new BadRequestException("ids must have 1 to " + MAX_NEW_COUNT_IDS + " player ids");
+        }
+        return List.copyOf(unique);
+    }
+
+    /** ISO-8601 시각(Z나 +09:00 같은 시차를 붙인 것). 없거나 모양이 틀리면 400 */
+    static Instant parseSince(String since) {
+        if (since == null || since.isBlank() || since.length() > 64) {
+            throw new BadRequestException("since must be an ISO-8601 instant");
+        }
+        try {
+            return Instant.parse(since.trim());
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("since must be an ISO-8601 instant");
+        }
     }
 
     /**
