@@ -1,5 +1,6 @@
 package com.korleaguer.api.web;
 
+import com.korleaguer.api.article.NewArticleCountsResponse;
 import com.korleaguer.api.article.NewsListFinder;
 import com.korleaguer.api.article.NewsListResponse;
 import com.korleaguer.api.article.NewsPageFinder;
@@ -36,6 +37,15 @@ public class NewsController {
                                  @RequestParam(required = false) String before,
                                  @RequestParam(required = false) String q) {
         return list.find(player, before, q);
+    }
+
+    /**
+     * 선수마다 since 뒤에 처음 나온 기사 수(홈·선수 화면의 '새 기사 n건', 이슈 #560). ids는 쉼표로 이은 선수 번호(1~20개),
+     * since는 기기에 둔 마지막 방문 시각(ISO-8601)이고 30일보다 오래됐으면 30일 전으로 자른다. 모양이 틀리면 400. DB만 읽는다
+     */
+    @GetMapping("/news/new-counts")
+    public NewArticleCountsResponse newCounts(@RequestParam String ids, @RequestParam String since) {
+        return list.newCounts(ids, since);
     }
 
     /**
