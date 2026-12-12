@@ -31,7 +31,7 @@ class NewsConfigTest {
 
         // then
         assertThat(summarizer).isInstanceOf(com.korleaguer.news.ClaudeSummarizer.class);
-        assertThat(summarizer.version()).isEqualTo("claude-haiku-5-5/v5");
+        assertThat(summarizer.version()).isEqualTo("claude-haiku-5-5/v6");
     }
 
     @Test
