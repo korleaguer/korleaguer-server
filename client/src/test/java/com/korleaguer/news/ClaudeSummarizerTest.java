@@ -108,6 +108,8 @@ class ClaudeSummarizerTest {
                 .contains("지난 기록, 계약 금액, 부상 이력, 선수 경력, 다른 선수의 성적 같은 배경으로 시작하지 않는다")
                 .contains("이 기사가 다루는 한국 선수 이야기가 기사에 있으면 그 내용을 꼭 한 문장 넣는다")
                 .contains("한 문장은 50자 안쪽")
+                .contains("누가 평가했는지, 총액·연평균 구분, 선수 이름은 빼지 않는다")
+                .contains("곁가지로 나오는 기사면 둘째 문장에 넣는다")
                 .doesNotContain("가장 중요한 사실부터")
                 .doesNotContain("80자");
     }
@@ -145,6 +147,8 @@ class ClaudeSummarizerTest {
         // 같은 내용이 영어로 2.5배쯤 길다: MLB Trade Rumors 3,842자 기사는 한국어 1,537자 기사처럼 3문장
         assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(241).substring(0, 3842))).isEqualTo(3);
         assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(200).substring(0, 3000))).isEqualTo(2); // 1,200자 꼴
+        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(241).substring(0, 3750))).isEqualTo(2); // 한국어 1,500자 꼴
+        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(241).substring(0, 3751))).isEqualTo(3);
     }
 
     @Test
@@ -169,7 +173,7 @@ class ClaudeSummarizerTest {
         // then
         assertThat(ClaudeSummarizer.PROMPT_VERSION + " " + print)
                 .as("지시문·요청 틀·분량 규칙을 바꿨으면 ClaudeSummarizer.PROMPT_VERSION을 올리고 이 지문을 고친다")
-                .isEqualTo("v6 7ed63d2c7e59e20f");
+                .isEqualTo("v6 498635a7caca779a");
     }
 
     @Test
