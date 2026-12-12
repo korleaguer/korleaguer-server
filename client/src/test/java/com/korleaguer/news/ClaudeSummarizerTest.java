@@ -39,7 +39,7 @@ class ClaudeSummarizerTest {
     @DisplayName("요약 버전에 모델 이름과 지시문 버전을 적는다")
     void theVersionNamesTheModelAndThePromptEdition() {
         // when // then
-        assertThat(new ClaudeSummarizer(null, "claude-haiku-5-5").version()).isEqualTo("claude-haiku-5-5/v5");
+        assertThat(new ClaudeSummarizer(null, "claude-haiku-5-5").version()).isEqualTo("claude-haiku-5-5/v6");
     }
 
     @Test
@@ -67,7 +67,7 @@ class ClaudeSummarizerTest {
     void theInstructionFixesOneSpellingForRatioStats() {
         // when // then
         // 타율·출루율·장타율·OPS는 '0.276' 꼴 하나로(이슈 #200). 규칙 문구를 지우거나 판을 안 올리는 실수를 막는다
-        assertThat(ClaudeSummarizer.PROMPT_VERSION).isEqualTo("v5");
+        assertThat(ClaudeSummarizer.PROMPT_VERSION).isEqualTo("v6");
         assertThat(ClaudeSummarizer.SYSTEM)
                 .contains("타율·출루율·장타율·OPS")
                 .contains("'0.276'")
@@ -99,6 +99,22 @@ class ClaudeSummarizerTest {
     }
 
     @Test
+    @DisplayName("요약 지시문은 첫 문장에 핵심 소식을 쓰고 배경으로 시작하지 말라고 한다")
+    void theInstructionPutsTheNewsFirstAndKeepsSentencesShort() {
+        // when // then
+        // 최근 요약 16건 중 5건이 첫 문장에 작년 기록·계약 금액을 쓰고 핵심을 셋째·넷째 문장에 두었다(이슈 #561)
+        assertThat(ClaudeSummarizer.SYSTEM)
+                .contains("첫 문장에는 이 기사의 핵심 소식을 쓴다")
+                .contains("지난 기록, 계약 금액, 부상 이력, 선수 경력, 다른 선수의 성적 같은 배경으로 시작하지 않는다")
+                .contains("이 기사가 다루는 한국 선수 이야기가 기사에 있으면 그 내용을 꼭 한 문장 넣는다")
+                .contains("한 문장은 50자 안쪽")
+                .contains("누가 평가했는지, 총액·연평균 구분, 선수 이름은 빼지 않는다")
+                .contains("곁가지로 나오는 기사면 둘째 문장에 넣는다")
+                .doesNotContain("가장 중요한 사실부터")
+                .doesNotContain("80자");
+    }
+
+    @Test
     @DisplayName("분량 지시를 그대로 옮겨 쓴 요약은 버린다")
     void anAnswerThatEchoesTheLengthInstructionIsThrownAway() {
         // when // then
@@ -112,24 +128,27 @@ class ClaudeSummarizerTest {
     }
 
     @Test
-    @DisplayName("요약은 세 문장까지고 긴 기사만 네 문장까지다")
-    void theSentencesAreThreeAndFourOnlyForLongArticles() {
+    @DisplayName("요약은 두 문장이고 1,500자를 넘는 긴 기사만 세 문장이다")
+    void theSentencesAreTwoAndThreeOnlyForLongArticles() {
         // when // then
-        assertThat(ClaudeSummarizer.maxSentences("")).isEqualTo(3);
-        assertThat(ClaudeSummarizer.maxSentences("가".repeat(467))).isEqualTo(3); // 짧은 기사는 예전처럼 3문장
-        assertThat(ClaudeSummarizer.maxSentences("가".repeat(1116))).isEqualTo(3); // 운영 기사 중간값
-        assertThat(ClaudeSummarizer.maxSentences("가".repeat(1350))).isEqualTo(3);
-        assertThat(ClaudeSummarizer.maxSentences("가".repeat(1351))).isEqualTo(4); // 긴 기사만 한 문장 더
-        assertThat(ClaudeSummarizer.maxSentences("가".repeat(5000))).isEqualTo(4); // 4문장이 끝
+        // 3~4문장도 휴대폰에서 9~15줄이라 한눈에 들어오지 않았다(이슈 #561)
+        assertThat(ClaudeSummarizer.maxSentences("")).isEqualTo(2);
+        assertThat(ClaudeSummarizer.maxSentences("가".repeat(467))).isEqualTo(2);
+        assertThat(ClaudeSummarizer.maxSentences("가".repeat(1116))).isEqualTo(2); // 운영 기사 중간값
+        assertThat(ClaudeSummarizer.maxSentences("가".repeat(1500))).isEqualTo(2);
+        assertThat(ClaudeSummarizer.maxSentences("가".repeat(1501))).isEqualTo(3); // 긴 기사만 한 문장 더
+        assertThat(ClaudeSummarizer.maxSentences("가".repeat(5000))).isEqualTo(3); // 3문장이 끝
     }
 
     @Test
     @DisplayName("영어 기사는 한국어로 옮긴 길이로 문장 수를 정한다")
     void anEnglishBodyIsCountedAsItsKoreanLength() {
         // when // then
-        // 같은 내용이 영어로 2.5배쯤 길다: MLB Trade Rumors 3,842자 기사는 한국어 1,537자 기사처럼 4문장
-        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(241).substring(0, 3842))).isEqualTo(4);
-        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(200).substring(0, 3000))).isEqualTo(3); // 1,200자 꼴
+        // 같은 내용이 영어로 2.5배쯤 길다: MLB Trade Rumors 3,842자 기사는 한국어 1,537자 기사처럼 3문장
+        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(241).substring(0, 3842))).isEqualTo(3);
+        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(200).substring(0, 3000))).isEqualTo(2); // 1,200자 꼴
+        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(241).substring(0, 3750))).isEqualTo(2); // 한국어 1,500자 꼴
+        assertThat(ClaudeSummarizer.maxSentences("Roh was posted. ".repeat(241).substring(0, 3751))).isEqualTo(3);
     }
 
     @Test
@@ -154,7 +173,7 @@ class ClaudeSummarizerTest {
         // then
         assertThat(ClaudeSummarizer.PROMPT_VERSION + " " + print)
                 .as("지시문·요청 틀·분량 규칙을 바꿨으면 ClaudeSummarizer.PROMPT_VERSION을 올리고 이 지문을 고친다")
-                .isEqualTo("v5 fc4fb505e2e6943a");
+                .isEqualTo("v6 498635a7caca779a");
     }
 
     @Test

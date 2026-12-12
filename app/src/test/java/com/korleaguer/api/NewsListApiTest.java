@@ -97,6 +97,57 @@ class NewsListApiTest {
     }
 
     @Test
+    @DisplayName("기사에 붙은 이적 소식 종류가 목록에 나오고 없으면 비어 있다")
+    void itemsCarryTheMoveKind() throws Exception {
+        // given
+        moveKind(save("김혜성", "김혜성 다저스 트레이드 가능성", "마이데일리", T0), NewsArticle.MoveKind.TRADE_RUMOR);
+        save("김혜성", "김혜성 겨울 훈련", "마이데일리", T0.minusSeconds(60));
+
+        // when
+        JsonNode page = page("김혜성", null);
+
+        // then
+        assertThat(page.get("items").get(0).get("moveKind").asString()).isEqualTo("TRADE_RUMOR");
+        JsonNode none = page.get("items").get(1).get("moveKind");
+        assertThat(none == null || none.isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("대표 기사에 이적 소식 종류가 없으면 같은 선수의 사본에 붙은 종류를 쓰고 다른 선수 것은 쓰지 않는다")
+    void moveKindComesFromTheSamePlayersCopyOnly() throws Exception {
+        // given
+        save("김하성", "김하성 디트로이트 계약", "마이데일리", T0); // 대표(가장 먼저 냄), 종류 없음
+        moveKind(save("김하성", "김하성 디트로이트 계약", "스포츠조선", T0.plusSeconds(600)), NewsArticle.MoveKind.SIGNED);
+        save("김혜성", "김혜성 다저스 소식", "마이데일리", T0.minusSeconds(3600)); // 대표, 종류 없음
+        moveKind(save("이정후", "김혜성 다저스 소식", "마이데일리", T0.minusSeconds(3000)), NewsArticle.MoveKind.TRADE_RUMOR);
+
+        // when
+        JsonNode page = page(null, null);
+
+        // then
+        assertThat(titles(page)).containsExactly("김하성 디트로이트 계약", "김혜성 다저스 소식");
+        assertThat(page.get("items").get(0).get("moveKind").asString()).isEqualTo("SIGNED");
+        JsonNode other = page.get("items").get(1).get("moveKind");
+        assertThat(other == null || other.isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("대표 기사를 이적 소식이 아니라고 판정했으면 사본의 종류로 바꾸지 않는다")
+    void aLeadJudgedNotAMoveKeepsNoMoveKind() throws Exception {
+        // given
+        moveKind(save("김하성", "김하성 디트로이트 이야기", "마이데일리", T0), null); // 대표, AI가 이적 소식 아님으로 봄
+        moveKind(save("김하성", "김하성 디트로이트 이야기", "스포츠조선", T0.plusSeconds(600)), NewsArticle.MoveKind.TRADE_RUMOR);
+
+        // when
+        JsonNode page = page("김하성", null);
+
+        // then
+        assertThat(titles(page)).containsExactly("김하성 디트로이트 이야기");
+        JsonNode kind = page.get("items").get(0).get("moveKind");
+        assertThat(kind == null || kind.isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("선수를 고르면 그 선수 기사만 나온다")
     void onePlayerKeepsOnlyThatPlayersArticles() throws Exception {
         // given
@@ -745,6 +796,11 @@ class NewsListApiTest {
         int n = ++seq;
         return news.save(new NewsArticle(subject, "https://news.example/" + n, "h" + n, title, publisher, publishedAt,
                 publishedAt.plusSeconds(60)));
+    }
+
+    private void moveKind(NewsArticle article, NewsArticle.MoveKind kind) {
+        article.destinationsTagged("claude-haiku-5-5/v1", T0, false, kind);
+        news.save(article);
     }
 
     private void offTopic(NewsArticle article) {
