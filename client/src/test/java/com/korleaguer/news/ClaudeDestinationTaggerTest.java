@@ -108,6 +108,8 @@ class ClaudeDestinationTaggerTest {
                 .isEqualTo(NewsArticle.MoveKind.FA_RUMOR);
         assertThat(ClaudeDestinationTagger.parse("소식: 계약\nDET +").orElseThrow().moveKind())
                 .isEqualTo(NewsArticle.MoveKind.SIGNED);
+        assertThat(ClaudeDestinationTagger.parse("소식: 방출설\n주인공: 예").orElseThrow().moveKind())
+                .isEqualTo(NewsArticle.MoveKind.RELEASE_RUMOR);
         assertThat(ClaudeDestinationTagger.parse("소식: 없음\n주인공: 예").orElseThrow().moveKind()).isNull();
         assertThat(ClaudeDestinationTagger.parse("소식: 루머\n주인공: 예").orElseThrow().moveKind()).isNull();
     }
@@ -172,7 +174,7 @@ class ClaudeDestinationTaggerTest {
         assertThat(ClaudeDestinationTagger.versionOf("claude-haiku-5-5", DestinationTagger.Kind.POSTING))
                 .isEqualTo("claude-haiku-5-5/d3");
         assertThat(ClaudeDestinationTagger.versionOf("claude-haiku-5-5", DestinationTagger.Kind.MLB))
-                .isEqualTo("claude-haiku-5-5/m3");
+                .isEqualTo("claude-haiku-5-5/m4");
         assertThat(ClaudeDestinationTagger.fitsRecord("claude-haiku-5-5")).isTrue();
         assertThat(ClaudeDestinationTagger.fitsRecord("x".repeat(60))).isFalse();
     }

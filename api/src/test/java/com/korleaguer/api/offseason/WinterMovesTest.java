@@ -118,6 +118,42 @@ class WinterMovesTest {
     }
 
     @Test
+    @DisplayName("방출설도 소문이라 그날 가장 많이 거론된 팀을 가는 팀으로 두고 더 최근이면 트레이드설보다 앞선다")
+    void aReleaseRumorIsARumor() {
+        // given 12월 6일 방출설(거론 팀 없음 하나, 텍사스 하나), 12월 3일 트레이드설(토론토)
+        WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(moved("LAD", "2024-12-18")),
+                article(MoveKind.RELEASE_RUMOR, "2026-12-06T03:00:00Z"),
+                article(MoveKind.RELEASE_RUMOR, "2026-12-06T02:00:00Z", "TEX"),
+                article(MoveKind.TRADE_RUMOR, "2026-12-03T02:00:00Z", "TOR"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(kim), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::date, WinterMoves.Latest::team,
+                        WinterMoves.Latest::toTeam)
+                .containsExactly(MoveKind.RELEASE_RUMOR, LocalDate.parse("2026-12-06"), "LAD", "TEX");
+    }
+
+    @Test
+    @DisplayName("계약 뒤에 나온 방출설도 다른 팀이 거론되면 계약보다 앞선 소식이다")
+    void aReleaseRumorAfterTheSigningIsTheLatestNews() {
+        // given
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.RELEASE_RUMOR, "2026-12-04T03:00:00Z", "SEA"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::toTeam)
+                .containsExactly(MoveKind.RELEASE_RUMOR, "SEA");
+    }
+
+    @Test
     @DisplayName("계약 뒤 소문이라도 계약한 팀 말고 갈 팀이 거론되지 않으면 계약이 소식이다")
     void aRumorWithoutAnotherTeamDoesNotHideTheSigning() {
         // given 11월 25일 디트로이트 계약, 11월 26일 '안 풀리면 시즌 중 결별할 수도' 평가가 트레이드설로 나뉨(거론 팀은

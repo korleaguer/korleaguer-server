@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,7 @@ import java.util.function.Function;
  * 홈의 '이번 겨울 이적 소식'(GET /api/home의 moves, 이슈 #504). 비시즌에만 있다. 우리 선수 기사에서 AI가 고른 이적 소식
  * 종류(NewsArticle.MoveKind)와 거론 팀으로 만든다. 순수 계산이다(WinterMovesFinder가 DB에서 읽어 넘긴다).
  *
- * @param players 선수마다 최근 RECENT일 안의 가장 최근 소식(트레이드설·이적설·계약) 한 건, 소식이 늦은 순. 팀 영입은 그
+ * @param players 선수마다 최근 RECENT일 안의 가장 최근 소식(트레이드설·방출설·이적설·계약) 한 건, 소식이 늦은 순. 팀 영입은 그
  *                선수가 옮기는 소식이 아니라 창에만 둔다.
  *                최근 소식이 있는 선수가 없으면 빈 목록이다(화면은 카드를 두지 않는다)
  * @param stories 창에 보일 소식(최근 STORIES일 안, 팀 영입 포함, 계약한 팀이 확인되지 않은 계약 기사는 뺀다). 같은 글을 실은
@@ -35,11 +36,13 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
     /** 창에 보일 소식의 기간 */
     static final Duration STORIES = Duration.ofDays(30);
     static final int MAX_STORIES = 40;
+    /** 카드에서 소문으로 다루는 종류: 계약으로 끝나고, 그날 가장 많이 거론된 팀을 가는 쪽으로 둔다(방출설은 이슈 #568) */
+    static final Set<MoveKind> RUMORS = EnumSet.of(MoveKind.TRADE_RUMOR, MoveKind.RELEASE_RUMOR, MoveKind.FA_RUMOR);
 
     /**
      * 카드 한 줄.
      *
-     * @param kind      TRADE_RUMOR(트레이드설)·FA_RUMOR(이적설)·SIGNED(계약)
+     * @param kind      TRADE_RUMOR(트레이드설)·RELEASE_RUMOR(방출설)·FA_RUMOR(이적설)·SIGNED(계약)
      * @param date      그 소식이 나온 날(한국 날짜). 계약이면 처음 보도된 날
      * @param team      떠나는 쪽 팀(MLB 약어): 소문이면 지금 소속(FA면 마지막 소속), 계약이면 계약 전 소속. 모르면 null
      * @param toTeam    가는 쪽 팀: 그날 기사에서 가장 많이 거론된 팀(계약이면 계약한 팀). 기사에 없으면 null
@@ -131,7 +134,7 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
      *   <li>계약은 처음 보도된 날이 소식의 날이다. 계약 뒤에도 평가·분석 기사가 며칠씩 이어져(2026-11 김하성: 11-25 합의 →
      *       12-05 평가), 마지막 기사 날로 두면 계약 날짜가 밀린다. 계약한 팀은 계약 기사에서 가장 많이 거론된 팀이다.
      *       확인된 팀(signedTeams)이 없는 계약 기사는 세지 않는다.</li>
-     *   <li>계약을 처음 보도한 날 뒤에 나온 트레이드설·이적설이 있으면 그 가장 최근 소문이 소식이다(그 전 소문은 계약으로 끝났다).
+     *   <li>계약을 처음 보도한 날 뒤에 나온 트레이드설·방출설·이적설이 있으면 그 가장 최근 소문이 소식이다(그 전 소문은 계약으로 끝났다).
      *       가는 팀은 그날 소문 기사에서 가장 많이 거론된 팀이다. 단 계약한 팀·지금 소속 말고 다른 팀이 거론된 소문만 센다.
      *       계약 직후 '안 풀리면 시즌 중 결별할 수도' 같은 계약 평가가 소문으로 나뉘어 계약 소식을 가렸다(2026-12 운영 김하성
      *       11-26). FA로 계약한 선수는 그해 6월 15일 전에는 본인 동의 없이 트레이드할 수 없어, 갈 팀 없는 소문은 계약을 덮을 만하지
@@ -153,7 +156,7 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .min(Comparator.naturalOrder())
                 .orElse(null);
         List<NewsArticle> rumors = p.news().stream()
-                .filter(a -> a.getMoveKind() == MoveKind.TRADE_RUMOR || a.getMoveKind() == MoveKind.FA_RUMOR)
+                .filter(a -> RUMORS.contains(a.getMoveKind()))
                 .filter(a -> signedOn == null || (KoreanTime.kstDate(a.getPublishedAt()).isAfter(signedOn)
                         && linkedTeams.apply(a.getId()).stream().anyMatch(t -> !t.equals(signedTeam) && !t.equals(p.team()))))
                 .toList();
