@@ -48,7 +48,7 @@ public final class AdminContent {
                           Instant publishedAt, Instant fetchedAt, @Nullable String summary, @Nullable String summaryModel,
                           @Nullable Instant enrichedAt, int enrichAttempts, boolean summaryGivenUp,
                           @Nullable Boolean offTopic,
-                          @Schema(allowableValues = {"TRADE_RUMOR", "FA_RUMOR", "SIGNED", "TEAM_ADDITION"})
+                          @Schema(allowableValues = {"TRADE_RUMOR", "RELEASE_RUMOR", "FA_RUMOR", "SIGNED", "TEAM_ADDITION"})
                           @Nullable String moveKind,
                           @Nullable Instant hiddenAt, boolean activePublisher, List<Destination> destinations) {
 

@@ -3022,6 +3022,7 @@
             ],
             "enum" : [
               "TRADE_RUMOR",
+              "RELEASE_RUMOR",
               "FA_RUMOR",
               "SIGNED",
               "TEAM_ADDITION",
@@ -5884,6 +5885,7 @@
             ],
             "enum" : [
               "TRADE_RUMOR",
+              "RELEASE_RUMOR",
               "FA_RUMOR",
               "SIGNED",
               "TEAM_ADDITION",
@@ -8531,6 +8533,7 @@
             "type" : "string",
             "enum" : [
               "TRADE_RUMOR",
+              "RELEASE_RUMOR",
               "FA_RUMOR",
               "SIGNED",
               "TEAM_ADDITION"
@@ -8592,6 +8595,7 @@
             "type" : "string",
             "enum" : [
               "TRADE_RUMOR",
+              "RELEASE_RUMOR",
               "FA_RUMOR",
               "SIGNED",
               "TEAM_ADDITION"
