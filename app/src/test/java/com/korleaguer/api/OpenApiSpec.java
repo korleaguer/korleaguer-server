@@ -280,6 +280,8 @@ public final class OpenApiSpec {
         }
         call(mvc, spec, "/api/my", "/api/my?ids=" + String.join(",", ids) + "&days=30", 200, errors, answered);
         JsonNode news = call(mvc, spec, "/api/news", "/api/news", 200, errors, answered);
+        call(mvc, spec, "/api/news/new-counts",
+                "/api/news/new-counts?ids=" + String.join(",", ids) + "&since=2000-01-01T00:00:00Z", 200, errors, answered);
         for (JsonNode item : news.path("items")) {
             call(mvc, spec, "/api/news/{id}", "/api/news/" + item.path("id").asText(), 200, errors, answered);
         }
