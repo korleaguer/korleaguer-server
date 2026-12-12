@@ -36,7 +36,11 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
     /** 창에 보일 소식의 기간 */
     static final Duration STORIES = Duration.ofDays(30);
     static final int MAX_STORIES = 40;
-    /** 카드에서 소문으로 다루는 종류: 계약으로 끝나고, 그날 가장 많이 거론된 팀을 가는 쪽으로 둔다(방출설은 이슈 #568) */
+    /**
+     * 카드에서 소문으로 다루는 종류: 계약으로 끝나고, 그날 가장 많이 거론된 팀을 가는 쪽으로 둔다(방출설은 이슈 #568).
+     * 계약 뒤 방출설도 다른 팀이 거론될 때만 계약을 덮는다. 계약 직후 '안 풀리면 시즌 중 결별' 평가가 이제 방출설로 나뉘어
+     * (2026-12 운영 김하성 기사 512·535), 갈 팀 없는 방출설까지 받으면 계약 소식을 다시 가린다
+     */
     static final Set<MoveKind> RUMORS = EnumSet.of(MoveKind.TRADE_RUMOR, MoveKind.RELEASE_RUMOR, MoveKind.FA_RUMOR);
 
     /**
@@ -165,9 +169,9 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
             if (date.isBefore(since)) {
                 return null;
             }
-            MoveKind kind = rumors.getFirst().getMoveKind();
+            MoveKind kind = kind(p, rumors.getFirst());
             List<NewsArticle> sameDay = rumors.stream()
-                    .filter(a -> a.getMoveKind() == kind && KoreanTime.kstDate(a.getPublishedAt()).equals(date))
+                    .filter(a -> kind(p, a) == kind && KoreanTime.kstDate(a.getPublishedAt()).equals(date))
                     .toList();
             String toTeam = mostLinked(sameDay, linkedTeams, p.team());
             return new Latest(p.playerId(), p.nameKo(), p.photo(), p.photoTeam(), kind, date, p.team(), toTeam,
@@ -249,8 +253,16 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .filter(t -> signing || !t.equals(p.team()))
                 .findFirst()
                 .orElse(null);
-        return new Story(p.playerId(), p.nameKo(), a.getMoveKind(), KoreanTime.kstDate(a.getPublishedAt()), toTeam,
+        return new Story(p.playerId(), p.nameKo(), kind(p, a), KoreanTime.kstDate(a.getPublishedAt()), toTeam,
                 korean(toTeam), a.getId(), a.getTitle(), a.getTitleKo(), a.getPublisher(), g.alsoBy());
+    }
+
+    /**
+     * 기사의 이적 소식 종류. FA 선수는 방출될 구단이 없어 방출설을 이적설로 본다(AI는 그 선수가 FA인지 모르고 '원소속팀이
+     * 내보낸다'를 방출설로 나눌 수 있다, 이슈 #568)
+     */
+    private static MoveKind kind(PlayerNews p, NewsArticle a) {
+        return p.freeAgent() && a.getMoveKind() == MoveKind.RELEASE_RUMOR ? MoveKind.FA_RUMOR : a.getMoveKind();
     }
 
     private static @Nullable String korean(@Nullable String team) {

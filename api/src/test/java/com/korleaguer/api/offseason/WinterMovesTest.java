@@ -154,6 +154,39 @@ class WinterMovesTest {
     }
 
     @Test
+    @DisplayName("계약 직후 '안 풀리면 결별' 방출설은 다른 팀이 거론되지 않으면 계약을 가리지 않는다")
+    void aReleaseRumorWithoutAnotherTeamDoesNotHideTheSigning() {
+        // given 11월 25일 디트로이트 계약, 11월 26일 '예상대로 안 풀리면 시즌 도중 결별' 평가가 방출설로 나뉨(거론 팀 없음)
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                article(MoveKind.RELEASE_RUMOR, "2026-11-26T03:00:00Z"),
+                article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::date)
+                .containsExactly(MoveKind.SIGNED, LocalDate.parse("2026-11-25"));
+    }
+
+    @Test
+    @DisplayName("FA 선수의 방출설은 방출될 구단이 없어 카드와 창에 이적설로 나온다")
+    void aFreeAgentsReleaseRumorIsAnFaRumor() {
+        // given FA 김하성, 12월 6일 '애틀랜타가 내보낼 것' 기사가 방출설로 나뉨(필라델피아 거론)
+        WinterMoves.PlayerNews ha = freeAgent(3, "김하성", "ATL", List.of(left("ATL", "2026-11-03")),
+                article(MoveKind.RELEASE_RUMOR, "2026-12-06T03:00:00Z", "PHI"));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).extracting(WinterMoves.Latest::kind, WinterMoves.Latest::toTeam)
+                .containsExactly(tuple(MoveKind.FA_RUMOR, "PHI"));
+        assertThat(moves.stories()).extracting(WinterMoves.Story::kind).containsExactly(MoveKind.FA_RUMOR);
+    }
+
+    @Test
     @DisplayName("계약 뒤 소문이라도 계약한 팀 말고 갈 팀이 거론되지 않으면 계약이 소식이다")
     void aRumorWithoutAnotherTeamDoesNotHideTheSigning() {
         // given 11월 25일 디트로이트 계약, 11월 26일 '안 풀리면 시즌 중 결별할 수도' 평가가 트레이드설로 나뉨(거론 팀은
