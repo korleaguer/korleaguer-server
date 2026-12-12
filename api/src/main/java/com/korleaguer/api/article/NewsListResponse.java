@@ -1,5 +1,6 @@
 package com.korleaguer.api.article;
 
+import com.korleaguer.domain.NewsArticle;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
@@ -65,6 +66,8 @@ public record NewsListResponse(
      *
      * @param alsoBy 같은 글을 실은 다른 언론사(낸 순)
      * @param who    누구 기사인지(한글 이름). 같은 기사가 여러 선수에 걸렸으면 모두, 대표 기사의 선수가 먼저
+     * @param moveKind 대표 기사 선수(who의 첫 이름)의 이적 소식 종류(AI가 고른 것, 이슈 #563). 대표 기사에 없으면 같은 묶음에서
+     *                 그 선수의 다른 사본에 붙은 종류. 이적 소식이 아니거나 아직 고르지 않았으면 null
      */
     public record Item(
             @Nullable Long id,
@@ -75,7 +78,8 @@ public record NewsListResponse(
             @Nullable String titleKo,
             @Nullable String imageUrl,
             List<String> alsoBy,
-            List<String> who) {
+            List<String> who,
+            NewsArticle.@Nullable MoveKind moveKind) {
 
         public Item {
             alsoBy = alsoBy == null ? List.of() : List.copyOf(alsoBy);

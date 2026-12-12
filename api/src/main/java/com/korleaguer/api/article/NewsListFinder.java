@@ -429,8 +429,14 @@ public class NewsListFinder {
                 .map(NewsArticle::getSubject)
                 .distinct()
                 .toList();
+        // 이적 소식 종류는 선수마다 따로 고른다. 대표 기사 선수의 것을 대표 기사에서, 없으면 같은 묶음의 그 선수 사본에서 가져온다
+        NewsArticle.MoveKind moveKind = Stream.concat(Stream.of(a), g.members().stream())
+                .filter(m -> m.getSubject().equals(a.getSubject()) && m.getMoveKind() != null)
+                .map(NewsArticle::getMoveKind)
+                .findFirst()
+                .orElse(null);
         return new NewsListResponse.Item(a.getId(), a.getTitle(), a.getUrl(), a.getPublisher(), a.getPublishedAt(),
-                a.getTitleKo(), a.getImageUrl(), g.alsoBy(), who);
+                a.getTitleKo(), a.getImageUrl(), g.alsoBy(), who, moveKind);
     }
 
     /**
