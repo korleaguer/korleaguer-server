@@ -25,14 +25,19 @@ public enum VideoScene {
     /** ABS 챌린지(판정 확인) */
     CHALLENGE;
 
-    // 한국어 낱말. 확인 순서가 뜻이다: 끝내기 → 챌린지 → 홈런 → 아웃 쪽 → 안타 쪽('타점 땅볼 아웃'은 아웃 쪽, '챌린지 후 안타'는 챌린지)
+    // 한국어 낱말. 확인 순서가 뜻이다: 끝내기 → 챌린지 → 수비 쪽 예외 → 홈런 → 아웃 쪽 → 안타 쪽('타점 땅볼 아웃'은 아웃 쪽,
+    // '챌린지 후 안타'는 챌린지, '홈런 강탈 캐치'는 수비, '도루 실패'는 아웃 쪽)
     private static final List<String> KO_CHALLENGE = List.of("챌린지", "ABS");
-    private static final List<String> KO_OUT = List.of("땅볼", "희생", "병살", "아웃", "삼진", "뜬공");
+    /** 홈런·안타 낱말이 들어 있어도 수비·기타인 장면: 홈런을 빼앗은 캐치, 몸에 맞는 공 */
+    private static final List<String> KO_FIELDING = List.of("강탈", "몸에 맞는");
+    private static final List<String> KO_OUT = List.of("땅볼", "희생", "병살", "아웃", "삼진", "뜬공", "도루 실패", "도루 저지");
     private static final List<String> KO_HIT = List.of("안타", "타점", "적시", "루타", "도루");
 
     private static final Pattern EN_WALK_OFF = Pattern.compile("walk-?off");
     private static final Pattern EN_CHALLENGE = Pattern.compile("\\babs\\b|challenge");
-    private static final Pattern EN_HOME_RUN = Pattern.compile("homer|home run|grand slam|inside-the-park|back-to-back");
+    private static final Pattern EN_FIELDING = Pattern.compile("\\brob(s|bed|bing)?\\b|hit by (a )?pitch");
+    private static final Pattern EN_HOME_RUN = Pattern.compile(
+            "homer|home run|grand slam|inside-the-park|back-to-back(?! (singles|doubles|triples|hits|walks))");
     private static final Pattern EN_OUT = Pattern.compile(
             "ground ?out|grounder|\\bsac\\b|sacrifice|double play|turns? two|force ?out|strikes? out|strikeout"
                     + "|\\bout\\b|fly ?out|pop fly|lineout|thrown out|caught stealing");
@@ -53,6 +58,9 @@ public enum VideoScene {
         if (KO_CHALLENGE.stream().anyMatch(t::contains)) {
             return CHALLENGE;
         }
+        if (KO_FIELDING.stream().anyMatch(t::contains)) {
+            return FIELDING;
+        }
         if (t.contains("홈런")) {
             return HOME_RUN;
         }
@@ -68,6 +76,9 @@ public enum VideoScene {
         }
         if (EN_CHALLENGE.matcher(t).find()) {
             return CHALLENGE;
+        }
+        if (EN_FIELDING.matcher(t).find()) {
+            return FIELDING;
         }
         if (EN_HOME_RUN.matcher(t).find()) {
             return HOME_RUN;

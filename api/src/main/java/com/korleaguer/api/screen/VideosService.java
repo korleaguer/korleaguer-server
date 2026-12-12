@@ -41,8 +41,9 @@ import java.util.Set;
  *   <li>영상 스위치(korleaguer.videos.enabled)를 끄면 빈 목록이다(경기 상세와 같은 스위치).</li>
  *   <li>순서는 장면 종류 순이다(order, 이슈 #566). 시즌 중인지는 홈과 같은 기준(OffSeasonFinder.inSeason)으로 본다.</li>
  * </ul>
- * 응답은 하나라 통째로 캐시한다(ResponseCaches.VIDEOS_CACHE, 데이터가 바뀌면 ResponseCaches가 비운다). 시즌 중인지는 시각에 따라
- * 바뀌지만 시즌이 시작하고 끝나는 때는 경기 기록이 저장되며 캐시가 비워진다.
+ * 응답은 하나라 통째로 캐시한다(ResponseCaches.VIDEOS_CACHE, 데이터가 바뀌면 ResponseCaches가 비운다). 시즌 중인지는 데이터
+ * 쓰기 없이도 바뀐다(마지막 경기 뒤 7일). 그 변화는 날짜가 바뀔 때 캐시를 모두 비우는 CacheWarmer.clearIfTimeChanged가 하루 안에
+ * 맞춘다.
  */
 @Service
 @Transactional(readOnly = true)

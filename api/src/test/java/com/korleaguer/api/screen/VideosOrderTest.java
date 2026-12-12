@@ -138,6 +138,10 @@ class VideosOrderTest {
             "역전 번트 안타, HIT",
             "타점 볼넷, HIT",
             "2루 도루, HIT",
+            "2루 도루 실패, OUT",
+            "도루 저지, OUT",
+            "홈런 강탈 캐치, FIELDING",
+            "몸에 맞는 공으로 출루, FIELDING",
             "김혜성의 볼넷으로 테오스카 에르난데스 득점, FIELDING",
             "환상적인 백핸드 캐치, FIELDING",
     })
@@ -158,6 +162,10 @@ class VideosOrderTest {
             "Ha-Seong Kim's go-ahead bunt single, HIT",
             "Jung Hoo Lee extends hitting streak to 18 games, HIT",
             "Jung Hoo Lee's sliding catch, FIELDING",
+            "Lee robs a homer at the wall, FIELDING",
+            "Song hit by pitch, FIELDING",
+            "Back-to-back doubles in the 3rd, HIT",
+            "Lee caught stealing second, OUT",
     })
     @DisplayName("한국어 제목이 아직 없으면 영어 제목으로 나눈다")
     void sceneFromEnglishTitleWhenNoKorean(String title, VideoScene expected) {
