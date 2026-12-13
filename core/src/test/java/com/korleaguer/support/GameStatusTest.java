@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** MLB 경기 상태 → 저장하는 소문자 글자, 저장된 글자 → enum */
 class GameStatusTest {
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}·{1}·{2} → {3}")
     @DisplayName("MLB 경기 상태를 웹이 쓰는 값으로 바꾸고, 처음 보는 상태는 그 이름을 쓴다")
     @CsvSource(delimiter = '|', nullValues = "NULL", textBlock = """
             Final   | F    | Final                | final
@@ -38,7 +38,7 @@ class GameStatusTest {
         assertThat(GameStatus.fromMlb(abstractState, codedState, detailedState)).isEqualTo(expected);
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0} → {1}")
     @DisplayName("저장된 글자를 enum으로 읽고, 표에 없는 글자는 OTHER, 없으면 UNKNOWN이다")
     @CsvSource(delimiter = '|', nullValues = "NULL", textBlock = """
             scheduled     | SCHEDULED

@@ -55,6 +55,8 @@ dependencies {
 	testImplementation 'org.testcontainers:testcontainers-mysql'
 	// 응답 모양 명세(openapi.json)를 뽑는 데만 쓴다. 운영 실행 파일에는 넣지 않는다(OpenApiSpecTest)
 	testImplementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1'
+	// 모든 모듈의 테스트 규칙(TestConventionsArchitectureTest)과 운영 코드 시계 규칙(ClockArchitectureTest). TESTING.md
+	testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -75,8 +77,14 @@ tasks.named('bootJar') {
 	archiveBaseName = 'korleaguer-server'
 }
 
+// TestConventionsArchitectureTest가 읽는 다른 모듈의 테스트 클래스 폴더. 먼저 컴파일하고, 바뀌면 app 테스트도 다시 돈다
+def moduleTestClasses = ['core', 'client', 'batch', 'api', 'member']
+
 tasks.named('test') {
 	useJUnitPlatform()
+	dependsOn(moduleTestClasses.collect { ":${it}:testClasses" })
+	inputs.files(moduleTestClasses.collect { rootProject.file("${it}/build/classes/java/test") })
+		.withPropertyName('moduleTestClasses').withPathSensitivity(PathSensitivity.RELATIVE)
 	// 스프링을 띄우는 테스트가 많아(56개) 띄운 문맥이 캐시에 쌓인다. Gradle 기본 힙(512MB)으로는 CI에서 메모리 부족으로 멈췄다(#431)
 	maxHeapSize = '1g'
 	// KORLEAGUER_TEST_DB=mysql이면 여러 테스트가 함께 쓰는 DB를 운영과 같은 MySQL(Testcontainers, Docker 필요)로 바꾼다.
