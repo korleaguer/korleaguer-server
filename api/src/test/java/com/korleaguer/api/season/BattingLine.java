@@ -120,9 +120,13 @@ public final class BattingLine {
     }
 
     public Batting build() {
+        if (!totalBasesKnown && totalBases != null) {
+            throw new IllegalStateException("totalBases와 withoutTotalBases를 함께 쓸 수 없다");
+        }
         int extra = doubles == null ? 0 : doubles + 2 * triples;
         int bases = hits + extra + 3 * homeRuns;
-        return new Batting(atBats, runs, hits, doubles, triples, homeRuns, rbi, walks, strikeouts, hitByPitch, stolenBases, sacFlies,
+        return new Batting(atBats, runs, hits, doubles, triples, homeRuns, rbi, walks, strikeouts, hitByPitch, stolenBases,
+                sacFlies,
                 !totalsKnown ? null : plateAppearances != null ? plateAppearances : atBats + walks + hitByPitch + sacFlies,
                 !totalsKnown || !totalBasesKnown ? null : totalBases != null ? totalBases : Integer.valueOf(bases));
     }
