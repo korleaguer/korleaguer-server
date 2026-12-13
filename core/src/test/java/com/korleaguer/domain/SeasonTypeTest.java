@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SeasonTypeTest {
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0} → {1}")
     @DisplayName("정규시즌 경기와 가을 야구 네 단계 경기를 정규시즌·포스트시즌으로 가른다")
     @CsvSource({"R, REGULAR", "F, POSTSEASON", "D, POSTSEASON", "L, POSTSEASON", "W, POSTSEASON"})
     void storedGameTypes(String gameType, SeasonType expected) {

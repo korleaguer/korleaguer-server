@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 쓴 SQL이 어느 응답을 바꿀 수 있는지 가른다: 모두(ALL), 홈만(HOME, 기사 제목), 영상 목록만(VIDEOS), 없음(NONE) */
 class DataChangesTest {
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0} → {1}")
     @DisplayName("SQL마다 모든 응답을 바꾸는지, 홈만 바꾸는지, 영상 목록만 바꾸는지, 아무것도 안 바꾸는지 가른다")
     @CsvSource(delimiter = ';', textBlock = """
             insert into game (game_pk,status_state) values (?,?); ALL
@@ -46,7 +46,7 @@ class DataChangesTest {
         assertThat(DataChanges.scopeOf(sql)).isEqualTo(expected);
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0} → 전체 {1}, 홈 {2}, 영상 {3}")
     @DisplayName("SQL을 살피면 글자는 그대로 돌려주고, 바뀌는 쪽의 변경 번호만 올린다")
     @CsvSource(delimiter = ';', textBlock = """
             update game set status_state=? where game_pk=?; 1; 0; 0

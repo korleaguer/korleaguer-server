@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 경기 갱신 차례: 한국 시간 01:00~16:00이면 12분마다, 그 밖에는 정각 근처만 */
 class IngestSchedulerTest {
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}에 갱신하나: {1}")
     @DisplayName("경기 갱신은 한국 시간 1시부터 16시까지 늘, 그 밖에는 정각에만 한다")
     @CsvSource(textBlock = """
             2026-09-26T16:00:00Z, true
