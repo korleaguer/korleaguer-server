@@ -95,7 +95,8 @@ public final class AdminIngest {
      */
     public record MlbAsk(long id,
                          @Schema(allowableValues = {"SEASON_DATES", "LOOK_AHEAD", "KOREAN_RECORDS", "KOREAN_RECORDS_FAILED",
-                                 "LEAGUE_AVERAGE_EMPTY", "LEAGUE_AVERAGE_FAILED"}) String subject,
+                                 "LEAGUE_AVERAGE_EMPTY", "LEAGUE_AVERAGE_FAILED", "STANDINGS", "TEAM_HITTERS",
+                                 "OPENING_GAMES"}) String subject,
                          @Nullable String askKey, @Nullable Instant askedAt) {
     }
 

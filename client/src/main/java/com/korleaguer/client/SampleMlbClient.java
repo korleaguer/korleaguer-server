@@ -291,6 +291,99 @@ public class SampleMlbClient implements MlbClient {
         return Math.round(value * 100) / 100.0;
     }
 
+    /** 샘플 순위표의 지구: 팀 번호 → {리그, 지구}. 샘플 일정에 나오는 팀만 둔다 */
+    private static final Map<Long, long[]> SAMPLE_DIVISIONS = Map.ofEntries(
+            Map.entry(137L, new long[]{104, 203}), Map.entry(119L, new long[]{104, 203}),
+            Map.entry(135L, new long[]{104, 203}), Map.entry(109L, new long[]{104, 203}),
+            Map.entry(115L, new long[]{104, 203}), Map.entry(158L, new long[]{104, 205}),
+            Map.entry(134L, new long[]{104, 205}), Map.entry(112L, new long[]{104, 205}),
+            Map.entry(144L, new long[]{104, 204}), Map.entry(120L, new long[]{104, 204}),
+            Map.entry(121L, new long[]{104, 204}), Map.entry(142L, new long[]{103, 202}),
+            Map.entry(118L, new long[]{103, 202}), Map.entry(114L, new long[]{103, 202}));
+
+    /**
+     * 샘플 순위표: 샘플 일정의 그 시즌 끝난 정규시즌 경기로 팀마다 승패를 세고, 지구(SAMPLE_DIVISIONS)마다 승이 많은 순으로 줄 세운다.
+     * 와일드카드는 실제 규칙이 아니라 같은 리그 지구 2위 이하 팀 중 가장 앞선 팀을 마지막 자리로 보고 지어낸다. 끝난 경기가 없으면 빈 목록
+     */
+    @Override
+    public List<MlbStanding> getStandings(int season) {
+        requestCount.incrementAndGet();
+        Map<Long, int[]> record = new LinkedHashMap<>();
+        for (MlbScheduleGame game : data.schedule()) {
+            MlbScheduleGame.Teams teams = game.teams();
+            if (!String.valueOf(season).equals(game.season()) || !"R".equals(game.gameType()) || teams == null
+                    || game.status() == null || !"Final".equals(game.status().abstractGameState())
+                    || teams.home().score() == null || teams.away().score() == null) {
+                continue;
+            }
+            boolean homeWon = teams.home().score() > teams.away().score();
+            count(record, teams.home().team().id(), homeWon);
+            count(record, teams.away().team().id(), !homeWon);
+        }
+        Map<Long, List<Map.Entry<Long, int[]>>> divisions = new LinkedHashMap<>();
+        record.entrySet().stream()
+                .filter(e -> SAMPLE_DIVISIONS.containsKey(e.getKey()))
+                .sorted((a, b) -> b.getValue()[0] != a.getValue()[0] ? b.getValue()[0] - a.getValue()[0]
+                        : a.getValue()[1] - b.getValue()[1])
+                .forEach(e -> divisions.computeIfAbsent(SAMPLE_DIVISIONS.get(e.getKey())[1], d -> new ArrayList<>())
+                        .add(e));
+        Map<Long, int[]> wildCardLine = new LinkedHashMap<>();
+        divisions.values().stream().flatMap(teams -> teams.stream().skip(1))
+                .forEach(e -> wildCardLine.putIfAbsent(SAMPLE_DIVISIONS.get(e.getKey())[0], e.getValue()));
+        List<MlbStanding> standings = new ArrayList<>();
+        divisions.forEach((divisionId, teams) -> {
+            int[] leader = teams.getFirst().getValue();
+            for (int i = 0; i < teams.size(); i++) {
+                long teamId = teams.get(i).getKey();
+                int[] wl = teams.get(i).getValue();
+                long leagueId = SAMPLE_DIVISIONS.get(teamId)[0];
+                int[] line = wildCardLine.get(leagueId);
+                standings.add(new MlbStanding(leagueId, divisionId, new MlbStanding.TeamRecord(
+                        new MlbTeam(teamId, null, null, null, null), wl[0], wl[1], String.valueOf(i + 1),
+                        i == 0 ? "-" : gamesBack(leader, wl), i == 0 ? null : "1",
+                        i == 0 ? null : (line == wl ? "-" : gamesBack(line, wl)))));
+            }
+        });
+        return standings;
+    }
+
+    private static void count(Map<Long, int[]> record, Long teamId, boolean won) {
+        record.computeIfAbsent(teamId, id -> new int[2])[won ? 0 : 1]++;
+    }
+
+    private static String gamesBack(int[] ahead, int[] team) {
+        return String.format(java.util.Locale.ROOT, "%.1f", ((ahead[0] - team[0]) + (team[1] - ahead[1])) / 2.0);
+    }
+
+    /** 샘플 팀 타자의 지어낸 동료 수 */
+    static final int MADE_UP_TEAMMATES = 8;
+
+    /**
+     * 샘플 팀 타자: 우리 선수의 그 시즌 그 팀 yearByYear 줄 + 지어낸 팀 동료(실제 기록이 아니다). 우리 선수 줄이 없으면 빈 목록
+     * (시즌 전이거나 우리 선수가 그 팀에서 뛰지 않았다)
+     */
+    @Override
+    public List<MlbSeasonSplit> getTeamHitting(long teamId, int season) {
+        requestCount.incrementAndGet();
+        List<MlbSeasonSplit> lines = new ArrayList<>(data.yearByYear().stream()
+                .filter(s -> isOf(s, Group.HITTING) && String.valueOf(season).equals(s.season())
+                        && s.team() != null && Objects.equals(s.team().id(), teamId))
+                .toList());
+        if (lines.isEmpty()) {
+            return List.of();
+        }
+        for (int k = 0; k < MADE_UP_TEAMMATES; k++) {
+            MlbPerson person = MlbPerson.of(9_900_000L + teamId * 100 + k, "Sample Teammate " + (k + 1), null);
+            int games = 20 + (k * 37) % 140;
+            MlbSeasonSplit.Stat stat = new MlbSeasonSplit.Stat(games * 4, null, null, null, null, null, games,
+                    (k * 7) % 30, null, null, null, null, null, null, null, null, null, null, null, games * 4 / 5 - k,
+                    null, (k * 5) % 25, null, null);
+            lines.add(new MlbSeasonSplit(String.valueOf(season), 1, new MlbTeam(teamId, null, null, null, null),
+                    person, null, stat));
+        }
+        return lines;
+    }
+
     @Override
     public List<MlbScheduleGame> getSeasonSchedule(Collection<Long> teamIds, int season) {
         requestCount.incrementAndGet();

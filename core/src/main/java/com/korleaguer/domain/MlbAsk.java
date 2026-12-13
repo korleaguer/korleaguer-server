@@ -29,7 +29,13 @@ public class MlbAsk {
         /** 리그 평균(열쇠: '시즌 단계'). 값이 비어 온 날 */
         LEAGUE_AVERAGE_EMPTY,
         /** 리그 평균(열쇠: '시즌 단계'). 받다 실패한 시각 */
-        LEAGUE_AVERAGE_FAILED
+        LEAGUE_AVERAGE_FAILED,
+        /** MLB 순위표(열쇠: 시즌). 받은 시각(이슈 #573) */
+        STANDINGS,
+        /** 팀 타자 시즌 기록(열쇠: '시즌 MLB 팀 번호'). 받은 시각(이슈 #573) */
+        TEAM_HITTERS,
+        /** 다음 시즌 개막 일정(열쇠: 다음 시즌 연도). 받은 날(이슈 #573) */
+        OPENING_GAMES
     }
 
     @Id
