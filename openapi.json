@@ -6508,6 +6508,16 @@
             "items" : {
               "$ref" : "#/components/schemas/MinorGameLine"
             }
+          },
+          "team" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TeamSection"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -6525,7 +6535,8 @@
           "saber",
           "seasons",
           "news",
-          "minorGames"
+          "minorGames",
+          "team"
         ]
       },
       "PlayerPageResponsePlayerInfo" : {
@@ -8400,6 +8411,306 @@
         "required" : [
           "date",
           "label"
+        ]
+      },
+      "TeamSection" : {
+        "type" : "object",
+        "properties" : {
+          "teamId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teamKo" : {
+            "type" : "string"
+          },
+          "teamAbbr" : {
+            "type" : "string"
+          },
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "standing" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TeamSectionStanding"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "ranks" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TeamSectionTeamRanks"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "joined" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TeamSectionJoined"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "nextGame" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TeamSectionNextGame"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "lastTen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [
+                "W",
+                "L",
+                "T"
+              ]
+            }
+          },
+          "division" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TeamSectionDivisionRow"
+            }
+          }
+        },
+        "required" : [
+          "teamId",
+          "teamKo",
+          "teamAbbr",
+          "season",
+          "standing",
+          "ranks",
+          "joined",
+          "nextGame",
+          "lastTen",
+          "division"
+        ]
+      },
+      "TeamSectionDivisionRow" : {
+        "type" : "object",
+        "properties" : {
+          "rank" : {
+            "type" : [
+              "integer",
+              "null"
+            ],
+            "format" : "int32"
+          },
+          "teamId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teamKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "teamAbbr" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "wins" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "losses" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gamesBack" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "mine" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "rank",
+          "teamId",
+          "teamKo",
+          "teamAbbr",
+          "wins",
+          "losses",
+          "gamesBack",
+          "mine"
+        ]
+      },
+      "TeamSectionJoined" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "kindKo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "date",
+          "kindKo"
+        ]
+      },
+      "TeamSectionNextGame" : {
+        "type" : "object",
+        "properties" : {
+          "gamePk" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "opponentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "opponentKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "opponentAbbr" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "home" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "gamePk",
+          "season",
+          "startTime",
+          "opponentId",
+          "opponentKo",
+          "opponentAbbr",
+          "home"
+        ]
+      },
+      "TeamSectionRank" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "value",
+          "rank"
+        ]
+      },
+      "TeamSectionStanding" : {
+        "type" : "object",
+        "properties" : {
+          "wins" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "losses" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "divisionKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "divisionRank" : {
+            "type" : [
+              "integer",
+              "null"
+            ],
+            "format" : "int32"
+          },
+          "gamesBack" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "wildCardRank" : {
+            "type" : [
+              "integer",
+              "null"
+            ],
+            "format" : "int32"
+          },
+          "wildCardGamesBack" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "format" : "double"
+          }
+        },
+        "required" : [
+          "wins",
+          "losses",
+          "divisionKo",
+          "divisionRank",
+          "gamesBack",
+          "wildCardRank",
+          "wildCardGamesBack"
+        ]
+      },
+      "TeamSectionTeamRanks" : {
+        "type" : "object",
+        "properties" : {
+          "hitters" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "games" : {
+            "$ref" : "#/components/schemas/TeamSectionRank"
+          },
+          "hits" : {
+            "$ref" : "#/components/schemas/TeamSectionRank"
+          },
+          "homeRuns" : {
+            "$ref" : "#/components/schemas/TeamSectionRank"
+          },
+          "stolenBases" : {
+            "$ref" : "#/components/schemas/TeamSectionRank"
+          }
+        },
+        "required" : [
+          "hitters",
+          "games",
+          "hits",
+          "homeRuns",
+          "stolenBases"
         ]
       },
       "TimelineSegment" : {
