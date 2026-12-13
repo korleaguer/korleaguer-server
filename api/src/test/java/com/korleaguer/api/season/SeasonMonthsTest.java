@@ -373,7 +373,7 @@ class SeasonMonthsTest {
             int h = share(hits, count, i);
             int hr = Math.min(h, share(homeRuns, count, i));
             int bb = share(walks, count, i);
-            Batting batting = new Batting(ab, 0, h, 0, 0, hr, 0, bb, 0, 0, 0, 0, ab + bb, null);
+            Batting batting = BattingLine.atBats(ab).hits(h).homeRuns(hr).walks(bb).withoutTotalBases().build();
             games.add(new GameDay(from.plusDays(i), level, null, null, batting, null, false, null));
         }
         return games;
