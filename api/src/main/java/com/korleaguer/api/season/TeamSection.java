@@ -2,7 +2,6 @@ package com.korleaguer.api.season;
 
 import com.korleaguer.api.player.TeamLabels;
 import com.korleaguer.domain.Game;
-import com.korleaguer.domain.Team;
 import com.korleaguer.domain.TeamHitter;
 import com.korleaguer.domain.TeamStanding;
 import com.korleaguer.support.MlbTeams;
@@ -104,8 +103,7 @@ public record TeamSection(
 
         static NextGame of(Game game, long teamId) {
             boolean home = game.getHomeTeam().getMlbTeamId() == teamId;
-            Team opponent = home ? game.getAwayTeam() : game.getHomeTeam();
-            long opponentId = home ? game.getAwayTeam().getMlbTeamId() : game.getHomeTeam().getMlbTeamId();
+            long opponentId = (home ? game.getAwayTeam() : game.getHomeTeam()).getMlbTeamId();
             return new NextGame(game.getGamePk(), game.getSeason(), game.getStartTimeUtc(), opponentId,
                     TeamLabels.mlbTeam(opponentId, null), MlbTeams.abbreviation(opponentId), home);
         }
