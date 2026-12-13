@@ -11,8 +11,12 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestClassOrder;
+import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.params.ParameterizedTest;
 
 import java.nio.file.Files;
@@ -41,7 +45,9 @@ class TestConventionsArchitectureTest {
     @ArchTest
     static final ArchRule noFixedClassOrder = noClasses()
             .should().beAnnotatedWith(TestMethodOrder.class)
-            .as("테스트 클래스는 @TestMethodOrder로 순서를 정하지 않는다(테스트는 혼자 돌려도 통과해야 한다, TESTING.md)");
+            .orShould().beAnnotatedWith(TestClassOrder.class)
+            .orShould().beAnnotatedWith(Order.class)
+            .as("테스트 클래스는 @TestMethodOrder·@TestClassOrder·@Order로 순서를 정하지 않는다(테스트는 혼자 돌려도 통과해야 한다, TESTING.md)");
 
     @ArchTest
     static final ArchRule noFixedMethodOrder = noMethods()
@@ -52,8 +58,10 @@ class TestConventionsArchitectureTest {
     @ArchTest
     static final ArchRule testsHaveDisplayName = methods()
             .that().areAnnotatedWith(Test.class).or().areAnnotatedWith(ParameterizedTest.class)
+            .or().areAnnotatedWith(RepeatedTest.class).or().areAnnotatedWith(TestFactory.class)
+            .or().areAnnotatedWith(TestTemplate.class)
             .should().beAnnotatedWith(DisplayName.class)
-            .as("@Test·@ParameterizedTest에는 무엇을 보는지 @DisplayName을 단다(TESTING.md)");
+            .as("@Test·@ParameterizedTest 같은 테스트 메서드에는 무엇을 보는지 @DisplayName을 단다(TESTING.md)");
 
     /** 값만 다른 경우를 묶었으면 보고서의 줄마다 어느 값이었는지 보이게 name에 적는다 */
     @ArchTest
