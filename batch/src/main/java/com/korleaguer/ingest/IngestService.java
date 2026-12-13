@@ -45,6 +45,7 @@ public class IngestService {
     private final LeaguePositionRefresher leaguePositionRefresher;
     private final KoreanRecordsRefresher koreanRecordsRefresher;
     private final LeagueAverageRefresher leagueAverageRefresher;
+    private final TeamSeasonRefresher teamSeasonRefresher;
     private final GameIngest gameIngest;
     private final GameDetailIngest gameDetailIngest;
     private final HighlightTitleIngest highlightTitleIngest;
@@ -58,7 +59,8 @@ public class IngestService {
     public IngestService(PlayerWriter writer, PlayerRefresher playerRefresher,
                          SeasonDatesRefresher seasonDatesRefresher, SeasonMetricRefresher seasonMetricRefresher,
                          LeaguePositionRefresher leaguePositionRefresher, KoreanRecordsRefresher koreanRecordsRefresher,
-                         LeagueAverageRefresher leagueAverageRefresher, GameIngest gameIngest,
+                         LeagueAverageRefresher leagueAverageRefresher, TeamSeasonRefresher teamSeasonRefresher,
+                         GameIngest gameIngest,
                          GameDetailIngest gameDetailIngest, HighlightTitleIngest highlightTitleIngest,
                          PlayerRepository players, PlayerSeasonRepository seasons, RosterProperties roster,
                          CurrentSeason currentSeason, Clock clock, IngestRunner runner) {
@@ -69,6 +71,7 @@ public class IngestService {
         this.leaguePositionRefresher = leaguePositionRefresher;
         this.koreanRecordsRefresher = koreanRecordsRefresher;
         this.leagueAverageRefresher = leagueAverageRefresher;
+        this.teamSeasonRefresher = teamSeasonRefresher;
         this.gameIngest = gameIngest;
         this.gameDetailIngest = gameDetailIngest;
         this.highlightTitleIngest = highlightTitleIngest;
@@ -116,6 +119,7 @@ public class IngestService {
      *       (HighlightTitleIngest. MLB가 아니라 AI를 부른다. 실패해도 수집을 멈추지 않는다)</li>
      *   <li>오늘 아직 안 받은 선수의 MLB 안 위치·시즌별 기록(하루 한 번, LeaguePositionRefresher. lookAhead 단계보다도 뒤)</li>
      *   <li>한국인 메이저리거 역대 기록의 시즌별 개수 기록(명단 선수는 하루 한 번, 명단 밖 선수는 처음 한 번, KoreanRecordsRefresher)</li>
+     *   <li>우리 선수 소속 팀의 순위표·팀 타자 기록(정규시즌 마지막 날까지 하루 한 번)과 다음 시즌 첫 경기(TeamSeasonRefresher, 이슈 #573)</li>
      *   <li>리그 평균(화면의 wRC+·ERA+ 기준): 아직 없는 (시즌, 단계)는 받고, 지금 시즌 줄은 시즌 중일 때만 하루 한 번 다시 받는다
      *       (LeagueAverageRefresher. 앞 단계가 받은 경기 기록으로 받을 조합을 정하므로 맨 뒤)</li>
      * </ol>
@@ -152,6 +156,7 @@ public class IngestService {
             // 맨 뒤: 이 단계가 실패해도 앞 일정 보기(시즌 복귀)·성적표 수집이 그 실행에서 빠지지 않는다
             steps.add(leaguePositionRefresher::refresh);
             steps.add(koreanRecordsRefresher::refresh);
+            steps.add(teamSeasonRefresher::refresh);
             steps.add(() -> leagueAverageRefresher.refresh(inSeason(clock.instant())));
         });
     }

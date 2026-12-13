@@ -71,6 +71,20 @@ public final class MlbResponses {
     public record Seasons(List<MlbSeason> seasons) {
     }
 
+    /** /api/v1/standings. 지구마다 한 묶음(이슈 #573) */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Standings(List<StandingsRecord> records) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record StandingsRecord(IdRef league, IdRef division, List<MlbStanding.TeamRecord> teamRecords) {
+    }
+
+    /** {"id": 103}처럼 번호만 쓰는 참조 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record IdRef(Long id) {
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ScheduleDate(String date, List<MlbScheduleGame> games) {
     }
