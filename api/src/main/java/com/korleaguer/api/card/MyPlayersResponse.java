@@ -3,6 +3,7 @@ package com.korleaguer.api.card;
 import com.korleaguer.api.season.LevelTotals;
 import com.korleaguer.api.season.PeriodHitting;
 import com.korleaguer.api.season.PeriodPitching;
+import com.korleaguer.api.season.RecentForm;
 
 import com.korleaguer.api.game.GameLine;
 import com.korleaguer.api.player.PlayerSummary;
@@ -52,6 +53,8 @@ public record MyPlayersResponse(
      * 경기 줄(minorGames)과 같은 시각이다(같은 경기가 같은 날, 이슈 #183).
      * 기간: 보통은 오늘까지 days일(isFallback=false). 최근 days일에 구단 경기(메이저에 있을 때)도 본인 출전도 없으면
      * (구단 시즌이 끝났거나 마이너에 있음) 그 선수가 마지막으로 뛴 날(toKst)까지 days일이다(isFallback=true).
+     * form은 시즌 중 홈 층 줄의 최근 폼이다(RecentForm, 이슈 #570). 카드 기간과 상관없이 이번 시즌 메이저·마이너 경기로 내고,
+     * 투수이거나 이번 시즌 경기가 10경기보다 적으면 null이다.
      */
     public record MyPlayer(
             PlayerSummary player,
@@ -67,7 +70,8 @@ public record MyPlayersResponse(
             @Nullable CardFact fact,
             Basis basis,
             @Nullable String level,
-            @Nullable SeasonTotals seasonTotals) {
+            @Nullable SeasonTotals seasonTotals,
+            @Nullable RecentForm form) {
     }
 
     /**

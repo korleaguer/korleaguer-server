@@ -5676,6 +5676,16 @@
                 "type" : "null"
               }
             ]
+          },
+          "form" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/RecentForm"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -5692,7 +5702,8 @@
           "fact",
           "basis",
           "level",
-          "seasonTotals"
+          "seasonTotals",
+          "form"
         ]
       },
       "MyPlayersResponseSeasonTotals" : {
@@ -7686,6 +7697,58 @@
           "minPlateAppearances",
           "minOuts",
           "minInningsText"
+        ]
+      },
+      "RecentForm" : {
+        "type" : "object",
+        "properties" : {
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecentFormPoint"
+            }
+          },
+          "ops" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "format" : "double"
+          },
+          "plateAppearances" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "previousOps" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "format" : "double"
+          }
+        },
+        "required" : [
+          "points",
+          "ops",
+          "plateAppearances",
+          "previousOps"
+        ]
+      },
+      "RecentFormPoint" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "wrcPlus" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [
+          "date",
+          "wrcPlus"
         ]
       },
       "RecentGames" : {
