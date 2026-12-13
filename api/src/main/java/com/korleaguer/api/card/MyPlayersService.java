@@ -57,8 +57,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -446,7 +448,8 @@ public class MyPlayersService {
 
     /**
      * 타자의 최근 폼(RecentForm). 이번 시즌 끝난 메이저 출전(정규+포스트)과 마이너 경기(재활 포함)를 날짜순으로 이어 본다.
-     * 메이저는 카드 기간 wRC+와 같은 그 시즌 메이저 평균, 마이너는 그 단계 평균과 견준다(평균을 못 받은 단계는 견주지 않는다)
+     * 메이저는 카드 기간 wRC+와 같은 그 시즌 메이저 평균(못 받았으면 카드처럼 표준값), 마이너는 그 단계 평균과 견준다
+     * (평균을 못 받은 마이너 단계는 견주지 않는다. 마이너는 리그 환경이 메이저 표준값과 달라서다)
      */
     private RecentForm recentForm(List<Appearance> majorSeason, List<MinorGameLog> minorSeason, int season) {
         List<RecentForm.Game> games = new ArrayList<>();
@@ -457,17 +460,18 @@ public class MyPlayersService {
         minorSeason.stream()
                 .sorted(Comparator.comparing(MinorGameLog::getGameDate).thenComparingLong(MinorGameLog::getGamePk))
                 .forEach(g -> games.add(new RecentForm.Game(g.getGameDate(), g.getLevel(), g.getBatting())));
-        LeagueEnv mlb = leagues.get(season, LeagueEnv.MLB);
-        return RecentForm.of(games, stage -> {
-            if (LeagueEnv.MLB.equals(stage)) {
-                return mlb;
-            }
-            if (!LeagueEnv.SPORT_IDS.containsKey(stage)) {
-                return null;
-            }
-            LeagueEnv env = leagues.get(season, stage);
-            return env == LeagueEnv.STANDARD ? null : env;
-        });
+        // 단계마다 리그 평균을 한 번만 읽는다(10경기 창마다 읽으면 카드 한 장에 같은 조회가 스무 번 나간다)
+        Map<String, LeagueEnv> envs = new HashMap<>();
+        envs.put(LeagueEnv.MLB, leagues.get(season, LeagueEnv.MLB));
+        minorSeason.stream().map(MinorGameLog::getLevel).distinct()
+                .filter(level -> level != null && LeagueEnv.SPORT_IDS.containsKey(level))
+                .forEach(level -> {
+                    LeagueEnv env = leagues.get(season, level);
+                    if (env != LeagueEnv.STANDARD) {
+                        envs.put(level, env);
+                    }
+                });
+        return RecentForm.of(games, envs::get);
     }
 
     /** 마이너 기록으로 카드를 채울지: 마이너 상태이거나, 출장 정지·지명 할당인데 지금 단계가 마이너 */

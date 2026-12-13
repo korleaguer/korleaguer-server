@@ -176,13 +176,12 @@ class MyPlayersInSeasonTest {
         // given
         // 이정후의 이번 시즌 경기는 샘플 메이저 3경기(1001~1003)뿐이라 아직 폼이 없다.
         // 끝난 메이저 경기 6개(4타수 무안타)와 트리플A 경기 1개(3타수 무안타)를 더하면 10경기가 된다.
-        // 트리플A는 그 단계 리그 평균이 있어야 견준다(시작 수집이 받은 줄이 없으면 넣는다)
+        // 트리플A는 그 단계 리그 평균이 있어야 견준다(시작 수집이 받은 줄이 있어도 이 값으로 덮는다)
         clearCaches();
-        if (leagueAverages.findBySeasonAndLevel(2026, "AAA").isEmpty()) {
-            LeagueAverage aaa = new LeagueAverage(2026, "AAA");
-            aaa.update(new LeagueAverage.Values(0.338, 0.125, 4.9), Instant.parse("2026-09-27T00:00:00Z"));
-            leagueAverages.save(aaa);
-        }
+        LeagueAverage aaa = leagueAverages.findBySeasonAndLevel(2026, "AAA")
+                .orElseGet(() -> new LeagueAverage(2026, "AAA"));
+        aaa.update(new LeagueAverage.Values(0.338, 0.125, 4.9), Instant.parse("2026-09-27T00:00:00Z"));
+        leagueAverages.save(aaa);
         String before = mockMvc.perform(get("/api/my").param("ids", "1").param("days", "7"))
                 .andReturn().getResponse().getContentAsString();
         Player lee = players.findByNameKo("이정후").orElseThrow();
