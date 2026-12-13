@@ -27,6 +27,7 @@ import com.korleaguer.api.season.PitcherSeason;
 import com.korleaguer.api.season.PlayerSaber;
 import com.korleaguer.api.season.RankingMinimums;
 import com.korleaguer.api.season.SeasonReportFinder;
+import com.korleaguer.api.season.TeamSectionFinder;
 import com.korleaguer.api.season.SeasonStats;
 
 import com.korleaguer.config.CurrentSeason;
@@ -98,6 +99,7 @@ public class BaseballQueryService {
     private final WinterMovesFinder winterMoves;
     private final OptionalReads reads;
     private final SeasonReportFinder seasonReports;
+    private final TeamSectionFinder teamSections;
     private final RosterProfiles profiles;
     private final MinorTeamNames minorTeamNames;
     private final DataMode dataMode;
@@ -110,7 +112,8 @@ public class BaseballQueryService {
                                 PlayerLeaguePositionRepository leaguePositions,
                                 PlayerCareerSeasonRepository careerSeasons, GameLineAssembler gameLines,
                                 RecentGamesFinder recentGames, OffSeasonFinder offSeasons, PostingFinder postings,
-                                WinterMovesFinder winterMoves, OptionalReads reads, SeasonReportFinder seasonReports, RosterProfiles profiles,
+                                WinterMovesFinder winterMoves, OptionalReads reads, SeasonReportFinder seasonReports,
+                                TeamSectionFinder teamSections, RosterProfiles profiles,
                                 MinorTeamNames minorTeamNames, DataMode dataMode, CurrentSeason currentSeason,
                                 Clock clock) {
         this.players = players;
@@ -129,6 +132,7 @@ public class BaseballQueryService {
         this.winterMoves = winterMoves;
         this.reads = reads;
         this.seasonReports = seasonReports;
+        this.teamSections = teamSections;
         this.profiles = profiles;
         this.minorTeamNames = minorTeamNames;
         this.dataMode = dataMode;
@@ -308,7 +312,8 @@ public class BaseballQueryService {
         return new PlayerPageResponse(dataMode.value(), true, season, now.truncatedTo(ChronoUnit.SECONDS),
                 info, hitting, pitching, minorHitting, minorPitching, games,
                 MoveEntry.fanMoves(moves.findNewestFirst(player.getId()), minorTeamNames), saber, careers,
-                seasonReports.news(player.getNameKo(), Instant.EPOCH, PLAYER_NEWS), minorGames);
+                seasonReports.news(player.getNameKo(), Instant.EPOCH, PLAYER_NEWS), minorGames,
+                teamSections.find(member, season, now));
     }
 
     // 소속 줄이 있는 선수들. 소속이 끝난 선수(FA 등)도 마지막 소속으로 넣는다(시즌 기록이 홈에서 빠지지 않게).
