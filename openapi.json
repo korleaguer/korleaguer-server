@@ -3530,7 +3530,10 @@
               "KOREAN_RECORDS",
               "KOREAN_RECORDS_FAILED",
               "LEAGUE_AVERAGE_EMPTY",
-              "LEAGUE_AVERAGE_FAILED"
+              "LEAGUE_AVERAGE_FAILED",
+              "STANDINGS",
+              "TEAM_HITTERS",
+              "OPENING_GAMES"
             ]
           },
           "askKey" : {

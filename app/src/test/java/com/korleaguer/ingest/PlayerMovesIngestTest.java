@@ -165,8 +165,10 @@ class PlayerMovesIngestTest {
         // MLB 안 위치(하루 한 번): 리그 전체 타격·투구 4회 + yearByYear 6회. 지난 시즌 지표는 어제 물었으므로 다시 묻지 않는다.
         // 한국인 역대 기록(하루 한 번): 명단 6명은 위에서 받은 그날 yearByYear를 나눠 쓴다(이슈 #345).
         // 명단 밖 선수는 어제 물었으므로 다시 묻지 않는다.
-        assertThat(client.requestCount() - before).isEqualTo(13 + 10);
-        assertThat(log.getMessage()).isEqualTo("선수 정보·이동 기록 6명 · MLB 안 위치 6명 · 한국인 역대 기록 6명");
+        // 팀 칸(하루 한 번): 순위표 1회 + 우리 선수 소속 팀 타자 6회. 테스트는 시즌을 고정해 정규시즌 마지막 날을 받지 않으므로
+        // 시즌이 끝났는지 몰라 날마다 다시 받는다(이슈 #573).
+        assertThat(client.requestCount() - before).isEqualTo(13 + 10 + 7);
+        assertThat(log.getMessage()).isEqualTo("선수 정보·이동 기록 6명 · MLB 안 위치 6명 · 한국인 역대 기록 6명 · 순위표 14팀, 팀 타자 6팀");
         assertThat(moves.count()).isEqualTo(10);
         assertThat(moves.findById(990105L).orElseThrow().getDescription())
                 .isEqualTo("Minnesota Twins sent RHP Woo-Suk Go outright to St. Paul Saints. (edited)");

@@ -54,6 +54,18 @@ public interface MlbClient {
      */
     List<MlbGameLogSplit> getTeamSeasonTotals(int sportId, Group group, int season);
 
+    /**
+     * 한 시즌 MLB 정규시즌 순위표(아메리칸·내셔널리그 30팀, standings 한 번). 팀마다 한 줄이고 리그·지구 번호가 붙는다(이슈 #573).
+     * 그 시즌 순위가 아직 없으면 빈 목록
+     */
+    List<MlbStanding> getStandings(int season);
+
+    /**
+     * 한 팀의 한 시즌 타자별 메이저 정규시즌 기록(stats=season&teamId=…&playerPool=ALL). 그 팀에서 뛴 것만이라 시즌 중 팀을
+     * 옮긴 선수는 이 팀 기록만 온다. 선수마다 한 줄(split.player)이다(이슈 #573). 기록이 없으면 빈 목록
+     */
+    List<MlbSeasonSplit> getTeamHitting(long teamId, int season);
+
     /** 팀들의 한 시즌 메이저 일정(시범경기·포스트시즌 포함). 점수와 상태도 들어 있다. */
     List<MlbScheduleGame> getSeasonSchedule(Collection<Long> teamIds, int season);
 

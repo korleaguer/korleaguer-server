@@ -28,6 +28,8 @@ public class HttpMlbClient implements MlbClient {
     private static final int MLB = 1;
     /** 리그 전체를 물을 때 한 번에 받는 선수 수(한 시즌 타자 750명·투수 900명쯤이라 한 번에 다 온다) */
     private static final int LEAGUE_LIMIT = 2000;
+    /** 한 팀 타자를 물을 때 한 번에 받는 선수 수(한 시즌 한 팀 타자는 40명 안팎이다) */
+    private static final int TEAM_LIMIT = 200;
     /** 경기 번호로 일정을 물을 때 한 번에 묻는 경기 수(schedule?gamePks=, 40개 한 번에 오는 것을 확인했다) */
     static final int GAMES_PER_REQUEST = 40;
 
@@ -198,6 +200,41 @@ public class HttpMlbClient implements MlbClient {
                 .filter(statGroup -> statGroup.splits() != null)
                 .flatMap(statGroup -> statGroup.splits().stream())
                 .toList();
+    }
+
+    @Override
+    public List<MlbStanding> getStandings(int season) {
+        MlbResponses.Standings body = get("standings " + season,
+                uri -> uri.path("/api/v1/standings")
+                        .queryParam("leagueId", "103,104")
+                        .queryParam("season", season)
+                        .queryParam("standingsTypes", "regularSeason")
+                        .build(),
+                MlbResponses.Standings.class);
+        if (body == null || body.records() == null) {
+            return List.of();
+        }
+        return body.records().stream()
+                .filter(group -> group.teamRecords() != null)
+                .flatMap(group -> group.teamRecords().stream().map(record -> new MlbStanding(
+                        group.league() == null ? null : group.league().id(),
+                        group.division() == null ? null : group.division().id(), record)))
+                .toList();
+    }
+
+    @Override
+    public List<MlbSeasonSplit> getTeamHitting(long teamId, int season) {
+        return seasonSplits(get("stats season hitting " + season + " team " + teamId,
+                uri -> uri.path("/api/v1/stats")
+                        .queryParam("stats", "season")
+                        .queryParam("group", "hitting")
+                        .queryParam("season", season)
+                        .queryParam("sportIds", MLB)
+                        .queryParam("teamId", teamId)
+                        .queryParam("playerPool", "ALL")
+                        .queryParam("limit", TEAM_LIMIT)
+                        .build(),
+                MlbResponses.SeasonStats.class));
     }
 
     private static List<MlbSeasonSplit> seasonSplits(MlbResponses.SeasonStats body) {

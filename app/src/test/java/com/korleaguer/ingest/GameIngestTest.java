@@ -10,6 +10,7 @@ import com.korleaguer.client.MlbPlayByPlay;
 import com.korleaguer.client.MlbScheduleGame;
 import com.korleaguer.client.MlbSeason;
 import com.korleaguer.client.MlbSeasonSplit;
+import com.korleaguer.client.MlbStanding;
 import com.korleaguer.client.MlbTeam;
 import com.korleaguer.client.MlbTransaction;
 import com.korleaguer.client.SampleMlbClient;
@@ -153,6 +154,16 @@ class GameIngestTest {
         @Override
         public List<MlbGameLogSplit> getTeamSeasonTotals(int sportId, Group group, int season) {
             return delegate.getTeamSeasonTotals(sportId, group, season);
+        }
+
+        @Override
+        public List<MlbStanding> getStandings(int season) {
+            return delegate.getStandings(season);
+        }
+
+        @Override
+        public List<MlbSeasonSplit> getTeamHitting(long teamId, int season) {
+            return delegate.getTeamHitting(teamId, season);
         }
 
         @Override
