@@ -201,6 +201,7 @@ member ─▶ core (알림을 만들 때 api도 안다)
 - **모듈을 새로 뗄 때 같이 고칠 곳**: `settings.gradle`의 `include`, 모듈 `build.gradle`(Spring Boot 플러그인을 걸지 않으므로 `-parameters`와 UTF-8을 직접 건다. `-parameters`가 없으면 리포지토리 `@Query`의 이름 붙은 인자를 못 이어 앱이 뜨다 실패한다), `Dockerfile`의 `COPY` 두 줄, `deploy.yml`의 배포하지 않는 경로 두 곳(`paths-ignore`, `IGNORED`), `ci.yml`의 테스트 보고서 경로. 패키지 이름은 바꾸지 않고 폴더만 옮긴다.
 - **테스트 자리**: 스프링 없이 도는 단위 테스트는 그 모듈로 옮긴다. 앱 전체를 띄우는 테스트(`@SpringBootTest`)와 여러 모듈이 같이 쓰는 테스트 도우미(`MutableClock`, `PhotoFiles`, `FakeHttp`, `MlbFixtures`)와 그것을 쓰는 테스트, 테스트 자원(`mlb/*.json`)을 쓰는 테스트는 `app`에 둔다. 무엇을 어떻게 확인할지는 `TESTING.md`를 따른다.
 - **구조 검사**: 모듈 사이 경계는 Gradle(모듈 `build.gradle`의 의존성)이, `api` 안쪽 규칙은 `api/src/test/java/com/korleaguer/api/ApiArchitectureTest.java`가 막는다. 어기면 테스트가 바로 실패한다. 규칙을 새로 넣을 때 이미 어긴 곳이 많으면, ArchUnit의 얼리기(`FreezingArchRule`)로 그 목록만 두고 새로 생기는 것을 막은 뒤, 미루지 않고 이어서 나눠 고쳐 0곳으로 만든다(#249~#257에서 그렇게 했고, 다 고친 뒤 얼리기 장치는 걷어 냈다).
+- **코드 규칙 검사**: 리뷰에서 되풀이된 지적도 ArchUnit 테스트가 막는다(#577). 운영 코드에서 인자 없는 `now()`와 서버 기본 시간대(`ZoneId.systemDefault()`, `AdminIngestController`의 세션 정리 시간대만 예외)는 `app` 모듈의 `ClockArchitectureTest`가, 모든 모듈 테스트의 표시 이름과 순서 고정은 `TestConventionsArchitectureTest`가, `api` 테스트의 타격·투구 기록 만들기는 `ApiTestCodeArchitectureTest`가 본다. 무엇을 지키는지는 `TESTING.md`에 있다.
 - **하위 에이전트에게 서버 일을 맡길 때**: 브리프에 "`ARCHITECTURE.md`를 먼저 읽고 따를 것"을 넣는다.
 
 ## 6. 이 문서 고치기
@@ -212,6 +213,8 @@ member ─▶ core (알림을 만들 때 api도 안다)
 ## 7. 지금 상태와 아직 정하지 않은 것
 
 구조 이동 다섯 단계는 모두 끝났다(#226~#259). §3의 모듈·방향 규칙을 어기는 곳은 0곳이다. 새로 어기면 컴파일이나 `ApiArchitectureTest`가 실패한다('나누고 묶는 기준'은 리뷰에서 본다). 규칙과 다른 코드는 할 일이 아니라 버그다. 단계별 기록은 그 PR들에 있다.
+
+테스트 코드 규칙은 어기는 곳이 남아 있다. `api` 테스트가 `Batting`·`Pitching` 생성자를 직접 부르는 5곳을 얼려 두었고(`ApiTestCodeArchitectureTest`), 이어서 고쳐 0곳으로 만든다.
 
 모듈 경계에 걸친 것은 다음이 전부다.
 
