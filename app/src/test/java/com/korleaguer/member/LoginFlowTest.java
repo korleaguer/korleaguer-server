@@ -360,7 +360,7 @@ class LoginFlowTest {
                 Integer.class, "SPRING_SECURITY_LAST_EXCEPTION")).isZero();
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"nope", "KAKAO", "kakao2"})
     @DisplayName("등록하지 않은 공급자 이름으로 로그인을 시작하면 서버 오류가 아니라 없는 주소로 답하고 세션을 만들지 않는다")
     void unknownProviderIsNotFound(String provider) throws Exception {

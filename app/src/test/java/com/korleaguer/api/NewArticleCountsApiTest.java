@@ -182,7 +182,8 @@ class NewArticleCountsApiTest {
         // given
         Instant since = now.minus(Duration.ofDays(1));
         save("이정후", "이정후 새 타격코치", "마이데일리", since.plus(Duration.ofHours(1)));
-        String kst = since.atOffset(java.time.ZoneOffset.ofHours(9)).toString();
+        // toString()은 초가 0이면 초를 빼서(19:54+09:00) API가 400으로 거절한다. 늘 초까지 적는다
+        String kst = java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(since.atOffset(java.time.ZoneOffset.ofHours(9)));
 
         // when
         JsonNode body = counts(String.valueOf(leeId), kst);
