@@ -262,11 +262,14 @@ public class GameWriter {
 
     /**
      * MLB가 시작 시각을 정하지 않은 경기 전 경기인지. 끝난 경기에도 startTimeTBD가 남아 있을 수 있지만(2026 정규시즌 4경기)
-     * 그때 gameDate는 실제 시각이라 경기 전(scheduled)일 때만 본다. 공식 날짜가 없으면 어림할 수 없어 임시 시각을 그대로 둔다.
+     * 그때 gameDate는 실제 시각이라 MLB가 경기 전(abstractGameState Preview)이라고 할 때만 본다. 경기 전 지연(Delayed Start)도
+     * 여기에 든다. 연기·취소는 화면에 시각을 보이지 않아 빼고, 공식 날짜가 없으면 어림할 수 없어 임시 시각을 그대로 둔다.
      */
     private static boolean timeTbd(MlbScheduleGame source, String state) {
+        GameStatus status = GameStatus.of(state);
         return source.status() != null && Boolean.TRUE.equals(source.status().startTimeTBD())
-                && GameStatus.of(state) == GameStatus.SCHEDULED
+                && "Preview".equalsIgnoreCase(source.status().abstractGameState())
+                && status != GameStatus.POSTPONED && status != GameStatus.CANCELED
                 && source.officialDate() != null;
     }
 
