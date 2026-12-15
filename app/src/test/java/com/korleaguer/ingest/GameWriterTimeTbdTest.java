@@ -79,7 +79,7 @@ class GameWriterTimeTbdTest {
     }
 
     @Test
-    @DisplayName("시각이 정해지기 전에 취소된 경기도 어림한 시각으로 두어 날짜가 하루 이르지 않다")
+    @DisplayName("시각이 정해지기 전에 취소된 경기도 어림한 시각으로 두어 날짜가 하루 이르지 않고, 시각 미정 표시는 달지 않는다")
     void canceledTbdGameKeepsAssumedTime() {
         // given
         // 2022 직장폐쇄 때처럼 시각을 정하기 전에 취소된 경기
@@ -89,8 +89,9 @@ class GameWriterTimeTbdTest {
         writer.saveGames(List.of(canceled), NOW);
 
         // then
+        // 화면은 '취소'로 그리므로 시각 미정 표시는 달지 않는다
         Game saved = games.findById(GAME_PK).orElseThrow();
-        assertThat(saved.isStartTimeTbd()).isTrue();
+        assertThat(saved.isStartTimeTbd()).isFalse();
         assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-25T23:00:00Z"));
     }
 

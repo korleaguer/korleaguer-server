@@ -238,12 +238,15 @@ public class GameWriter {
             return null;
         }
         String state = gameState(source);
-        boolean timeTbd = timeTbd(source, state);
+        boolean assumed = assumedStart(source, state);
+        // 시각 미정 표시는 경기 전 경기에만 단다. 연기·취소는 날짜만 어림한 시각으로 맞추고 화면은 상태 글자로 그린다
+        boolean timeTbd = assumed && GameStatus.of(state) != GameStatus.POSTPONED
+                && GameStatus.of(state) != GameStatus.CANCELED;
         Instant start;
         int season;
         try {
-            // 시각 미정 경기 전 경기는 임시 시각 대신 어림한 시각으로 둔다(Game 설명)
-            start = timeTbd ? Game.assumedStartTime(LocalDate.parse(source.officialDate()))
+            // 시각 미정 경기는 임시 시각 대신 어림한 시각으로 둔다(Game 설명)
+            start = assumed ? Game.assumedStartTime(LocalDate.parse(source.officialDate()))
                     : KoreanTime.parseUtc(source.gameDate());
             season = Integer.parseInt(source.season());
         } catch (DateTimeParseException | NumberFormatException e) {
@@ -261,12 +264,12 @@ public class GameWriter {
     }
 
     /**
-     * MLB가 시작 시각을 정하지 않은 경기 전 경기인지. 끝난 경기에도 startTimeTBD가 남아 있을 수 있지만(2026 정규시즌 4경기)
+     * MLB가 시작 시각을 정하지 않아 임시 시각 대신 어림한 시각으로 둘 경기인지. 끝난 경기에도 startTimeTBD가 남아 있을 수 있지만(2026 정규시즌 4경기)
      * 그때 gameDate는 실제 시각이라 MLB가 경기 전(abstractGameState Preview)이라고 할 때와, 시각이 정해지기 전에 연기·취소된
      * 경기(MLB는 이때 abstractGameState를 Final로 준다)만 본다. 경기 전 지연(Delayed Start)은 Preview에 든다. 연기·취소도
      * 날짜 칸이 하루 이르면 안 되므로 어림한 시각으로 둔다. 공식 날짜가 없으면 어림할 수 없어 임시 시각을 그대로 둔다.
      */
-    private static boolean timeTbd(MlbScheduleGame source, String state) {
+    private static boolean assumedStart(MlbScheduleGame source, String state) {
         GameStatus status = GameStatus.of(state);
         boolean notPlayed = "Preview".equalsIgnoreCase(source.status() == null ? null : source.status().abstractGameState())
                 || status == GameStatus.POSTPONED || status == GameStatus.CANCELED;
