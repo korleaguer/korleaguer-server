@@ -21,7 +21,7 @@ import java.time.ZoneOffset;
  * 그 뒤에는 settled로 두어 다시 받지 않는다.
  * <p>
  * MLB가 시작 시각을 아직 정하지 않은 경기 전 경기는 startTimeTbd가 true이고, startTimeUtc는 MLB의 임시 시각 대신
- * assumedStartTime(공식 날짜 다음 날 한국 08:00)으로 저장한다. 임시 시각(대개 미국 동부 새벽)을 그대로 두면 한국 날짜가 하루 이르고,
+ * assumedStartTime(공식 날짜 다음 날 한국 12:00)으로 저장한다. 임시 시각(대개 미국 동부 새벽)을 그대로 두면 한국 날짜가 하루 이르고,
  * 그 시각이 지나는 순간 아직 하지 않은 경기가 지난 경기로 잡힌다. 어림한 시각이면 날짜로 묶고 기간으로 거르는 곳이 모두 그대로 맞고,
  * 화면은 startTimeTbd를 보고 시각만 숨긴다. 시각이 정해지기 전에 연기·취소된 경기도 날짜가 맞게 어림한 시각으로 두지만,
  * 화면은 연기·취소로 그리므로 startTimeTbd는 false다. MLB가 시각을 정하면 그 경기 일정을 다시 받을 때 실제 시각으로 덮인다.
@@ -34,8 +34,12 @@ public class Game {
     /** 끝난 경기를 다시 확인하는 기간(기록 정정 대비) */
     public static final Duration SETTLE_AFTER = Duration.ofDays(3);
 
-    /** 시각 미정 경기를 놓는 한국 시각. MLB 경기는 거의 미국 저녁이라 한국 다음 날 아침이다(마이너 경기 어림과 같다, MinorRecords) */
-    private static final LocalTime ASSUMED_KST_TIME = LocalTime.of(8, 0);
+    /**
+     * 시각 미정 경기를 놓는 한국 시각. 미국 경기는 한국 다음 날 새벽~오전(서부 야간 경기도 11시 무렵)에 시작하므로, 그보다 늦은
+     * 정오로 두면 날짜는 그대로 맞고 아직 시작하지 않은 경기가 어림한 시각이 먼저 지나 지난 경기로 잡히는 일이 없다.
+     * 끝난 경기만 다루는 마이너 어림(MinorRecords, 08:00)과 다른 까닭이다.
+     */
+    private static final LocalTime ASSUMED_KST_TIME = LocalTime.of(12, 0);
 
     @Id
     private Long gamePk;
@@ -91,7 +95,7 @@ public class Game {
         this.startTimeTbd = startTimeTbd;
     }
 
-    /** 시각 미정 경기를 놓는 시각: 공식 날짜(미국 날짜) 다음 날 한국 08:00 */
+    /** 시각 미정 경기를 놓는 시각: 공식 날짜(미국 날짜) 다음 날 한국 12:00 */
     public static Instant assumedStartTime(LocalDate officialDate) {
         return officialDate.plusDays(1).atTime(ASSUMED_KST_TIME).atZone(KoreanTime.SEOUL).toInstant();
     }

@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 홈 최근 경기에 시각 미정 경기를 넣지 않는다(이슈 #586). 열리지 않은 포스트시즌 경기처럼 시각 미정으로 남은 경기 전 경기가
- * 어림한 시각(공식 날짜 다음 날 한국 08:00) 때문에 최근 24시간 안에 들어와도, 방금 끝난 경기를 밀어내지 않는다.
+ * 어림한 시각(공식 날짜 다음 날 한국 12:00) 때문에 최근 24시간 안에 들어와도, 방금 끝난 경기를 밀어내지 않는다.
  */
 // 공용 테스트 DB를 쓰지 않는다: 시험 경기를 넣고 시즌 중 시각으로 띄운다(RecentWindowTest와 같은 까닭)
 @SpringBootTest(properties =
@@ -52,19 +52,19 @@ class RecentTbdGameTest {
     @Autowired
     private TeamRepository teams;
 
-    // 2026-09-27 12:00 KST. 24시간 안에 각 선수의 9월 27일(KST) 경기가 하나씩 있다.
+    // 2026-09-27 13:00 KST. 24시간 안에 각 선수의 9월 27일(KST) 경기가 하나씩 있다.
     @TestConfiguration
     static class FixedClock {
         @Bean
         @Primary
         Clock fixedClock() {
-            return Clock.fixed(Instant.parse("2026-09-27T03:00:00Z"), ZoneOffset.UTC);
+            return Clock.fixed(Instant.parse("2026-09-27T04:00:00Z"), ZoneOffset.UTC);
         }
     }
 
     @BeforeEach
     void setUp() {
-        // 샌프란시스코의 미국 9월 26일 시각 미정 경기. 어림한 시각은 한국 9월 27일 08:00으로,
+        // 샌프란시스코의 미국 9월 26일 시각 미정 경기. 어림한 시각은 한국 9월 27일 12:00으로,
         // 이정후가 뛴 그날 경기(한국 9월 27일 05:05)보다 늦다
         Game tbd = new Game(TBD_GAME_PK);
         tbd.update(2026, SeasonType.REGULAR.stored(), Game.assumedStartTime(LocalDate.of(2026, 9, 26)),

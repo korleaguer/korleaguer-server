@@ -99,7 +99,7 @@ public record TeamSection(
 
     /**
      * 다음 경기. season이 TeamSection.season보다 크면 다음 시즌 개막전이다. home은 이 팀의 홈 경기인지.
-     * startTimeTbd면 MLB가 시각을 아직 정하지 않아 startTime은 어림한 시각(공식 날짜 다음 날 한국 08:00)이다(이슈 #586)
+     * startTimeTbd면 MLB가 시각을 아직 정하지 않아 startTime은 어림한 시각(공식 날짜 다음 날 한국 12:00)이다(이슈 #586)
      */
     public record NextGame(long gamePk, int season, Instant startTime, long opponentId, @Nullable String opponentKo,
                            @Nullable String opponentAbbr, boolean home, boolean startTimeTbd) {

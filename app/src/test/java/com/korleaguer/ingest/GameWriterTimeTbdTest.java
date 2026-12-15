@@ -46,8 +46,8 @@ class GameWriterTimeTbdTest {
     }
 
     @Test
-    @DisplayName("시각 미정인 경기 전 경기는 임시 시각 대신 공식 날짜 다음 날 한국 8시로 저장하고 시각 미정으로 적는다")
-    void scheduledTbdGameIsStoredAtAssumedKoreanMorning() {
+    @DisplayName("시각 미정인 경기 전 경기는 임시 시각 대신 공식 날짜 다음 날 한국 12시로 저장하고 시각 미정으로 적는다")
+    void scheduledTbdGameIsStoredAtAssumedKoreanNoon() {
         // given
         // 미국 3월 25일 경기, 임시 시각 10:33Z(한국 3월 25일 19:33)
         MlbScheduleGame tbd = game("2027-03-25T10:33:00Z", "2027-03-25", "Preview", "S", "Scheduled", true);
@@ -58,8 +58,8 @@ class GameWriterTimeTbdTest {
         // then
         Game saved = games.findById(GAME_PK).orElseThrow();
         assertThat(saved.isStartTimeTbd()).isTrue();
-        // 한국 3월 26일 08:00
-        assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-25T23:00:00Z"));
+        // 한국 3월 26일 12:00
+        assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-26T03:00:00Z"));
     }
 
     @Test
@@ -75,7 +75,7 @@ class GameWriterTimeTbdTest {
         // then
         Game saved = games.findById(GAME_PK).orElseThrow();
         assertThat(saved.isStartTimeTbd()).isTrue();
-        assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-25T23:00:00Z"));
+        assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-26T03:00:00Z"));
     }
 
     @Test
@@ -92,7 +92,7 @@ class GameWriterTimeTbdTest {
         // 화면은 '취소'로 그리므로 시각 미정 표시는 달지 않는다
         Game saved = games.findById(GAME_PK).orElseThrow();
         assertThat(saved.isStartTimeTbd()).isFalse();
-        assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-25T23:00:00Z"));
+        assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-26T03:00:00Z"));
     }
 
     @Test
