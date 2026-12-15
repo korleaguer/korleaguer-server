@@ -9,6 +9,7 @@ import com.korleaguer.config.RosterProperties;
 import com.korleaguer.posting.PostingProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
@@ -16,6 +17,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -44,10 +47,20 @@ public class AppConfig {
         return mode;
     }
 
-    // 테스트에서 시각을 고정할 수 있게 Clock을 빈으로 둔다.
+    /**
+     * 서버의 모든 지금 시각(운영 코드는 이 빈만 읽는다, ClockArchitectureTest). 테스트는 이 빈을 바꿔 시각을 고정한다.
+     * korleaguer.clock-start(ISO 시각)가 있으면 시계가 그 시각에서 출발해 실제 속도로 흐른다. 로컬에서 개막 전날로 옮겨
+     * 시즌 전환을 미리 돌려 볼 때만 쓰고(README '시즌 전환 미리 돌려 보기'), 운영은 비워 둔다.
+     */
     @Bean
-    public Clock clock() {
-        return Clock.systemUTC();
+    public Clock clock(@Value("${korleaguer.clock-start:}") String clockStart) {
+        Clock system = Clock.systemUTC();
+        if (clockStart.isBlank()) {
+            return system;
+        }
+        Instant start = Instant.parse(clockStart);
+        log.warn("clock moved: starts at {} instead of the real time (local dry runs only)", start);
+        return Clock.offset(system, Duration.between(system.instant(), start));
     }
 
     /**
