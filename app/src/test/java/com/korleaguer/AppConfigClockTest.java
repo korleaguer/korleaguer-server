@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AppConfigClockTest {
 
@@ -37,5 +38,17 @@ class AppConfigClockTest {
 
         // then
         assertThat(Duration.between(openingEve, now)).isBetween(Duration.ZERO, Duration.ofSeconds(5));
+    }
+
+    @Test
+    @DisplayName("시작 시각에 날짜만 적으면 어떤 형식을 써야 하는지 알려 주며 시작을 멈춘다")
+    void dateOnlyStartFailsWithFormatHint() {
+        // given
+        String dateOnly = "2027-03-23";
+
+        // when, then
+        assertThatThrownBy(() -> config.clock(dateOnly))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("2027-03-23T13:00:00Z");
     }
 }

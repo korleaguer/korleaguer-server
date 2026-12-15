@@ -19,6 +19,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -58,7 +59,13 @@ public class AppConfig {
         if (clockStart.isBlank()) {
             return system;
         }
-        Instant start = Instant.parse(clockStart);
+        Instant start;
+        try {
+            start = Instant.parse(clockStart);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(
+                    "korleaguer.clock-start must be an ISO instant such as 2027-03-23T13:00:00Z: " + clockStart, e);
+        }
         log.warn("clock moved: starts at {} instead of the real time (local dry runs only)", start);
         return Clock.offset(system, Duration.between(system.instant(), start));
     }

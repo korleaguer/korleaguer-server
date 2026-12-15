@@ -54,6 +54,7 @@ KORLEAGUER_DATA_SOURCE=sample ./gradlew bootRun
 2. 로컬 MySQL에 넣는다.
    ```bash
    docker run -d --name kl-season-dry -e MYSQL_ROOT_PASSWORD=dry -e MYSQL_DATABASE=korleaguer -p 127.0.0.1:3307:3306 mysql:8.4
+   until docker exec kl-season-dry mysql -uroot -pdry -e 'select 1' >/dev/null 2>&1; do sleep 2; done   # 처음 뜰 때 30초쯤 걸린다
    gunzip -c prod-nomember.sql.gz | docker exec -i kl-season-dry mysql -uroot -pdry korleaguer
    ```
 3. 시각을 옮겨 띄운다. 기사 수집·사진 받기는 끈다. 시점을 바꿀 때는 값만 바꿔 다시 띄운다(같은 DB로 앞으로만 옮긴다).
