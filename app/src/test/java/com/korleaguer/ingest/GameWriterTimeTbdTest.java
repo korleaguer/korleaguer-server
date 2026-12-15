@@ -79,6 +79,22 @@ class GameWriterTimeTbdTest {
     }
 
     @Test
+    @DisplayName("시각이 정해지기 전에 취소된 경기도 어림한 시각으로 두어 날짜가 하루 이르지 않다")
+    void canceledTbdGameKeepsAssumedTime() {
+        // given
+        // 2022 직장폐쇄 때처럼 시각을 정하기 전에 취소된 경기
+        MlbScheduleGame canceled = game("2027-03-25T10:33:00Z", "2027-03-25", "Final", "C", "Cancelled", true);
+
+        // when
+        writer.saveGames(List.of(canceled), NOW);
+
+        // then
+        Game saved = games.findById(GAME_PK).orElseThrow();
+        assertThat(saved.isStartTimeTbd()).isTrue();
+        assertThat(saved.getStartTimeUtc()).isEqualTo(Instant.parse("2027-03-25T23:00:00Z"));
+    }
+
+    @Test
     @DisplayName("MLB가 시각을 정하면 다음 수집 때 실제 시각으로 덮고 시각 미정을 뗀다")
     void decidedTimeReplacesAssumedTime() {
         // given
