@@ -86,6 +86,44 @@ class TeamSectionFinderTest {
     }
 
     @Test
+    @DisplayName("다음 경기가 시각 미정이면 다음 경기에 시각 미정 표시를 단다")
+    void nextGameCarriesStartTimeTbd() {
+        // given: 내일 경기는 MLB가 시각을 정하지 않아 어림한 시각으로 저장돼 있다
+        Game tbd = game(100, NOW.plus(Duration.ofDays(1)), detroit, cleveland, null, null, "scheduled");
+        tbd.updateStartTimeTbd(true);
+        when(games.findTeamGamesBetween(any(), any(), any())).thenReturn(List.of(tbd));
+
+        // when
+        TeamSection section = finder.find(new RosterMember(kim, detroit, false), 2026, NOW);
+
+        // then
+        assertThat(section).isNotNull();
+        assertThat(section.nextGame()).isNotNull();
+        assertThat(section.nextGame().startTimeTbd()).isTrue();
+    }
+
+    @Test
+    @DisplayName("시각 미정 경기는 그날 한국 오전에도 아직 다음 경기다(서부 야간 경기가 시작하기 전에 어림한 시각이 지나지 않는다)")
+    void tbdGameStaysNextThroughKoreanMorning() {
+        // given: 미국 8월 10일 시각 미정 경기와 그다음 날 경기. 지금은 한국 8월 11일 10:30으로,
+        // 미국 서부 야간 경기(한국 11시 무렵 시작)라면 아직 시작 전이다
+        Instant koreanMorning = Instant.parse("2026-08-11T01:30:00Z");
+        Game tbd = game(100, Game.assumedStartTime(LocalDate.of(2026, 8, 10)), detroit, cleveland, null, null,
+                "scheduled");
+        tbd.updateStartTimeTbd(true);
+        Game following = game(101, Instant.parse("2026-08-11T23:10:00Z"), detroit, cleveland, null, null, "scheduled");
+        when(games.findTeamGamesBetween(any(), any(), any())).thenReturn(List.of(tbd, following));
+
+        // when
+        TeamSection section = finder.find(new RosterMember(kim, detroit, false), 2026, koreanMorning);
+
+        // then
+        assertThat(section).isNotNull();
+        assertThat(section.nextGame()).isNotNull();
+        assertThat(section.nextGame().gamePk()).isEqualTo(100L);
+    }
+
+    @Test
     @DisplayName("마지막 경기가 닷새보다 오래됐으면(비시즌) 최근 경기 결과를 주지 않는다")
     void noLastTenInOffseason() {
         // given

@@ -18,6 +18,8 @@ import java.time.OffsetDateTime;
  * (game.season_type)이다. 경기 줄은 이 두 종류의 경기로만 만들어서(GameLineAssembler) 메이저 줄은 늘 값이 있다. 내 선수 카드의
  * 마이너 경기 줄은 정규시즌 경기만 남겨 저장해서(MlbMinorGameLog.isRegularSeason) 늘 REGULAR다. 웹이 포스트시즌을 가를 때 쓴다
  * (타격 흐름·경기 달력).
+ * startTimeTbd(이슈 #586)는 MLB가 시작 시각을 아직 정하지 않은 경기 전 경기다. 그때 startTimeKst는 공식 날짜 다음 날 12:00으로
+ * 어림한 시각이라 날짜(한국)는 믿어도 되지만 시각은 보이지 않는다(웹은 '시각 미정'). 마이너 경기 줄은 늘 false다.
  */
 public record GameLine(
         long playerId,
@@ -41,5 +43,6 @@ public record GameLine(
         @Nullable GamePitching pitching,
         @Nullable Lineup lineup,
         @Nullable SeasonType seasonType,
-        @Nullable String photoTeamAbbr) {
+        @Nullable String photoTeamAbbr,
+        boolean startTimeTbd) {
 }

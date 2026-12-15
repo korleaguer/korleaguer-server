@@ -12,7 +12,6 @@ import com.korleaguer.client.SampleMlbClient;
 import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.domain.Affiliation;
 import com.korleaguer.domain.AffiliationRepository;
-import com.korleaguer.domain.GameRepository;
 import com.korleaguer.domain.MlbAsk;
 import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.SeasonDates;
@@ -43,15 +42,13 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
  * 팀 칸 수집(이슈 #573): 순위표·팀 타자 기록을 처음 받고, 정규시즌 마지막 날까지 하루 한 번 다시 받고, 끝난 뒤 한 번 더 받으면 멈춘다.
- * 다음 시즌 개막일을 알면 앞 경기가 없는 팀만 개막 일정을 받는다. 실패는 그 건만 건너뛰고 403/429는 멈춘다.
- * 순위·팀 타자 표는 실제 DB에 저장하고 다시 읽어 본다. MLB는 가짜다. 대상 팀(소속)·앞 경기·시즌 날짜는 mock으로 준다
+ * 다음 시즌 개막일을 알면 대상 팀 모두의 개막 일정을 하루 한 번 받는다. 실패는 그 건만 건너뛰고 403/429는 멈춘다.
+ * 순위·팀 타자 표는 실제 DB에 저장하고 다시 읽어 본다. MLB는 가짜다. 대상 팀(소속)·시즌 날짜는 mock으로 준다
  * (함께 쓰는 DB에는 샘플 수집이 남긴 소속·경기가 있어 실제로 읽으면 테스트마다 대상이 달라진다).
  * 두 표와 이 수집기가 쓰는 물은 기록(STANDINGS·TEAM_HITTERS·OPENING_GAMES)은 샘플 수집도 넣으므로 테스트 앞뒤로 지운다.
  */
@@ -65,7 +62,6 @@ class TeamSeasonRefresherTest {
 
     private final MutableClock clock = new MutableClock(NOW);
     private final AffiliationRepository affiliations = mock(AffiliationRepository.class);
-    private final GameRepository games = mock(GameRepository.class);
     private final SeasonDatesRepository seasonDates = mock(SeasonDatesRepository.class);
     private final CurrentSeason currentSeason = mock(CurrentSeason.class);
     private final GameWriter gameWriter = mock(GameWriter.class);
@@ -98,13 +94,11 @@ class TeamSeasonRefresherTest {
         when(affiliations.findAllCurrent()).thenReturn(current);
         when(seasonDates.findById(2026)).thenReturn(Optional.of(dates(2026, "2026-03-25", "2026-09-27")));
         when(seasonDates.findById(2027)).thenReturn(Optional.empty());
-        // 앞으로 잡힌 경기는 없다
-        when(games.existsTeamGameBetween(anyCollection(), any(), any())).thenReturn(false);
         when(gameWriter.saveGames(any(), any())).thenReturn(List.of(1L, 2L));
         // 이정후(타석 579) + 동료 둘 + 타석 없는 대주자
         giantsHitters = List.of(hitter(808982L, 143, 579, 149, 10, 12), hitter(1L, 150, 600, 160, 20, 5),
                 hitter(2L, 40, 120, 30, 1, 1), hitter(3L, 6, 0, 0, 0, 2));
-        refresher = new TeamSeasonRefresher(client(), writer, gameWriter, affiliations, games, seasonDates,
+        refresher = new TeamSeasonRefresher(client(), writer, gameWriter, affiliations, seasonDates,
                 currentSeason, asks, clock);
     }
 
@@ -215,20 +209,19 @@ class TeamSeasonRefresherTest {
     }
 
     @Test
-    @DisplayName("다음 시즌 개막일을 알면 앞 경기가 없는 팀만 개막부터 2주 일정을 하루 한 번 받는다")
-    void fetchesOpeningGamesOfTeamsWithoutUpcomingGames() {
+    @DisplayName("다음 시즌 개막일을 알면 개막 일정을 이미 저장한 팀까지 대상 팀 모두의 개막부터 2주 일정을 하루 한 번 받는다")
+    void fetchesOpeningGamesOfAllTeamsOncePerDay() {
         // given
         refresher.refresh();
         asked.clear();
-        // 2027 개막일이 발표됐고 다저스는 앞 경기가 이미 저장돼 있다
+        // 2027 개막일이 발표됐다. 개막 일정을 이미 저장한 팀도 다시 받아 MLB가 정한 시각을 반영한다
         when(seasonDates.findById(2027)).thenReturn(Optional.of(dates(2027, "2027-03-25", "2027-09-26")));
-        when(games.existsTeamGameBetween(eq(List.of(DODGERS)), any(), any())).thenReturn(true);
 
         // when
         String message = refresher.refresh();
 
         // then
-        assertThat(asked).containsExactly("schedule [137] 2027-03-25~2027-04-08");
+        assertThat(asked).containsExactly("schedule [119, 137] 2027-03-25~2027-04-08");
         assertThat(message).isEqualTo("2027 개막 일정 2경기");
 
         // given
