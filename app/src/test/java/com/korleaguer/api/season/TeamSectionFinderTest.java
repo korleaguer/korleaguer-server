@@ -86,6 +86,23 @@ class TeamSectionFinderTest {
     }
 
     @Test
+    @DisplayName("다음 경기가 시각 미정이면 다음 경기에 시각 미정 표시를 단다")
+    void nextGameCarriesStartTimeTbd() {
+        // given: 내일 경기는 MLB가 시각을 정하지 않아 어림한 시각으로 저장돼 있다
+        Game tbd = game(100, NOW.plus(Duration.ofDays(1)), detroit, cleveland, null, null, "scheduled");
+        tbd.updateStartTimeTbd(true);
+        when(games.findTeamGamesBetween(any(), any(), any())).thenReturn(List.of(tbd));
+
+        // when
+        TeamSection section = finder.find(new RosterMember(kim, detroit, false), 2026, NOW);
+
+        // then
+        assertThat(section).isNotNull();
+        assertThat(section.nextGame()).isNotNull();
+        assertThat(section.nextGame().startTimeTbd()).isTrue();
+    }
+
+    @Test
     @DisplayName("마지막 경기가 닷새보다 오래됐으면(비시즌) 최근 경기 결과를 주지 않는다")
     void noLastTenInOffseason() {
         // given
