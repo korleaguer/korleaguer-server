@@ -1,10 +1,10 @@
 package com.korleaguer.api.game;
 
 import com.korleaguer.api.player.RosterProfiles;
+import com.korleaguer.api.season.BattingLine;
 import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.AppearanceRepository;
-import com.korleaguer.domain.Batting;
 import com.korleaguer.domain.Game;
 import com.korleaguer.domain.GameRepository;
 import com.korleaguer.domain.Player;
@@ -61,7 +61,7 @@ class GameLineAssemblerTest {
         Player player = new Player("김혜성");
         ReflectionTestUtils.setField(player, "id", 3L);
         Appearance appearance = new Appearance(player, game);
-        appearance.update(MIN, new Batting(4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 1), null);
+        appearance.update(MIN, BattingLine.atBats(4).hits(1).build(), null);
         return appearance;
     }
 

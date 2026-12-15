@@ -737,7 +737,8 @@ class SeasonReportsTest {
     }
 
     private static Batting batting(int atBats, int hits, int homeRuns, int rbi, int steals, int walks) {
-        return new Batting(atBats, 0, hits, 0, 0, homeRuns, rbi, walks, 0, 0, steals, 0, atBats + walks, null);
+        return BattingLine.atBats(atBats).hits(hits).homeRuns(homeRuns).rbi(rbi).walks(walks).stolenBases(steals)
+                .withoutTotalBases().build();
     }
 
     private static GameDay pitching(LocalDate date, int outs, int runs, int earnedRuns, int strikeouts, boolean win,

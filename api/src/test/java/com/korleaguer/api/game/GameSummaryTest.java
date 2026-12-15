@@ -1,5 +1,6 @@
 package com.korleaguer.api.game;
 
+import com.korleaguer.api.season.BattingLine;
 import com.korleaguer.api.season.PitchingLine;
 import com.korleaguer.domain.Batting;
 import com.korleaguer.domain.Pitching;
@@ -104,7 +105,7 @@ class GameSummaryTest {
     /** 타수·안타·2루타·3루타·홈런·타점·볼넷·도루. 문구에 쓰지 않는 칸은 0이다 */
     private static Batting hitter(int atBats, int hits, int doubles, int triples, int homeRuns, int rbi, int walks,
                                   int stolenBases) {
-        return new Batting(atBats, 0, hits, doubles, triples, homeRuns, rbi, walks, 0, 0, stolenBases, 0,
-                atBats + walks, hits + doubles + 2 * triples + 3 * homeRuns);
+        return BattingLine.atBats(atBats).hits(hits).doubles(doubles).triples(triples).homeRuns(homeRuns).rbi(rbi)
+                .walks(walks).stolenBases(stolenBases).build();
     }
 }

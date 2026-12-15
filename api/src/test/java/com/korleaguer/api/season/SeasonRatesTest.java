@@ -278,8 +278,8 @@ class SeasonRatesTest {
         for (int i = 0; i < count; i++) {
             int ab = share(atBats, count, i);
             int bb = share(walks, count, i);
-            Batting batting = new Batting(ab, 0, share(hits, count, i), share(doubles, count, i), 0,
-                    share(homeRuns, count, i), 0, bb, 0, 0, 0, 0, ab + bb, null);
+            Batting batting = BattingLine.atBats(ab).hits(share(hits, count, i)).doubles(share(doubles, count, i))
+                    .homeRuns(share(homeRuns, count, i)).walks(bb).withoutTotalBases().build();
             games.add(new GameDay(from.plusDays(i), level, null, null, batting, null, false, null));
         }
         return games;
