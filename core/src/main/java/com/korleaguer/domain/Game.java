@@ -1,6 +1,7 @@
 package com.korleaguer.domain;
 
 import com.korleaguer.support.GameStatus;
+import com.korleaguer.support.KoreanTime;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
@@ -10,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 
 /**
@@ -17,6 +19,11 @@ import java.time.ZoneOffset;
  * statusState는 support.GameStatus.fromMlb가 MLB 상태를 바꾼 글자(scheduled, in_progress, final 등)이고, 비교는 status()로 한다.
  * 끝난 경기는 끝난 뒤 SETTLE_AFTER(3일) 동안 하루 한 번 박스스코어로 다시 확인하고(기록 정정 대비),
  * 그 뒤에는 settled로 두어 다시 받지 않는다.
+ * <p>
+ * MLB가 시작 시각을 아직 정하지 않은 경기 전 경기는 startTimeTbd가 true이고, startTimeUtc는 MLB의 임시 시각 대신
+ * assumedStartTime(공식 날짜 다음 날 한국 08:00)으로 저장한다. 임시 시각(대개 미국 동부 새벽)을 그대로 두면 한국 날짜가 하루 이르고,
+ * 그 시각이 지나는 순간 아직 하지 않은 경기가 지난 경기로 잡힌다. 어림한 시각이면 날짜로 묶고 기간으로 거르는 곳이 모두 그대로 맞고,
+ * 화면은 startTimeTbd를 보고 시각만 숨긴다. MLB가 시각을 정하면 다음 수집 때 실제 시각으로 덮인다.
  */
 @Entity
 public class Game {
@@ -24,12 +31,16 @@ public class Game {
     /** 끝난 경기를 다시 확인하는 기간(기록 정정 대비) */
     public static final Duration SETTLE_AFTER = Duration.ofDays(3);
 
+    /** 시각 미정 경기를 놓는 한국 시각. MLB 경기는 거의 미국 저녁이라 한국 다음 날 아침이다(마이너 경기 어림과 같다, MinorRecords) */
+    private static final LocalTime ASSUMED_KST_TIME = LocalTime.of(8, 0);
+
     @Id
     private Long gamePk;
 
     private int season;
     private String seasonType;
     private Instant startTimeUtc;
+    private boolean startTimeTbd;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "home_team_id")
@@ -70,6 +81,16 @@ public class Game {
         this.awayScore = awayScore;
         this.statusState = statusState;
         this.venue = venue;
+    }
+
+    /** 시작 시각이 정해지지 않았는지 적는다. true면 startTimeUtc는 assumedStartTime으로 어림한 시각이다. */
+    public void updateStartTimeTbd(boolean startTimeTbd) {
+        this.startTimeTbd = startTimeTbd;
+    }
+
+    /** 시각 미정 경기를 놓는 시각: 공식 날짜(미국 날짜) 다음 날 한국 08:00 */
+    public static Instant assumedStartTime(LocalDate officialDate) {
+        return officialDate.plusDays(1).atTime(ASSUMED_KST_TIME).atZone(KoreanTime.SEOUL).toInstant();
     }
 
     /** 박스스코어의 점수로 고친다(기록 정정 대비). */
@@ -156,6 +177,11 @@ public class Game {
 
     public Instant getStartTimeUtc() {
         return startTimeUtc;
+    }
+
+    /** 시작 시각이 정해지지 않은 경기 전 경기인지. true면 getStartTimeUtc는 어림한 시각이라 화면에 시각을 보이지 않는다 */
+    public boolean isStartTimeTbd() {
+        return startTimeTbd;
     }
 
     public Team getHomeTeam() {

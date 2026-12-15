@@ -23,6 +23,8 @@ import java.util.Optional;
 /**
  * 홈의 "최근 경기"를 고른다. 선수당 한 줄, 구간 안 가장 최근 경기다.
  * 최근 24시간에 경기가 없으면 마지막 경기일(LastGameDay, 한국 날짜)로 대신한다.
+ * 시각 미정 경기(GameLine.startTimeTbd)는 시작 시각이 어림이라 '최근'에 넣지 않는다. 어림한 시각이 지나도 아직 하지 않았을 수 있고,
+ * 열리지 않은 포스트시즌 경기(if-necessary)는 경기 전으로 남는다. 그런 줄이 끝난 경기를 밀어내거나 대체 화면을 끄지 않게 한다(이슈 #586).
  */
 @Component
 class RecentGamesFinder {
@@ -65,11 +67,13 @@ class RecentGamesFinder {
         return roster.stream().map(RosterMember::player).toList();
     }
 
-    // lines는 선수 순, 같은 선수는 최신 경기부터 정렬돼 있다. 선수마다 첫 줄만 남긴다.
+    // lines는 선수 순, 같은 선수는 최신 경기부터 정렬돼 있다. 시각 미정 경기를 빼고 선수마다 첫 줄만 남긴다.
     private static List<GameLine> latestPerPlayer(List<GameLine> lines) {
         Map<Long, GameLine> latest = new LinkedHashMap<>();
         for (GameLine line : lines) {
-            latest.putIfAbsent(line.playerId(), line);
+            if (!line.startTimeTbd()) {
+                latest.putIfAbsent(line.playerId(), line);
+            }
         }
         return List.copyOf(latest.values());
     }

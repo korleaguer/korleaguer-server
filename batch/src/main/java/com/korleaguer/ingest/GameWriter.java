@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -236,10 +237,14 @@ public class GameWriter {
                 || !hasTeam(sides.home()) || !hasTeam(sides.away())) {
             return null;
         }
+        String state = gameState(source);
+        boolean timeTbd = timeTbd(source, state);
         Instant start;
         int season;
         try {
-            start = KoreanTime.parseUtc(source.gameDate());
+            // 시각 미정 경기 전 경기는 임시 시각 대신 어림한 시각으로 둔다(Game 설명)
+            start = timeTbd ? Game.assumedStartTime(LocalDate.parse(source.officialDate()))
+                    : KoreanTime.parseUtc(source.gameDate());
             season = Integer.parseInt(source.season());
         } catch (DateTimeParseException | NumberFormatException e) {
             log.debug("skip game {} with unreadable date or season", source.gamePk());
@@ -248,10 +253,21 @@ public class GameWriter {
         Game game = games.findById(source.gamePk()).orElseGet(() -> new Game(source.gamePk()));
         game.update(season, seasonType.stored(), start, saveTeam(sides.home().team()), saveTeam(sides.away().team()),
                 sides.home().score(), sides.away().score(),
-                gameState(source),
+                state,
                 source.venue() == null ? null : source.venue().name());
+        game.updateStartTimeTbd(timeTbd);
         game.markFinalIfNew(now);
         return games.save(game);
+    }
+
+    /**
+     * MLB가 시작 시각을 정하지 않은 경기 전 경기인지. 끝난 경기에도 startTimeTBD가 남아 있을 수 있지만(2026 정규시즌 4경기)
+     * 그때 gameDate는 실제 시각이라 경기 전(scheduled)일 때만 본다. 공식 날짜가 없으면 어림할 수 없어 임시 시각을 그대로 둔다.
+     */
+    private static boolean timeTbd(MlbScheduleGame source, String state) {
+        return source.status() != null && Boolean.TRUE.equals(source.status().startTimeTBD())
+                && GameStatus.of(state) == GameStatus.SCHEDULED
+                && source.officialDate() != null;
     }
 
     private Team saveTeam(MlbTeam source) {

@@ -19,7 +19,7 @@ class SameGamesTest {
         return new GameLine(playerId, "선수" + playerId, null, Role.HITTER, gameId,
                 OffsetDateTime.parse("2026-06-18T02:00:00+09:00").plusHours(gameId), teamKo, null, "상대", null, true,
                 result == null ? null : 3, result == null ? null : 2, result, result == null ? "Live" : "Final", true,
-                "3타수 1안타", null, null, null, SeasonType.REGULAR, null);
+                "3타수 1안타", null, null, null, SeasonType.REGULAR, null, false);
     }
 
     private static SameGamesResponse.Meeting meeting(long gameId, String teamKo, String result) {

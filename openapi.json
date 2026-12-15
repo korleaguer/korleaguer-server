@@ -4885,6 +4885,9 @@
               "string",
               "null"
             ]
+          },
+          "startTimeTbd" : {
+            "type" : "boolean"
           }
         },
         "required" : [
@@ -4909,7 +4912,8 @@
           "pitching",
           "lineup",
           "seasonType",
-          "photoTeamAbbr"
+          "photoTeamAbbr",
+          "startTimeTbd"
         ]
       },
       "GamePitching" : {
@@ -8603,6 +8607,9 @@
           },
           "home" : {
             "type" : "boolean"
+          },
+          "startTimeTbd" : {
+            "type" : "boolean"
           }
         },
         "required" : [
@@ -8612,7 +8619,8 @@
           "opponentId",
           "opponentKo",
           "opponentAbbr",
-          "home"
+          "home",
+          "startTimeTbd"
         ]
       },
       "TeamSectionRank" : {

@@ -34,6 +34,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
  * - gamelog-hitting-808975.json: /api/v1/people/808975/stats?stats=gameLog&group=hitting&season=2026 (앞 3경기만 남김)
  * - gamelog-pitching-808970.json: /api/v1/people/808970/stats?stats=gameLog&group=pitching&season=2026
  * - schedule-137-119-2026.json: /api/v1/schedule?sportId=1&teamId=137,119&season=2026 (경기 몇 개만 남김)
+ * - schedule-119-2027-03-25-tbd.json: /api/v1/schedule?sportId=1&teamId=119&startDate=2027-03-25&endDate=2027-03-25
+ *   (2026-12-16, 시작 시각이 정해지지 않은 개막 경기 하나)
  * - boxscore-823165.json: /api/v1/game/823165/boxscore (선수 몇 명과 쓰는 칸만 남김)
  * - season-2027.json: /api/v1/seasons/2027?sportId=1 (날짜 칸 몇 개만 남김)
  * - league-sabermetrics-hitting-2026.json: /api/v1/stats?stats=sabermetrics&group=hitting&season=2026&sportIds=1
@@ -240,6 +242,7 @@ class HttpMlbClientTest {
         assertThat(opener.gameDate()).isEqualTo("2026-03-26T00:05:00Z");
         assertThat(opener.officialDate()).isEqualTo("2026-03-25");
         assertThat(opener.status().abstractGameState()).isEqualTo("Final");
+        assertThat(opener.status().startTimeTBD()).isFalse();
         assertThat(opener.teams().home().team().id()).isEqualTo(137L);
         assertThat(opener.teams().away().score()).isEqualTo(7);
         assertThat(opener.venue().name()).isEqualTo("Oracle Park");
@@ -247,6 +250,26 @@ class HttpMlbClientTest {
         assertThat(games).filteredOn(g -> g.gamePk() == 823471L)
                 .extracting(g -> g.status().detailedState())
                 .containsExactlyInAnyOrder("Postponed", "Final");
+    }
+
+    @Test
+    @DisplayName("시작 시각이 정해지지 않은 경기는 시각 미정 표시와 임시 시각을 함께 읽는다")
+    void readsStartTimeTbd() {
+        // given
+        server.expect(requestTo(allOf(containsString("/api/v1/schedule"), containsString("teamId=119"),
+                        containsString("startDate=2027-03-25"))))
+                .andRespond(withSuccess(fixture("schedule-119-2027-03-25-tbd.json"), MediaType.APPLICATION_JSON));
+
+        // when
+        List<MlbScheduleGame> games = client.getSchedule(List.of(119L), LocalDate.of(2027, 3, 25),
+                LocalDate.of(2027, 3, 25));
+
+        // then
+        MlbScheduleGame opener = games.getFirst();
+        assertThat(opener.status().startTimeTBD()).isTrue();
+        // 임시 시각(미국 동부 06:33)이다. 저장할 때 어림한 시각으로 바꾼다(GameWriter)
+        assertThat(opener.gameDate()).isEqualTo("2027-03-25T10:33:00Z");
+        assertThat(opener.officialDate()).isEqualTo("2027-03-25");
     }
 
     @Test

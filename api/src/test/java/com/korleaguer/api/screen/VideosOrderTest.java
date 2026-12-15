@@ -21,7 +21,7 @@ class VideosOrderTest {
     private static GameLine line(long playerId, long gameId, String startKst) {
         return new GameLine(playerId, "선수" + playerId, null, Role.HITTER, gameId, OffsetDateTime.parse(startKst),
                 "샌프란시스코", "SF", "LA 다저스", "LAD", true, 2, 8, "L", "Final", true, "4타수 1안타 1홈런 1타점",
-                null, null, null, SeasonType.REGULAR, "SF");
+                null, null, null, SeasonType.REGULAR, "SF", false);
     }
 
     private static GameDetail.GameHighlight highlight(String titleKo) {
