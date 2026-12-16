@@ -5680,6 +5680,16 @@
                 "type" : "null"
               }
             ]
+          },
+          "firstGame" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TeamSectionNextGame"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -5696,7 +5706,8 @@
           "fact",
           "basis",
           "level",
-          "seasonTotals"
+          "seasonTotals",
+          "firstGame"
         ]
       },
       "MyPlayersResponseSeasonTotals" : {
