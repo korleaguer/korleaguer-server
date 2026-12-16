@@ -30,7 +30,6 @@ import static com.korleaguer.client.MlbFixtures.game;
 import static com.korleaguer.client.MlbFixtures.hitter;
 import static com.korleaguer.client.MlbFixtures.team;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -40,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>가선수(샌프란시스코): 2027 경기가 아직 없다. 첫 경기(애틀랜타전)가 지금 진행 중이다</li>
  *   <li>나선수(FA): 2026 시즌 뒤 FA를 선언했다. 2027 경기가 없다</li>
  *   <li>다선수(콜로라도): 2027 개막전을 이미 뛰었다</li>
+ *   <li>라선수(샌프란시스코): 개막 전에 부상자 명단에 올랐다. 팀 첫 경기는 그가 뛸 경기가 아니다</li>
  * </ul>
  */
 @SpringBootTest(properties = {
@@ -51,7 +51,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "roster.baseball[1].name-ko=나선수",
         "roster.baseball[1].mlb-id=900002",
         "roster.baseball[2].name-ko=다선수",
-        "roster.baseball[2].mlb-id=900003"
+        "roster.baseball[2].mlb-id=900003",
+        "roster.baseball[3].name-ko=라선수",
+        "roster.baseball[3].mlb-id=900004"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -103,17 +105,21 @@ class FirstGameCardTest {
                     game(9202, LAD, COL, "2027-03-28T01:10:00Z", "R",
                             "Preview", "S", "Scheduled", null, null));
             MlbPerson na = hitter(900002, "Na Player", MIL);
+            MlbPerson ra = hitter(900004, "Ra Player", SF);
             return new SampleMlbClient(SampleMlbClient.Data.empty()
-                    .withPeople(List.of(hitter(900001, "Ga Player", SF), na, hitter(900003, "Da Player", COL)))
+                    .withPeople(List.of(hitter(900001, "Ga Player", SF), na, hitter(900003, "Da Player", COL), ra))
                     .withTransactions(List.of(
                             new MlbTransaction(1L, na, "2026-11-02", "2026-11-02", "DFA", "Declared Free Agency",
-                                    "CF Na Player elected free agency.", null, MIL)))
+                                    "CF Na Player elected free agency.", null, MIL),
+                            new MlbTransaction(2L, ra, "2027-03-20", "2027-03-20", "SC", "Status Change",
+                                    "San Francisco Giants placed SS Ra Player on the 10-day injured list.", null, SF)))
                     .withSchedule(games)
                     .withHittingLogs(List.of(
                             batting(900001, SF, games.get(0), 4, 1),
                             batting(900002, MIL, games.get(1), 3, 1),
                             batting(900003, COL, games.get(2), 4, 2),
-                            batting(900003, COL, games.get(5), 4, 1))));
+                            batting(900003, COL, games.get(5), 4, 1),
+                            batting(900004, SF, games.get(0), 3, 0))));
         }
     }
 
@@ -126,13 +132,14 @@ class FirstGameCardTest {
         ingestService.catchUp(false, false);
 
         // when
-        JsonNode my = get("/api/my?ids=1,2,3&days=7");
+        JsonNode my = get("/api/my?ids=1,2,3,4&days=7");
 
         // then
         assertThat(my.get("season").asInt()).isEqualTo(2027);
         JsonNode ga = my.get("players").get(0);
         JsonNode na = my.get("players").get(1);
         JsonNode da = my.get("players").get(2);
+        JsonNode ra = my.get("players").get(3);
 
         // 진행 중인 첫 경기를 첫 경기로 둔다(다음 날 경기 9102가 아니다)
         JsonNode first = ga.get("firstGame");
@@ -151,6 +158,10 @@ class FirstGameCardTest {
         // 이번 시즌 경기를 이미 뛰었으면 첫 경기가 없다
         assertThat(da.get("firstGame").isNull()).isTrue();
         assertThat(da.get("games").get(0).get("gameId").asLong()).isEqualTo(9201);
+
+        // 부상자 명단 선수는 팀 첫 경기를 뛰지 않으니 첫 경기가 없다(홈은 '부상자 명단'을 보인다)
+        assertThat(ra.get("status").get("kind").asString()).isEqualTo("IL");
+        assertThat(ra.get("firstGame").isNull()).isTrue();
     }
 
     private JsonNode get(String url) throws Exception {
