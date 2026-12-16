@@ -95,8 +95,6 @@ public class MyPlayersService {
     private static final Set<GameStatus> NOT_UPCOMING = Set.of(GameStatus.FINAL, GameStatus.POSTPONED, GameStatus.CANCELED);
     /** 첫 경기를 찾을 때 이만큼 전에 시작한 경기까지 본다(진행 중인 첫 경기). 연장·우천 지연까지 넉넉히 */
     private static final Duration FIRST_GAME_LOOKBACK = Duration.ofHours(8);
-    /** 첫 경기를 찾을 앞 기간. 부상으로 늦게 시작해도 이번 시즌 안이면 찾는다(선수 화면 팀 칸 다음 경기와 같은 200일) */
-    private static final Duration FIRST_GAME_WINDOW = Duration.ofDays(200);
 
     private final PlayerRepository players;
     private final AffiliationRepository affiliations;
@@ -447,8 +445,11 @@ public class MyPlayersService {
         if (status == null || kind == CardStatus.Kind.RETURNED || kind == CardStatus.Kind.CALLED_UP) {
             play = pitcher ? FormFacts.pitcherPlay(majorStats, usToday)
                     : FormFacts.hitterPlay(teamGames(member, card.resolved().stintStart(), now), card.resolved().start());
-            // 이번 시즌 경기가 아직 없으면 카드 줄(games)은 지난 시즌 마지막 경기들이라 이번 시즌 첫 경기를 함께 준다
-            if (card.majorSeason().isEmpty() && card.minorSeason().isEmpty()) {
+            // 카드 기간이 지난 시즌으로 당겨졌으면(이번 시즌에 본인 경기도 팀의 끝난 경기도 아직 없다) 카드 줄(games)은 지난 시즌
+            // 마지막 경기들이라 이번 시즌 첫 경기를 함께 준다. 팀 개막전에 나오지 않은 선수는 기간이 당겨지지 않아(이번 시즌 결장 줄)
+            // 첫 경기를 주지 않는다
+            if (range.fallback() && currentSeason.seasonAt(range.to().minusMillis(1)) < season
+                    && card.majorSeason().isEmpty() && card.minorSeason().isEmpty()) {
                 firstGame = firstGame(member, season, now);
             }
         }
@@ -558,7 +559,9 @@ public class MyPlayersService {
             return null;
         }
         long teamId = major.getMlbTeamId();
-        return games.findTeamGamesBetween(List.of(teamId), now.minus(FIRST_GAME_LOOKBACK), now.plus(FIRST_GAME_WINDOW))
+        // 이번 시즌 경기만 본다(시즌은 한 해 안에 끝난다)
+        Instant seasonEnd = KoreanTime.startOfKstDay(LocalDate.of(season + 1, 1, 1));
+        return games.findTeamGamesBetween(List.of(teamId), now.minus(FIRST_GAME_LOOKBACK), seasonEnd)
                 .stream()
                 .filter(g -> g.getSeason() == season && !NOT_UPCOMING.contains(g.status()))
                 .min(Comparator.comparing(Game::getStartTimeUtc).thenComparing(Game::getGamePk))
