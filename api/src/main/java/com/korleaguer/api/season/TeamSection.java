@@ -104,7 +104,7 @@ public record TeamSection(
     public record NextGame(long gamePk, int season, Instant startTime, long opponentId, @Nullable String opponentKo,
                            @Nullable String opponentAbbr, boolean home, boolean startTimeTbd) {
 
-        static NextGame of(Game game, long teamId) {
+        public static NextGame of(Game game, long teamId) {
             boolean home = game.getHomeTeam().getMlbTeamId() == teamId;
             long opponentId = (home ? game.getAwayTeam() : game.getHomeTeam()).getMlbTeamId();
             return new NextGame(game.getGamePk(), game.getSeason(), game.getStartTimeUtc(), opponentId,
