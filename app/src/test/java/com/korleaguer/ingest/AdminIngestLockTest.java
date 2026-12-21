@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.concurrent.CountDownLatch;
@@ -63,7 +64,7 @@ class AdminIngestLockTest {
             mockMvc.perform(post("/admin/ingest/games").param("date", "2026-09-26")
                             .header("X-Admin-Token", "test-admin-token"))
                     .andExpect(status().isConflict())
-                    .andExpect(content().json("{\"error\":\"ingest already running\"}", true));
+                    .andExpect(content().json("{\"error\":\"ingest already running\"}", JsonCompareMode.STRICT));
             assertThat(ingestLogs.count()).isEqualTo(logsBefore);
         } finally {
             release.countDown();

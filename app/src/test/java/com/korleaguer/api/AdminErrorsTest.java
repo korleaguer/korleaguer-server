@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -50,7 +51,7 @@ class AdminErrorsTest {
         // when // then
         mockMvc.perform(post("/admin/ingest/catch-up"))
                 .andExpect(status().isForbidden())
-                .andExpect(content().json("{\"error\":\"forbidden\"}", true));
+                .andExpect(content().json("{\"error\":\"forbidden\"}", JsonCompareMode.STRICT));
     }
 
     @ParameterizedTest(name = "보낸 토큰: {0}")
@@ -66,7 +67,7 @@ class AdminErrorsTest {
 
         // then
         result.andExpect(status().isForbidden())
-                .andExpect(content().json("{\"error\":\"forbidden\"}", true));
+                .andExpect(content().json("{\"error\":\"forbidden\"}", JsonCompareMode.STRICT));
         verifyNoInteractions(ingestService);
     }
 
@@ -80,6 +81,6 @@ class AdminErrorsTest {
         mockMvc.perform(post("/admin/ingest/games").param("date", "2026-09-26")
                         .header("X-Admin-Token", "test-admin-token"))
                 .andExpect(status().isConflict())
-                .andExpect(content().json("{\"error\":\"ingest already running\"}", true));
+                .andExpect(content().json("{\"error\":\"ingest already running\"}", JsonCompareMode.STRICT));
     }
 }
