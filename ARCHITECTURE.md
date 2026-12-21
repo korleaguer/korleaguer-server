@@ -221,6 +221,7 @@ member ─▶ core (알림을 만들 때 api도 안다)
 - `batch`와 `api`를 잇는 것은 `core`에 둔 셋이다: 수집 끝 이벤트(`config.CatchUpFinished`), 응답 캐시 비우기(`config.ResponseCaches`), 사진 꺼내기 인터페이스(`photo.PhotoLoader`, 구현은 `batch`의 `ingest.PhotoStore`).
 - 사진 내주기는 DB 저장본만 읽는다(#259). 저장본이 없으면 404이고 웹은 이름 첫 글자 원을 보인다. 사진 받기는 주기 작업(뜰 때 한 번, 10분마다)만 한다.
 - 수집과 조회가 같이 쓰는 타입(`domain.GameDetail`, `domain.LeagueAverage`, `domain.TrackedTeamGames`, `support.Woba`, `support.MlbContext`)은 `core`에 있다.
+- '기록을 받는 상태인지'는 주제 패키지 밖, `api` 패키지 바로 아래의 `StatsAvailability`가 답한다.
 - 응답 모양 명세는 springdoc-openapi로 뽑는다. springdoc은 테스트에서만 쓰고 운영 실행 파일에는 넣지 않는다(`/v3/api-docs` 주소도 운영에는 없다). 날것을 웹이 쓸 모양으로 다듬는 규칙은 `app` 테스트의 `OpenApiSpec`에 있다.
 
 ### 아직 정하지 않은 것
