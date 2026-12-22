@@ -3,6 +3,7 @@ package com.korleaguer.api.card;
 import com.korleaguer.api.season.LevelTotals;
 import com.korleaguer.api.season.PeriodHitting;
 import com.korleaguer.api.season.PeriodPitching;
+import com.korleaguer.api.season.PitchingForm;
 import com.korleaguer.api.season.RecentForm;
 import com.korleaguer.api.season.TeamSection;
 
@@ -60,6 +61,7 @@ public record MyPlayersResponse(
      * 팀이 개막전을 치렀는데 나오지 않은 선수는 games가 이번 시즌 결장 줄이고 firstGame은 null이다.
      * form은 시즌 중 홈 층 줄의 최근 폼이다(RecentForm, 이슈 #570). 카드 기간과 상관없이 이번 시즌 메이저·마이너 경기로 내고,
      * 투수이거나 이번 시즌 경기가 10경기보다 적으면 null이다.
+     * pitchingForm은 투수의 같은 값이다(PitchingForm, 이슈 #592). 타자이거나 이번 시즌 등판이 10번보다 적으면 null이다.
      */
     public record MyPlayer(
             PlayerSummary player,
@@ -77,7 +79,8 @@ public record MyPlayersResponse(
             @Nullable String level,
             @Nullable SeasonTotals seasonTotals,
             TeamSection.@Nullable NextGame firstGame,
-            @Nullable RecentForm form) {
+            @Nullable RecentForm form,
+            @Nullable PitchingForm pitchingForm) {
     }
 
     /**
