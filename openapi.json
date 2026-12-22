@@ -5700,6 +5700,16 @@
                 "type" : "null"
               }
             ]
+          },
+          "pitchingForm" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/PitchingForm"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -5718,7 +5728,8 @@
           "level",
           "seasonTotals",
           "firstGame",
-          "form"
+          "form",
+          "pitchingForm"
         ]
       },
       "MyPlayersResponseSeasonTotals" : {
@@ -6409,6 +6420,58 @@
           "walks",
           "hitsAllowed",
           "levelKo"
+        ]
+      },
+      "PitchingForm" : {
+        "type" : "object",
+        "properties" : {
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PitchingFormPoint"
+            }
+          },
+          "era" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "format" : "double"
+          },
+          "outs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "previousEra" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "format" : "double"
+          }
+        },
+        "required" : [
+          "points",
+          "era",
+          "outs",
+          "previousEra"
+        ]
+      },
+      "PitchingFormPoint" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "eraPlus" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [
+          "date",
+          "eraPlus"
         ]
       },
       "PlayerPageResponse" : {

@@ -10,6 +10,7 @@ import com.korleaguer.domain.LeagueAverage;
 import com.korleaguer.domain.LeagueAverageRepository;
 import com.korleaguer.domain.MinorGameLog;
 import com.korleaguer.domain.MinorGameLogRepository;
+import com.korleaguer.domain.Pitching;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.SeasonType;
@@ -214,6 +215,37 @@ class MyPlayersInSeasonTest {
                 .isEqualTo(3 + 6 * 4 + samplePa.stream().mapToInt(Integer::intValue).sum());
         assertThat((List<String>) JsonPath.read(after, "$.players[0].form.points[*].date")).containsExactly("2026-09-26");
         assertThat((Object) JsonPath.read(after, "$.players[0].form.previousOps")).isNull();
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("투수 최근 폼은 이번 시즌 등판이 10번이 되면 생기고 타자 폼은 없다")
+    void pitcherGetsPitchingForm() throws Exception {
+        // given
+        // 고우석에게 트리플A 10등판(3이닝 1자책)을 더한다. 트리플A 리그 평균이 있어야 점을 낸다
+        clearCaches();
+        LeagueAverage aaa = leagueAverages.findBySeasonAndLevel(2026, "AAA")
+                .orElseGet(() -> new LeagueAverage(2026, "AAA"));
+        aaa.update(new LeagueAverage.Values(0.338, 0.125, 4.9), Instant.parse("2026-09-27T00:00:00Z"));
+        leagueAverages.save(aaa);
+        Player go = players.findByNameKo("고우석").orElseThrow();
+        for (int i = 0; i < 10; i++) {
+            MinorGameLog log = new MinorGameLog(go, 2026, 99_600L + i);
+            log.updateGame(LocalDate.of(2026, 9, 1 + i), "AAA", "St. Paul Saints", "Iowa Cubs", true, false);
+            log.updatePitching(new Pitching(9, 2, 1, 1, 0, 3, 0, 40, 0, 0, 0), 0, 0);
+            minorGameLogs.save(log);
+        }
+        clearCaches();
+
+        // when
+        String body = mockMvc.perform(get("/api/my").param("ids", "1," + go.getId()).param("days", "7"))
+                .andReturn().getResponse().getContentAsString();
+
+        // then
+        assertThat((Object) JsonPath.read(body, "$.players[0].pitchingForm")).isNull();
+        assertThat((Object) JsonPath.read(body, "$.players[1].form")).isNull();
+        assertThat((List<?>) JsonPath.read(body, "$.players[1].pitchingForm.points")).isNotEmpty();
+        assertThat((Integer) JsonPath.read(body, "$.players[1].pitchingForm.outs")).isPositive();
     }
 
     private int streakOf(String ids) throws Exception {
