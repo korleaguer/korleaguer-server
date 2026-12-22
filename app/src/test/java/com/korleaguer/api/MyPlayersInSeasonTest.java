@@ -6,6 +6,10 @@ import com.korleaguer.domain.AppearanceRepository;
 import com.korleaguer.domain.Batting;
 import com.korleaguer.domain.Game;
 import com.korleaguer.domain.GameRepository;
+import com.korleaguer.domain.LeagueAverage;
+import com.korleaguer.domain.LeagueAverageRepository;
+import com.korleaguer.domain.MinorGameLog;
+import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.SeasonType;
@@ -28,7 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -62,6 +68,12 @@ class MyPlayersInSeasonTest {
 
     @Autowired
     private AppearanceRepository appearances;
+
+    @Autowired
+    private MinorGameLogRepository minorGameLogs;
+
+    @Autowired
+    private LeagueAverageRepository leagueAverages;
 
     /** 진행 중 경기를 넣고 뜬 응답이 캐시에 남아 다른 테스트로 새지 않게 비운다 */
     @AfterEach
@@ -155,6 +167,53 @@ class MyPlayersInSeasonTest {
         // then
         assertThat(before).isPositive();
         assertThat(during).isEqualTo(before);
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("타자 최근 폼은 이번 시즌 메이저·마이너 경기가 10경기가 되면 생기고 마지막 10경기 타석을 센다")
+    void recentFormNeedsTenSeasonGames() throws Exception {
+        // given
+        // 이정후의 이번 시즌 경기는 샘플 메이저 3경기(1001~1003)뿐이라 아직 폼이 없다.
+        // 끝난 메이저 경기 6개(4타수 무안타)와 트리플A 경기 1개(3타수 무안타)를 더하면 10경기가 된다.
+        // 트리플A는 그 단계 리그 평균이 있어야 견준다(시작 수집이 받은 줄이 있어도 이 값으로 덮는다)
+        clearCaches();
+        LeagueAverage aaa = leagueAverages.findBySeasonAndLevel(2026, "AAA")
+                .orElseGet(() -> new LeagueAverage(2026, "AAA"));
+        aaa.update(new LeagueAverage.Values(0.338, 0.125, 4.9), Instant.parse("2026-09-27T00:00:00Z"));
+        leagueAverages.save(aaa);
+        String before = mockMvc.perform(get("/api/my").param("ids", "1").param("days", "7"))
+                .andReturn().getResponse().getContentAsString();
+        Player lee = players.findByNameKo("이정후").orElseThrow();
+        Team giants = teams.findById(137L).orElseThrow();
+        Team rockies = teams.findById(115L).orElseThrow();
+        for (int i = 0; i < 6; i++) {
+            Game game = new Game(99_400L + i);
+            game.update(2026, SeasonType.REGULAR.stored(), Instant.parse("2026-08-0" + (1 + i) + "T02:00:00Z"),
+                    giants, rockies, 1, 2, GameStatus.FINAL.value(), null);
+            games.save(game);
+            Appearance appearance = new Appearance(lee, game);
+            appearance.update(giants, hitless(4), null);
+            appearances.save(appearance);
+        }
+        MinorGameLog rehab = new MinorGameLog(lee, 2026, 99_499L);
+        rehab.updateGame(LocalDate.of(2026, 7, 20), "AAA", "Sacramento River Cats", "Reno Aces", true, false);
+        rehab.updateBatting(hitless(3));
+        minorGameLogs.save(rehab);
+        clearCaches();
+
+        // when
+        String after = mockMvc.perform(get("/api/my").param("ids", "1").param("days", "7"))
+                .andReturn().getResponse().getContentAsString();
+
+        // then
+        // 마지막 10경기 = 트리플A 1 + 메이저 6 + 샘플 3. 샘플 3경기의 타석은 응답의 경기 줄에서 더한다
+        List<Integer> samplePa = JsonPath.read(after, "$.players[0].games[?(@.played == true)].batting.plateAppearances");
+        assertThat((Object) JsonPath.read(before, "$.players[0].form")).isNull();
+        assertThat((Integer) JsonPath.read(after, "$.players[0].form.plateAppearances"))
+                .isEqualTo(3 + 6 * 4 + samplePa.stream().mapToInt(Integer::intValue).sum());
+        assertThat((List<String>) JsonPath.read(after, "$.players[0].form.points[*].date")).containsExactly("2026-09-26");
+        assertThat((Object) JsonPath.read(after, "$.players[0].form.previousOps")).isNull();
     }
 
     private int streakOf(String ids) throws Exception {

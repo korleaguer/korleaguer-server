@@ -21,6 +21,7 @@ import com.korleaguer.api.season.LeagueEnvironments;
 import com.korleaguer.api.season.MinorRecords;
 import com.korleaguer.api.season.PeriodRates;
 import com.korleaguer.api.season.PitcherSeason;
+import com.korleaguer.api.season.RecentForm;
 import com.korleaguer.api.season.SeasonStats;
 import com.korleaguer.api.season.TeamSection;
 
@@ -60,8 +61,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -371,6 +374,8 @@ public class MyPlayersService {
                 LeagueEnv.MLB);
         PeriodHitting hitting = pitcher ? null : hitting(member, period, regular, league);
         PeriodPitching pitching = pitcher ? pitching(member, period, regular, league) : null;
+        // 시즌 중 홈 층 줄의 최근 폼(이슈 #570). 카드 기간·상태와 상관없이 이번 시즌 경기 전체로 낸다
+        RecentForm form = pitcher ? null : recentForm(card.majorSeason(), card.minorSeason(), season);
         List<GameStat> majorStats = card.majorSeason().stream().map(MinorRecords::stat).toList();
         List<GameStat> minorStats = card.minorSeason().stream().map(MinorRecords::stat).toList();
         CardStatus.Kind kind = card.kind();
@@ -384,7 +389,7 @@ public class MyPlayersService {
             return new MyPlayersResponse.MyPlayer(summary, range.fromKst(), range.toKst(), range.fallback(), hitting,
                     pitching, streak, lines, status, null,
                     FormFacts.seasonBest(List.of(majorRegularStats, minorStats), pitcher),
-                    MyPlayersResponse.Basis.SEASON, null, seasonTotals(player, season, majorRegular, card.minorSeason()), null);
+                    MyPlayersResponse.Basis.SEASON, null, seasonTotals(player, season, majorRegular, card.minorSeason()), null, form);
         }
 
         // 마이너(부상자 명단·출장 정지·지명 할당 포함): 큰 숫자·막대를 마이너 기록으로
@@ -407,7 +412,7 @@ public class MyPlayersService {
             MinorWindow window = joinedNoGames ? null : minorWindow(minor, today, days);
             if (window == null) {
                 return new MyPlayersResponse.MyPlayer(summary, range.fromKst(), range.toKst(), range.fallback(), null,
-                        null, minorStreak, List.of(), status, null, fact, MyPlayersResponse.Basis.NONE, null, null, null);
+                        null, minorStreak, List.of(), status, null, fact, MyPlayersResponse.Basis.NONE, null, null, null, form);
             }
             // 마이너 부상자 명단은 오른 날을 믿기 어려워(배지에도 날수를 붙이지 않는다) "다치기 전"이라 하지 않는다.
             MyPlayersResponse.Basis basis = window.fallback() ? MyPlayersResponse.Basis.LAST_PLAYED
@@ -416,7 +421,7 @@ public class MyPlayersService {
                     pitcher ? null : MinorRecords.hitting(window.games(), minor, minorLeague(window.games())),
                     pitcher ? MinorRecords.pitching(window.games(), minor, minorLeague(window.games())) : null,
                     minorStreak, MinorRecords.lines(player, photoUrl, photoTeam, window.games()), status, null, fact, basis,
-                    window.games().getLast().getLevel(), null, null);
+                    window.games().getLast().getLevel(), null, null, form);
         }
 
         // 메이저(부상자 명단 포함)
@@ -435,7 +440,7 @@ public class MyPlayersService {
                     pitcher ? null : MinorRecords.hitting(rehab.games(), List.of(), minorLeague(rehab.games())),
                     pitcher ? MinorRecords.pitching(rehab.games(), List.of(), minorLeague(rehab.games())) : null, streak,
                     MinorRecords.lines(player, photoUrl, photoTeam, rehab.games()), withTeam, null, null,
-                    MyPlayersResponse.Basis.REHAB, last.getLevel(), null, null);
+                    MyPlayersResponse.Basis.REHAB, last.getLevel(), null, null, form);
         }
         MyPlayersResponse.Basis basis = injured
                 ? (card.majorSeason().isEmpty() ? MyPlayersResponse.Basis.NONE : MyPlayersResponse.Basis.BEFORE_INJURY)
@@ -454,7 +459,35 @@ public class MyPlayersService {
             }
         }
         return new MyPlayersResponse.MyPlayer(summary, range.fromKst(), range.toKst(), range.fallback(), hitting,
-                pitching, streak, lines, status, play, fact, basis, "MLB", null, firstGame);
+                pitching, streak, lines, status, play, fact, basis, "MLB", null, firstGame, form);
+    }
+
+    /**
+     * 타자의 최근 폼(RecentForm). 이번 시즌 끝난 메이저 출전(정규+포스트)과 마이너 경기(재활 포함)를 날짜순으로 이어 본다.
+     * 메이저는 카드 기간 wRC+와 같은 그 시즌 메이저 평균(못 받았으면 카드처럼 표준값), 마이너는 그 단계 평균과 견준다
+     * (평균을 못 받은 마이너 단계는 견주지 않는다. 마이너는 리그 환경이 메이저 표준값과 달라서다)
+     */
+    private RecentForm recentForm(List<Appearance> majorSeason, List<MinorGameLog> minorSeason, int season) {
+        List<RecentForm.Game> games = new ArrayList<>();
+        for (Appearance a : majorSeason) {
+            games.add(new RecentForm.Game(LocalDate.ofInstant(a.getGame().getStartTimeUtc(), MlbTime.US_EASTERN),
+                    LeagueEnv.MLB, a.getBatting()));
+        }
+        minorSeason.stream()
+                .sorted(Comparator.comparing(MinorGameLog::getGameDate).thenComparingLong(MinorGameLog::getGamePk))
+                .forEach(g -> games.add(new RecentForm.Game(g.getGameDate(), g.getLevel(), g.getBatting())));
+        // 단계마다 리그 평균을 한 번만 읽는다(10경기 창마다 읽으면 카드 한 장에 같은 조회가 스무 번 나간다)
+        Map<String, LeagueEnv> envs = new HashMap<>();
+        envs.put(LeagueEnv.MLB, leagues.get(season, LeagueEnv.MLB));
+        minorSeason.stream().map(MinorGameLog::getLevel).distinct()
+                .filter(level -> level != null && LeagueEnv.SPORT_IDS.containsKey(level))
+                .forEach(level -> {
+                    LeagueEnv env = leagues.get(season, level);
+                    if (env != LeagueEnv.STANDARD) {
+                        envs.put(level, env);
+                    }
+                });
+        return RecentForm.of(games, envs::get);
     }
 
     /** 마이너 기록으로 카드를 채울지: 마이너 상태이거나, 출장 정지·지명 할당인데 지금 단계가 마이너 */
