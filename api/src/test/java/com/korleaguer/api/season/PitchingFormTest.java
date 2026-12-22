@@ -23,7 +23,7 @@ class PitchingFormTest {
     private static final LocalDate OPENING = LocalDate.of(2026, 3, 26);
 
     private static Pitching line(int outs, int earnedRuns) {
-        return new Pitching(outs, 0, earnedRuns, earnedRuns, 0, 0, 0, 0, 0, 0, 0);
+        return PitchingLine.outs(outs).runsAllowed(earnedRuns).earnedRuns(earnedRuns).build();
     }
 
     /** 3이닝 1자책: 평균자책점 3.00 → ERA+ 140.0 */
@@ -106,6 +106,36 @@ class PitchingFormTest {
         assertThat(form.points().getLast()).isEqualTo(new PitchingForm.Point(OPENING.plusDays(29), 140.0));
         // 앞 10등판(11~20번째) = 부진 5 + 호투 5: 자책 20, 아웃 60 → 9.00
         assertThat(form.previousEra()).isEqualTo(9.0);
+    }
+
+    @ParameterizedTest(name = "{0}등판이면 10등판 전 평균자책점이 있나: {1}")
+    @CsvSource({"19, false", "20, true"})
+    @DisplayName("최근 10등판 앞에 10등판이 더 있어야 10등판 전 평균자책점을 낸다")
+    void previousEraNeedsTwentyAppearances(int count, boolean present) {
+        // given
+        List<PitchingForm.Game> season = games(count, "MLB", good(), 0);
+
+        // when
+        PitchingForm form = PitchingForm.of(season, MLB_AND_AAA);
+
+        // then
+        assertThat(form.previousEra() != null).isEqualTo(present);
+    }
+
+    @Test
+    @DisplayName("한 단계에서 아웃 없이 자책만 한 10등판 창은 ERA+를 잴 수 없어 점을 뺀다")
+    void stageWithOnlyRunsDropsThePoint() {
+        // given
+        // 메이저 9등판(3이닝 1자책) + 트리플A 재활 1등판(아웃 없이 4자책): 트리플A 단계를 건너뛰면 점이 좋게만 나온다
+        List<PitchingForm.Game> season = new ArrayList<>(games(9, "MLB", good(), 0));
+        season.add(new PitchingForm.Game(OPENING.plusDays(9), "AAA", line(0, 4)));
+
+        // when
+        PitchingForm form = PitchingForm.of(season, MLB_AND_AAA);
+
+        // then
+        assertThat(form.points()).isEmpty();
+        assertThat(form.era()).isEqualTo(4.33);
     }
 
     @Test

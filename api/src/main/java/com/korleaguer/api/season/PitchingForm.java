@@ -19,8 +19,8 @@ import java.util.function.Function;
  * <ul>
  *   <li>points: 이번 시즌 마지막 POINTS등판의 점, 오래된 것부터. 점마다 '그 등판까지 WINDOW등판'의 ERA+(그 단계 리그 평균 = 100,
  *       높을수록 잘함)다. 계산은 내 선수 카드 기간 ERA+(PeriodRates)와 같다: 0~300으로 가두고 무자책이면 300. 창 안 등판이 여러
- *       단계에 걸치면 단계마다 그 단계 평균으로 잰 값을 아웃 수로 가중 평균한다. 그 단계 리그 평균을 모르거나 아웃이 없어 잴 수 없는
- *       창은 점을 빼서, 점이 POINTS개보다 적을 수 있다.</li>
+ *       단계에 걸치면 단계마다 그 단계 평균으로 잰 값을 아웃 수로 가중 평균한다. 그 단계 리그 평균을 모르거나, 아웃이 없어 잴 수 없거나,
+ *       한 단계에서 아웃 없이 자책만 한 창은 점을 빼서, 점이 POINTS개보다 적을 수 있다.</li>
  *   <li>era·outs: 마지막 WINDOW등판의 평균자책점과 아웃 수. 아웃이 없으면 era는 null이다.</li>
  *   <li>previousEra: 그 WINDOW등판 바로 앞 WINDOW등판의 평균자책점(화살표를 '10등판 전보다 나아지는 중인가'로 정하는 데 쓴다).
  *       등판이 2 × WINDOW보다 적거나 그 앞 등판에 아웃이 없으면 null이다.</li>
@@ -83,6 +83,10 @@ public record PitchingForm(List<Point> points, @Nullable Double era, int outs, @
         for (Map.Entry<String, List<Game>> entry : byStage.entrySet()) {
             int outs = outs(entry.getValue());
             if (outs == 0) {
+                // 아웃 없이 자책만 한 단계는 ERA+를 잴 수 없다. 건너뛰면 가장 나쁜 등판이 점에서 빠져 점이 좋게만 나온다
+                if (entry.getValue().stream().anyMatch(g -> orZero(g.pitching().earnedRuns()) > 0)) {
+                    return null;
+                }
                 continue;
             }
             LeagueEnv env = entry.getKey() == null ? null : league.apply(entry.getKey());
