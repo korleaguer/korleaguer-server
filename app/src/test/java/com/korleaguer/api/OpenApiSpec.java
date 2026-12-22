@@ -17,7 +17,6 @@ import java.lang.reflect.RecordComponent;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -382,9 +381,7 @@ public final class OpenApiSpec {
             }
             JsonNode props = schema.path("properties");
             JsonNode extra = schema.get("additionalProperties");
-            Iterator<Map.Entry<String, JsonNode>> fields = value.fields();
-            while (fields.hasNext()) {
-                Map.Entry<String, JsonNode> field = fields.next();
+            for (Map.Entry<String, JsonNode> field : value.properties()) {
                 JsonNode prop = props.get(field.getKey());
                 if (prop == null && extra != null && extra.isObject()) {
                     prop = extra;
