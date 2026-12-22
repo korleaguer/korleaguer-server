@@ -40,6 +40,34 @@ KORLEAGUER_DATA_SOURCE=sample ./gradlew bootRun
 | `KORLEAGUER_NEWS_USER_AGENT` | 기사 피드를 받을 때 밝히는 이름. 기본 `korleaguer/0.1 (news headlines and summaries; personal, non-commercial)` |
 | `KORLEAGUER_PHOTOS_ENABLED` | 선수 사진 받기(앱이 뜰 때와 10분마다). 기본 `true`. 화면 요청은 저장본만 읽으므로 끄면 새 사진을 받지 않는다(받아 둔 사진은 그대로 준다) |
 | `KORLEAGUER_SEASON` | 시즌을 이 연도로 고정한다(테스트·수동 고정용). 샘플 모드는 샘플 데이터의 시즌(2026)으로 고정된다. 기본은 비움 = 자동: 미국 날짜로 올해 정규시즌 개막일이 지났으면 올해, 아니면 작년. 개막일을 아직 못 받았으면 3월 20일로 본다. 앱을 다시 띄우지 않아도 개막일에 새 시즌으로 넘어간다 |
+| `KORLEAGUER_CLOCK_START` | 서버 시각을 이 시각(ISO, 예: `2027-03-23T13:00:00Z`)에서 출발시킨다. 그 뒤로는 실제 속도로 흐른다. 아래 '시즌 전환 미리 돌려 보기'에만 쓰고 운영은 비워 둔다. 값이 있으면 시작 로그에 `clock moved` 경고가 찍힌다 |
+
+### 시즌 전환 미리 돌려 보기
+
+비시즌→시즌 전환(개막일에 새 시즌으로 넘어가기, 12분 경기 갱신 켜기)은 1년에 한 번 일어난다. 서버의 지금 시각은 모두 `Clock` 빈 하나에서 읽으므로(`ClockArchitectureTest`), `KORLEAGUER_CLOCK_START`로 그 빈만 옮기면 MLB에 이미 올라온 다음 시즌 일정으로 전환을 로컬에서 미리 본다. 운영 서버에서는 하지 않는다.
+
+1. 운영 DB를 회원 데이터 없이 덤프한다. 회원·세션·관리 기록 표는 구조만 받는다.
+   ```bash
+   X="SPRING_SESSION SPRING_SESSION_ATTRIBUTES account account_player admin_audit app_login_code"
+   ssh korleaguer-admin "sudo docker compose --project-directory /srv/korleaguer exec -T mysql sh -c 'export MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\"; DB=\"\$MYSQL_DATABASE\"; IG=; for t in $X; do IG=\"\$IG --ignore-table=\$DB.\$t\"; done; mysqldump --single-transaction --quick --no-tablespaces -uroot \$IG \"\$DB\"; mysqldump --no-data --no-tablespaces -uroot \"\$DB\" $X' | gzip" > prod-nomember.sql.gz
+   ```
+2. 로컬 MySQL에 넣는다.
+   ```bash
+   docker run -d --name kl-season-dry -e MYSQL_ROOT_PASSWORD=dry -e MYSQL_DATABASE=korleaguer -p 127.0.0.1:3307:3306 mysql:8.4
+   until docker exec kl-season-dry mysql -uroot -pdry -e 'select 1' >/dev/null 2>&1; do sleep 2; done   # 처음 뜰 때 30초쯤 걸린다
+   gunzip -c prod-nomember.sql.gz | docker exec -i kl-season-dry mysql -uroot -pdry korleaguer
+   ```
+3. 시각을 옮겨 띄운다. 기사 수집·사진 받기는 끈다. 시점을 바꿀 때는 값만 바꿔 다시 띄운다(같은 DB로 앞으로만 옮긴다).
+   ```bash
+   KORLEAGUER_CLOCK_START=2027-03-23T13:00:00Z \
+   SPRING_DATASOURCE_URL='jdbc:mysql://127.0.0.1:3307/korleaguer?connectionTimeZone=UTC' \
+   SPRING_DATASOURCE_USERNAME=root SPRING_DATASOURCE_PASSWORD=dry \
+   KORLEAGUER_NEWS_ENABLED=false KORLEAGUER_PHOTOS_ENABLED=false \
+   ./gradlew bootRun --args='--server.port=18584'
+   ```
+4. 웹을 `API_BASE_URL=http://127.0.0.1:18584`로 띄워 홈·선수 페이지를 본다. 웹은 서버가 준 날짜로 그리므로 대부분 맞는다(뉴스의 '오늘' 묶기 같은 몇 곳만 실제 날짜를 쓴다).
+
+한계: 미래 경기는 MLB에 결과가 없어 '예정'으로 남는다. 진행 중 경기와 결과는 시범경기 기간에 실시간으로 본다. 끝나면 `docker rm -f kl-season-dry`로 지운다.
 
 > **MLB 이용 고지:** 응답에 붙는 MLB 저작권 안내(`gdx.mlb.com/components/copyright.txt`)는 "개인적·비상업적·대량이 아닌 사용(individual, non-commercial, non-bulk use)"만 허락한다.
 > 이 사이트는 개인적·비상업적으로 쓴다(사용자 결정, 2026-11-10). 대량 수집이 되지 않도록 요청은 1초에 1회 이하, 필요한 것만 받고, 받은 것은 DB에 두고 다시 받지 않는다.

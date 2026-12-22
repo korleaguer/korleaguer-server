@@ -4885,6 +4885,9 @@
               "string",
               "null"
             ]
+          },
+          "startTimeTbd" : {
+            "type" : "boolean"
           }
         },
         "required" : [
@@ -4909,7 +4912,8 @@
           "pitching",
           "lineup",
           "seasonType",
-          "photoTeamAbbr"
+          "photoTeamAbbr",
+          "startTimeTbd"
         ]
       },
       "GamePitching" : {
@@ -5677,6 +5681,16 @@
               }
             ]
           },
+          "firstGame" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TeamSectionNextGame"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "form" : {
             "anyOf" : [
               {
@@ -5703,6 +5717,7 @@
           "basis",
           "level",
           "seasonTotals",
+          "firstGame",
           "form"
         ]
       },
@@ -8666,6 +8681,9 @@
           },
           "home" : {
             "type" : "boolean"
+          },
+          "startTimeTbd" : {
+            "type" : "boolean"
           }
         },
         "required" : [
@@ -8675,7 +8693,8 @@
           "opponentId",
           "opponentKo",
           "opponentAbbr",
-          "home"
+          "home",
+          "startTimeTbd"
         ]
       },
       "TeamSectionRank" : {

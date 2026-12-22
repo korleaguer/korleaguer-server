@@ -165,7 +165,7 @@ public final class MinorRecords {
                         game.getWin() == null ? null : game.getWin() ? "W" : "L", GameStatus.FINAL.value(), true,
                         GameSummary.played(role, game.getBatting(), game.getPitching()),
                         GameBatting.of(game.getBatting()), GamePitching.of(game.getPitching()), null,
-                        MINOR_SEASON_TYPE, photoTeamAbbr))
+                        MINOR_SEASON_TYPE, photoTeamAbbr, false))
                 .toList();
     }
 

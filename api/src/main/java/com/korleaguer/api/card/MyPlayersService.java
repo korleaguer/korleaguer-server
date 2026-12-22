@@ -23,6 +23,7 @@ import com.korleaguer.api.season.PeriodRates;
 import com.korleaguer.api.season.PitcherSeason;
 import com.korleaguer.api.season.RecentForm;
 import com.korleaguer.api.season.SeasonStats;
+import com.korleaguer.api.season.TeamSection;
 
 import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.config.DataMode;
@@ -30,6 +31,7 @@ import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.AppearanceRepository;
+import com.korleaguer.domain.Game;
 import com.korleaguer.domain.GameRepository;
 import com.korleaguer.domain.Level;
 import com.korleaguer.domain.MinorGameLog;
@@ -45,6 +47,7 @@ import com.korleaguer.domain.Team;
 import com.korleaguer.support.GameStatus;
 import com.korleaguer.support.KoreanTime;
 import com.korleaguer.support.MlbTime;
+import org.jspecify.annotations.Nullable;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
@@ -52,6 +55,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -90,6 +94,10 @@ public class MyPlayersService {
     private static final Set<Integer> ALLOWED_DAYS = Set.of(7, 14, 30);
     private static final String REGULAR = SeasonType.REGULAR.stored();
     private static final List<String> STREAK_SEASON_TYPES = List.of(REGULAR, SeasonType.POSTSEASON.stored());
+    /** 첫 경기로 보지 않는 경기 상태: 끝남, 연기, 취소 */
+    private static final Set<GameStatus> NOT_UPCOMING = Set.of(GameStatus.FINAL, GameStatus.POSTPONED, GameStatus.CANCELED);
+    /** 첫 경기를 찾을 때 이만큼 전에 시작한 경기까지 본다(진행 중인 첫 경기). 연장·우천 지연까지 넉넉히 */
+    private static final Duration FIRST_GAME_LOOKBACK = Duration.ofHours(8);
 
     private final PlayerRepository players;
     private final AffiliationRepository affiliations;
@@ -219,6 +227,7 @@ public class MyPlayersService {
         boolean playing = seasonEnded && major != null && teamStillPlaying(major.getMlbTeamId(), now);
         CardStatuses.Resolved resolved = resolveStatus(member.player(), majorSeason, minorSeason,
                 new CardStatuses.Today(usToday, span.start(), seasonEnded, playing));
+        resolved = withLastSeasonGame(resolved, ids, season, now);
 
         // 메이저 부상자 명단이면 이번 시즌 마지막 출전까지로 당긴다(다치기 전 기록).
         Period range;
@@ -380,8 +389,7 @@ public class MyPlayersService {
             return new MyPlayersResponse.MyPlayer(summary, range.fromKst(), range.toKst(), range.fallback(), hitting,
                     pitching, streak, lines, status, null,
                     FormFacts.seasonBest(List.of(majorRegularStats, minorStats), pitcher),
-                    MyPlayersResponse.Basis.SEASON, null, seasonTotals(player, season, majorRegular, card.minorSeason()),
-                    form);
+                    MyPlayersResponse.Basis.SEASON, null, seasonTotals(player, season, majorRegular, card.minorSeason()), null, form);
         }
 
         // 마이너(부상자 명단·출장 정지·지명 할당 포함): 큰 숫자·막대를 마이너 기록으로
@@ -404,7 +412,7 @@ public class MyPlayersService {
             MinorWindow window = joinedNoGames ? null : minorWindow(minor, today, days);
             if (window == null) {
                 return new MyPlayersResponse.MyPlayer(summary, range.fromKst(), range.toKst(), range.fallback(), null,
-                        null, minorStreak, List.of(), status, null, fact, MyPlayersResponse.Basis.NONE, null, null, form);
+                        null, minorStreak, List.of(), status, null, fact, MyPlayersResponse.Basis.NONE, null, null, null, form);
             }
             // 마이너 부상자 명단은 오른 날을 믿기 어려워(배지에도 날수를 붙이지 않는다) "다치기 전"이라 하지 않는다.
             MyPlayersResponse.Basis basis = window.fallback() ? MyPlayersResponse.Basis.LAST_PLAYED
@@ -413,7 +421,7 @@ public class MyPlayersService {
                     pitcher ? null : MinorRecords.hitting(window.games(), minor, minorLeague(window.games())),
                     pitcher ? MinorRecords.pitching(window.games(), minor, minorLeague(window.games())) : null,
                     minorStreak, MinorRecords.lines(player, photoUrl, photoTeam, window.games()), status, null, fact, basis,
-                    window.games().getLast().getLevel(), null, form);
+                    window.games().getLast().getLevel(), null, null, form);
         }
 
         // 메이저(부상자 명단 포함)
@@ -432,18 +440,26 @@ public class MyPlayersService {
                     pitcher ? null : MinorRecords.hitting(rehab.games(), List.of(), minorLeague(rehab.games())),
                     pitcher ? MinorRecords.pitching(rehab.games(), List.of(), minorLeague(rehab.games())) : null, streak,
                     MinorRecords.lines(player, photoUrl, photoTeam, rehab.games()), withTeam, null, null,
-                    MyPlayersResponse.Basis.REHAB, last.getLevel(), null, form);
+                    MyPlayersResponse.Basis.REHAB, last.getLevel(), null, null, form);
         }
         MyPlayersResponse.Basis basis = injured
                 ? (card.majorSeason().isEmpty() ? MyPlayersResponse.Basis.NONE : MyPlayersResponse.Basis.BEFORE_INJURY)
                 : range.fallback() ? MyPlayersResponse.Basis.LAST_PLAYED : MyPlayersResponse.Basis.RECENT;
         CardPlay play = null;
+        TeamSection.NextGame firstGame = null;
         if (status == null || kind == CardStatus.Kind.RETURNED || kind == CardStatus.Kind.CALLED_UP) {
             play = pitcher ? FormFacts.pitcherPlay(majorStats, usToday)
                     : FormFacts.hitterPlay(teamGames(member, card.resolved().stintStart(), now), card.resolved().start());
+            // 카드 기간이 지난 시즌으로 당겨졌으면(이번 시즌에 본인 경기도 팀의 끝난 경기도 아직 없다) 카드 줄(games)은 지난 시즌
+            // 마지막 경기들이라 이번 시즌 첫 경기를 함께 준다. 팀 개막전에 나오지 않은 선수는 기간이 당겨지지 않아(이번 시즌 결장 줄)
+            // 첫 경기를 주지 않는다
+            if (range.fallback() && currentSeason.seasonAt(range.to().minusMillis(1)) < season
+                    && card.majorSeason().isEmpty() && card.minorSeason().isEmpty()) {
+                firstGame = firstGame(member, season, now);
+            }
         }
         return new MyPlayersResponse.MyPlayer(summary, range.fromKst(), range.toKst(), range.fallback(), hitting,
-                pitching, streak, lines, status, play, fact, basis, "MLB", null, form);
+                pitching, streak, lines, status, play, fact, basis, "MLB", null, firstGame, form);
     }
 
     /**
@@ -498,11 +514,36 @@ public class MyPlayersService {
     }
 
     /**
+     * FA·국내 복귀 선수가 이번 시즌 경기가 없으면 마지막 경기(lastGameDate·lastGameLevel)를 지난 시즌 마지막 경기로 채운다(이슈 #588).
+     * 마지막 경기는 이번 시즌 경기로만 정해서, 새 시즌이 되면 지난 시즌에 뛴 선수도 '경기 없음'으로 보였다.
+     * 지난 시즌에도 경기가 없으면 그대로 둔다. 상태(FA 등)는 이번 시즌 경기로 정한 그대로다(지난 시즌 경기로 다시 정하지 않는다)
+     */
+    private CardStatuses.Resolved withLastSeasonGame(CardStatuses.Resolved resolved, List<Long> ids, int season,
+                                                     Instant now) {
+        CardStatus status = resolved.status();
+        if (status == null || status.lastGameDate() != null
+                || (status.kind() != CardStatus.Kind.FA && status.kind() != CardStatus.Kind.KBO)) {
+            return resolved;
+        }
+        List<Appearance> major = oldestFirst(appearances.findSeason(ids, season - 1, STREAK_SEASON_TYPES).stream()
+                .filter(a -> finished(a, now))
+                .toList());
+        CardStatuses.LastGame last = lastGame(major, minorGameLogs.findSeason(ids, season - 1));
+        if (last == null) {
+            return resolved;
+        }
+        CardStatus filled = new CardStatus(status.kind(), status.since(), status.days(), status.level(),
+                status.teamName(), last.kstDate(), last.level());
+        return new CardStatuses.Resolved(filled, resolved.stintStart(), resolved.start());
+    }
+
+    /**
      * 본인 마지막 경기: 메이저·마이너 중 늦게 시작한 경기(같은 시각이면 메이저). 경기가 없으면 null.
      * 응답 lastGameDate는 그 경기 시작 시각의 한국 날짜다(이슈 #183). 선수 화면 경기 달력(웹은 startTimeKst의 날짜로 칸을
      * 정한다)과 같은 경기가 같은 날짜가 되게, 시각도 달력과 같은 값을 쓴다: 메이저는 경기 시작 시각, 마이너는
      * MinorRecords.startTimeKst(일정에서 받은 시작 시각).
-     * 시작 시각을 모르는 경기: 메이저는 없다(game.start_time_utc는 not null, MLB 일정의 시작 시각). 마이너 일정을 아직 받지
+     * 시작 시각을 모르는 경기: 메이저는 MLB가 시각을 정하지 않은 경기 전 경기(game.start_time_tbd)가 있지만, 그 시각도 공식 날짜
+     * 다음 날 12:00으로 어림해 저장하고(Game.assumedStartTime) 여기서는 끝난 출전만 다루므로 상관없다. 마이너 일정을 아직 받지
      * 못한 경기(공식 날짜만 있음)는 달력처럼 공식 날짜 다음 날로 본다(MinorRecords.startTimeKst의 어림, 근거도 거기에).
      * 미국 경기는 동부 시각 오전 11시(겨울 10시)부터 시작하면 한국 날짜로 다음 날이다. 운영 데이터(11-18, 명단 6명의 이번
      * 시즌 메이저 출전 328경기와 마이너 266경기, 마이너도 모두 시작 시각을 받아 두었다)에서 한국 날짜가 미국 동부 날짜 다음
@@ -538,6 +579,27 @@ public class MyPlayersService {
         LocalDate start = dates.map(SeasonDates::getRegularSeasonStart).orElse(LocalDate.of(season, 3, 1));
         LocalDate end = dates.map(SeasonDates::getRegularSeasonEnd).orElse(LocalDate.of(season, 9, 30));
         return new SeasonSpan(start, end);
+    }
+
+    /**
+     * 이번 시즌 첫 경기: 메이저 팀의 이번 시즌 경기 중 끝나지도 연기·취소되지도 않은 가장 이른 경기(없으면 null).
+     * 진행 중인 경기도 넣는다(FIRST_GAME_LOOKBACK 안에 시작한 경기). 첫 경기가 진행 중일 때 다음 날 경기를 '첫 경기'로 보이지 않게.
+     * 선수 화면 팀 칸의 다음 경기(TeamSectionFinder)는 지금 뒤에 시작하는 경기만 본다. 거기는 진행 중 경기를 최근 경기 줄이 보인다
+     */
+    private TeamSection.@Nullable NextGame firstGame(RosterMember member, int season, Instant now) {
+        Team major = member.majorTeam();
+        if (major == null) {
+            return null;
+        }
+        long teamId = major.getMlbTeamId();
+        // 이번 시즌 경기만 본다(시즌은 한 해 안에 끝난다)
+        Instant seasonEnd = KoreanTime.startOfKstDay(LocalDate.of(season + 1, 1, 1));
+        return games.findTeamGamesBetween(List.of(teamId), now.minus(FIRST_GAME_LOOKBACK), seasonEnd)
+                .stream()
+                .filter(g -> g.getSeason() == season && !NOT_UPCOMING.contains(g.status()))
+                .min(Comparator.comparing(Game::getStartTimeUtc).thenComparing(Game::getGamePk))
+                .map(g -> TeamSection.NextGame.of(g, teamId))
+                .orElse(null);
     }
 
     /** 메이저 팀이 아직 경기하는지: 최근 3일 안에 경기했거나 앞으로 2주 안에 경기가 잡혀 있다(포스트시즌 등). */

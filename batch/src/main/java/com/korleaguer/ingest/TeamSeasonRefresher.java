@@ -6,7 +6,6 @@ import com.korleaguer.client.MlbClient;
 import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.domain.Affiliation;
 import com.korleaguer.domain.AffiliationRepository;
-import com.korleaguer.domain.GameRepository;
 import com.korleaguer.domain.MlbAsk;
 import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.SeasonDates;
@@ -34,8 +33,9 @@ import java.util.stream.Stream;
  *   <li>팀 타자 기록(team_hitter): 대상 팀마다 1번.</li>
  *   <li>둘 다 처음이면 받고, 그 뒤로는 정규시즌 마지막 날(season_dates)까지 하루(UTC 날짜)에 한 번 다시 받는다.
  *       마지막 날이 지난 뒤 한 번 더 받으면(마지막 경기 결과까지 들어간 값) 더 묻지 않는다. 물은 시각은 mlb_ask(STANDINGS·TEAM_HITTERS)에 적는다.</li>
- *   <li>다음 시즌 첫 경기(game): 다음 시즌 개막일을 알고(season_dates) 대상 팀 중 앞으로 경기가 저장돼 있지 않은 팀이 있으면,
- *       그 팀들의 개막부터 OPENING_DAYS일 일정을 받아 경기 표에 저장한다(요청 1번, 하루 한 번, mlb_ask OPENING_GAMES).
+ *   <li>다음 시즌 첫 경기(game): 다음 시즌 개막일을 알면(season_dates) 대상 팀 모두의 개막부터 OPENING_DAYS일 일정을 받아
+ *       경기 표에 저장한다(요청 1번, 하루 한 번, mlb_ask OPENING_GAMES). 이미 저장한 팀도 날마다 다시 받는다. 겨울 동안 MLB가
+ *       시각 미정 경기의 시각을 정하거나 일정을 바꾸면 그것을 반영한다(이슈 #586).
  *       개막 시리즈를 해외에서 먼저 치르는 해(도쿄 시리즈 등)에는 나머지 팀의 첫 경기가 일주일쯤 늦어 넉넉히 받는다.</li>
  *   <li>403/429면 그대로 던져 그 실행을 멈춘다. 다른 오류는 그 건만 건너뛰고 다음 수집 때 다시 묻는다.</li>
  * </ul>
@@ -52,21 +52,19 @@ public class TeamSeasonRefresher {
     private final TeamSeasonWriter writer;
     private final GameWriter gameWriter;
     private final AffiliationRepository affiliations;
-    private final GameRepository games;
     private final SeasonDatesRepository seasonDates;
     private final CurrentSeason currentSeason;
     private final MlbAskRepository asks;
     private final Clock clock;
 
     public TeamSeasonRefresher(MlbClient client, TeamSeasonWriter writer, GameWriter gameWriter,
-                               AffiliationRepository affiliations, GameRepository games,
+                               AffiliationRepository affiliations,
                                SeasonDatesRepository seasonDates, CurrentSeason currentSeason, MlbAskRepository asks,
                                Clock clock) {
         this.client = client;
         this.writer = writer;
         this.gameWriter = gameWriter;
         this.affiliations = affiliations;
-        this.games = games;
         this.seasonDates = seasonDates;
         this.currentSeason = currentSeason;
         this.asks = asks;
@@ -187,14 +185,7 @@ public class TeamSeasonRefresher {
         if (asks.askedSince(MlbAsk.Subject.OPENING_GAMES, key, UtcDay.startOf(now))) {
             return "";
         }
-        Instant horizon = start.plusDays(OPENING_DAYS + 1L).atStartOfDay(MlbTime.US_EASTERN).toInstant();
-        List<Long> missing = teamIds.stream()
-                .filter(teamId -> !games.existsTeamGameBetween(List.of(teamId), now, horizon))
-                .toList();
-        if (missing.isEmpty()) {
-            return "";
-        }
-        List<Long> saved = gameWriter.saveGames(client.getSchedule(missing, start, start.plusDays(OPENING_DAYS)), now);
+        List<Long> saved = gameWriter.saveGames(client.getSchedule(teamIds, start, start.plusDays(OPENING_DAYS)), now);
         asks.markAsked(MlbAsk.Subject.OPENING_GAMES, key, now);
         return start.getYear() + " 개막 일정 " + saved.size() + "경기";
     }

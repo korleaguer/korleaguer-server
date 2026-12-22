@@ -85,6 +85,6 @@ class GameBuzzFinderTest {
     private static GameLine line(long gameId, String startTimeKst) {
         return new GameLine(LEE, "이정후", null, Role.HITTER, gameId, OffsetDateTime.parse(startTimeKst),
                 "샌프란시스코", "SF", "애틀랜타", "ATL", true, 5, 3, "W", "final", true, "3타수 1안타 1홈런 2타점",
-                null, null, null, SeasonType.REGULAR, "SF");
+                null, null, null, SeasonType.REGULAR, "SF", false);
     }
 }

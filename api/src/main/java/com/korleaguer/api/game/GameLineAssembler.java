@@ -229,7 +229,8 @@ public class GameLineAssembler {
                 played ? GamePitching.of(appearance.getPitching()) : null,
                 played ? appearance.getLineup() : null,
                 SeasonType.of(game.getSeasonType()),
-                profiles.photoTeamAbbr(player, team));
+                profiles.photoTeamAbbr(player, team),
+                game.isStartTimeTbd());
     }
 
 
