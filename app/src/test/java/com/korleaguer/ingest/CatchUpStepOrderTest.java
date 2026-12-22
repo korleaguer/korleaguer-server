@@ -63,17 +63,20 @@ class CatchUpStepOrderTest {
     private TeamSeasonRefresher teamSeasons;
 
     @MockitoSpyBean
+    private PastSeasonRefresher pastSeasons;
+
+    @MockitoSpyBean
     private LeagueAverageRefresher leagueAverages;
 
     /** 앱이 뜰 때의 수집(경기 갱신과 앞 일정 보기 없음)이 남긴 호출은 지운다 */
     @BeforeEach
     void forgetStartupIngest() {
         clearInvocations(seasonDates, playerRefresher, gameIngest, gameDetails, highlightTitles, seasonMetrics,
-                leaguePositions, koreanRecords, teamSeasons, leagueAverages);
+                leaguePositions, koreanRecords, teamSeasons, pastSeasons, leagueAverages);
     }
 
     @Test
-    @DisplayName("경기 갱신과 앞 일정 보기를 켠 따라잡기는 열네 단계를 정해진 순서로 한 번씩 돈다")
+    @DisplayName("경기 갱신과 앞 일정 보기를 켠 따라잡기는 열다섯 단계를 정해진 순서로 한 번씩 돈다")
     void catchUpRunsEveryStepInOrder() {
         // when
         IngestLog log = ingestService.catchUp(true, true);
@@ -82,7 +85,7 @@ class CatchUpStepOrderTest {
         // 앞 단계가 예외를 던지면 남은 단계를 건너뛰므로, 순서보다 먼저 실행이 성공했는지 본다
         assertThat(log.getStatus()).as(log.getMessage()).isEqualTo(IngestStatus.SUCCESS);
         InOrder order = inOrder(seasonDates, playerRefresher, gameIngest, gameDetails, highlightTitles, seasonMetrics,
-                leaguePositions, koreanRecords, teamSeasons, leagueAverages);
+                leaguePositions, koreanRecords, teamSeasons, pastSeasons, leagueAverages);
         order.verify(seasonDates).refresh();
         order.verify(playerRefresher).refresh(false);
         order.verify(gameIngest).backfillSeason(anyList(), anyInt());
@@ -96,6 +99,7 @@ class CatchUpStepOrderTest {
         order.verify(leaguePositions).refresh();
         order.verify(koreanRecords).refresh();
         order.verify(teamSeasons).refresh();
+        order.verify(pastSeasons).refresh();
         order.verify(leagueAverages).refresh(anyBoolean());
     }
 
@@ -108,7 +112,7 @@ class CatchUpStepOrderTest {
         // then
         assertThat(log.getStatus()).as(log.getMessage()).isEqualTo(IngestStatus.SUCCESS);
         InOrder order = inOrder(seasonDates, playerRefresher, gameIngest, gameDetails, highlightTitles, seasonMetrics,
-                leaguePositions, koreanRecords, teamSeasons, leagueAverages);
+                leaguePositions, koreanRecords, teamSeasons, pastSeasons, leagueAverages);
         order.verify(seasonDates).refresh();
         order.verify(playerRefresher).refresh(false);
         order.verify(gameIngest).backfillSeason(anyList(), anyInt());
@@ -118,6 +122,7 @@ class CatchUpStepOrderTest {
         order.verify(leaguePositions).refresh();
         order.verify(koreanRecords).refresh();
         order.verify(teamSeasons).refresh();
+        order.verify(pastSeasons).refresh();
         order.verify(leagueAverages).refresh(anyBoolean());
         verify(gameIngest, never()).refreshRecent();
         verify(gameIngest, never()).recheckFinals();

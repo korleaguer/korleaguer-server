@@ -7,8 +7,9 @@ import java.util.List;
 
 /**
  * GET /api/videos(이슈 #516). 영상(쇼츠) 메뉴에서 세로로 넘겨 보는 우리 선수 하이라이트다.
- * 그 시즌 메이저 경기(정규시즌·포스트시즌)에서 수집이 받아 둔 하이라이트를 모두 담는다. 순서는 장면 종류(VideoScene) 순이고,
- * 시즌 중에는 경기 날짜(늦은 날부터)가 먼저다(VideosService.order, 이슈 #566). 영상을 끄면(korleaguer.videos.enabled=false) 빈 목록이다.
+ * 메이저 경기(정규시즌·포스트시즌)에서 수집이 받아 둔 하이라이트를 지난 시즌(2019 시즌부터, 이슈 #594)까지 모두 담는다. season은 지금
+ * 시즌이다. 순서는 장면 종류(VideoScene) 순이고, 시즌 중에는 이번 시즌 영상을 경기 날짜순(늦은 날부터)으로 먼저 두고 지난 시즌을
+ * 뒤에 잇는다(VideosService.order, 이슈 #566). 영상을 끄면(korleaguer.videos.enabled=false) 빈 목록이다.
  */
 public record VideosResponse(int season, List<Video> videos) {
 

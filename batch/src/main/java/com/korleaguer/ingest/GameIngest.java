@@ -6,6 +6,7 @@ import com.korleaguer.client.MlbBoxscore;
 import com.korleaguer.client.MlbClient;
 import com.korleaguer.client.MlbGameLogSplit;
 import com.korleaguer.client.MlbScheduleGame;
+import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.domain.Affiliation;
 import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.AppearanceRepository;
@@ -44,13 +45,13 @@ import java.util.stream.Stream;
 /**
  * 경기와 선수 기록을 MLB 공식 Stats API에서 받는다. 메이저 경기(정규시즌·포스트시즌)만 받는다.
  * <ul>
- *   <li>시즌 백필: 선수마다 gameLog 2번(타격·투구) + 그 선수들의 지금 팀·뛴 팀의 시즌 일정 1번 + 끝난 포스트시즌 경기 박스스코어
- *       (gameLog는 정규시즌만 준다).</li>
+ *   <li>시즌 백필: 선수마다 gameLog 2번(타격·투구) + 그 선수들의 지금 팀·뛴 팀(지난 시즌이면 그해 뛴 팀만)의 시즌 일정 1번
+ *       + 끝난 포스트시즌 경기 박스스코어(gameLog는 정규시즌만 준다).</li>
  *   <li>경기 갱신: 우리 팀들(마이너에 있는 선수의 MLB 구단은 뺀다)의 미국 날짜 [from, to] 일정을 받고,
  *       진행 중이거나 다시 확인할 때가 된 경기만 박스스코어로 받는다.
  *       따라잡기는 보통 어제·오늘을, 갱신이 며칠 밀렸으면 밀린 날부터 오늘까지(최대 14일 전) 받는다.</li>
  *   <li>끝난 경기 재확인: 끝난 뒤 3일 동안 하루 한 번 박스스코어로 다시 받고, 그 뒤에는 settled로 두어 다시 받지 않는다.</li>
- *   <li>선발·교체: 박스스코어를 받는 경기는 그때 같이 채우고, 지난 경기는 fillLineups로 조금씩 채운다.</li>
+ *   <li>선발·교체: 박스스코어를 받는 경기는 그때 같이 채우고, 이번 시즌의 지난 경기는 fillLineups로 조금씩 채운다.</li>
  *   <li>경기 상세(타석별 기록·하이라이트): 박스스코어를 받는 경기는 그때 같이 받는다(GameDetailIngest.refresh).
  *       지난 경기는 GameDetailIngest.fill이 조금씩 채운다.</li>
  *   <li>앞 일정 보기(비시즌): 하루 한 번 앞으로 7일 일정만 받아 저장한다(포스트시즌 경기가 잡혔는지 보려고).
@@ -77,12 +78,13 @@ public class GameIngest {
     private final GameDetailIngest gameDetails;
     private final TrackedTeamGames trackedTeams;
     private final MlbAskRepository asks;
+    private final CurrentSeason currentSeason;
     private final Clock clock;
 
     public GameIngest(MlbClient client, GameWriter writer, PlayerRepository players,
                       AffiliationRepository affiliations, GameRepository games, AppearanceRepository appearances,
                       GameDetailIngest gameDetails, TrackedTeamGames trackedTeams, MlbAskRepository asks,
-                      Clock clock) {
+                      CurrentSeason currentSeason, Clock clock) {
         this.client = client;
         this.writer = writer;
         this.players = players;
@@ -92,6 +94,7 @@ public class GameIngest {
         this.gameDetails = gameDetails;
         this.trackedTeams = trackedTeams;
         this.asks = asks;
+        this.currentSeason = currentSeason;
         this.clock = clock;
     }
 
@@ -124,8 +127,9 @@ public class GameIngest {
             return "시즌 " + season + " 받기 실패 " + failed + "명";
         }
 
-        // 지금 팀과 이번 시즌에 뛴 팀(이적 전 팀 포함)의 일정을 한 번에 받는다.
-        Set<Long> teamIds = new LinkedHashSet<>(currentTeamIds(targets));
+        // 지금 팀과 그 시즌에 뛴 팀(이적 전 팀 포함)의 일정을 한 번에 받는다. 지난 시즌이면 지금 팀의 그해 경기는 우리 선수와 상관이 없다.
+        Set<Long> teamIds = new LinkedHashSet<>(
+                season < currentSeason.current() ? List.of() : currentTeamIds(targets));
         logs.stream()
                 .flatMap(l -> Stream.concat(l.hitting().stream(), l.pitching().stream()))
                 .map(MlbGameLogSplit::team)
@@ -217,12 +221,13 @@ public class GameIngest {
     }
 
     /**
-     * 선발·교체를 아직 모르는 지난 경기(굳은 경기)를 최근 것부터 limit개까지 박스스코어로 채운다.
+     * 선발·교체를 아직 모르는 이번 시즌 지난 경기(굳은 경기)를 최근 것부터 limit개까지 박스스코어로 채운다.
      * 한 경기는 한 번만 받는다(못 정한 선수가 있어도 다시 받지 않는다). 기록은 건드리지 않는다.
      * 단 그 뒤 시즌 백필로 그 경기에 새 기록이 생기면 다시 채울 경기가 된다(GameWriter.saveGameLog).
+     * 지난 시즌 경기(PastSeasonRefresher)는 영상 목록에만 쓰여 선발·교체가 필요 없다.
      */
     public String fillLineups(int limit) {
-        List<Game> targets = appearances.findGamesMissingLineups(PageRequest.of(0, limit));
+        List<Game> targets = appearances.findGamesMissingLineups(currentSeason.current(), PageRequest.of(0, limit));
         if (targets.isEmpty()) {
             return "";
         }

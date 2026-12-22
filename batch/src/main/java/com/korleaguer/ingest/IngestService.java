@@ -46,6 +46,7 @@ public class IngestService {
     private final KoreanRecordsRefresher koreanRecordsRefresher;
     private final LeagueAverageRefresher leagueAverageRefresher;
     private final TeamSeasonRefresher teamSeasonRefresher;
+    private final PastSeasonRefresher pastSeasonRefresher;
     private final GameIngest gameIngest;
     private final GameDetailIngest gameDetailIngest;
     private final HighlightTitleIngest highlightTitleIngest;
@@ -60,7 +61,7 @@ public class IngestService {
                          SeasonDatesRefresher seasonDatesRefresher, SeasonMetricRefresher seasonMetricRefresher,
                          LeaguePositionRefresher leaguePositionRefresher, KoreanRecordsRefresher koreanRecordsRefresher,
                          LeagueAverageRefresher leagueAverageRefresher, TeamSeasonRefresher teamSeasonRefresher,
-                         GameIngest gameIngest,
+                         PastSeasonRefresher pastSeasonRefresher, GameIngest gameIngest,
                          GameDetailIngest gameDetailIngest, HighlightTitleIngest highlightTitleIngest,
                          PlayerRepository players, PlayerSeasonRepository seasons, RosterProperties roster,
                          CurrentSeason currentSeason, Clock clock, IngestRunner runner) {
@@ -72,6 +73,7 @@ public class IngestService {
         this.koreanRecordsRefresher = koreanRecordsRefresher;
         this.leagueAverageRefresher = leagueAverageRefresher;
         this.teamSeasonRefresher = teamSeasonRefresher;
+        this.pastSeasonRefresher = pastSeasonRefresher;
         this.gameIngest = gameIngest;
         this.gameDetailIngest = gameDetailIngest;
         this.highlightTitleIngest = highlightTitleIngest;
@@ -113,13 +115,15 @@ public class IngestService {
      *   <li>오늘 아직 안 받은 선수의 정보·이동 기록</li>
      *   <li>이번 시즌을 아직 안 받은 선수의 시즌 백필(개막일이 지나 시즌이 바뀌면 새 시즌을 받는다)</li>
      *   <li>refreshGames면: 우리 팀의 오늘·어제(미국 날짜) 경기 갱신(갱신이 밀렸으면 밀린 날부터), 끝난 경기 재확인</li>
-     *   <li>선발·교체를 모르는 지난 경기를 최근 것부터 조금씩(LINEUP_GAMES_PER_RUN) 채우기</li>
+     *   <li>선발·교체를 모르는 이번 시즌 지난 경기를 최근 것부터 조금씩(LINEUP_GAMES_PER_RUN) 채우기</li>
      *   <li>경기 상세가 없거나 굳힐 때가 된 끝난 경기(메이저·마이너)를 최근 것부터 조금씩(DETAIL_GAMES_PER_RUN) 받기</li>
      *   <li>저장된 경기 상세의 하이라이트 영어 제목 가운데 한국어 번역이 없거나 번역 규칙 판이 낡은 것을 조금씩(TITLES_PER_RUN) 옮기기
      *       (HighlightTitleIngest. MLB가 아니라 AI를 부른다. 실패해도 수집을 멈추지 않는다)</li>
      *   <li>오늘 아직 안 받은 선수의 MLB 안 위치·시즌별 기록(하루 한 번, LeaguePositionRefresher. lookAhead 단계보다도 뒤)</li>
      *   <li>한국인 메이저리거 역대 기록의 시즌별 개수 기록(명단 선수는 하루 한 번, 명단 밖 선수는 처음 한 번, KoreanRecordsRefresher)</li>
      *   <li>우리 선수 소속 팀의 순위표·팀 타자 기록(정규시즌 마지막 날까지 하루 한 번)과 다음 시즌 첫 경기(TeamSeasonRefresher, 이슈 #573)</li>
+     *   <li>명단 선수가 메이저에서 뛴 지난 시즌 가운데 아직 안 받은 것을 한 번에 한 시즌씩(영상 목록에 쓴다, PastSeasonRefresher).
+     *       뛴 시즌은 바로 앞 한국인 역대 기록 단계가 받아 둔 것을 본다</li>
      *   <li>리그 평균(화면의 wRC+·ERA+ 기준): 아직 없는 (시즌, 단계)는 받고, 지금 시즌 줄은 시즌 중일 때만 하루 한 번 다시 받는다
      *       (LeagueAverageRefresher. 앞 단계가 받은 경기 기록으로 받을 조합을 정하므로 맨 뒤)</li>
      * </ol>
@@ -157,6 +161,7 @@ public class IngestService {
             steps.add(leaguePositionRefresher::refresh);
             steps.add(koreanRecordsRefresher::refresh);
             steps.add(teamSeasonRefresher::refresh);
+            steps.add(pastSeasonRefresher::refresh);
             steps.add(() -> leagueAverageRefresher.refresh(inSeason(clock.instant())));
         });
     }
