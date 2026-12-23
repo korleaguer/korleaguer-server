@@ -287,15 +287,16 @@ public class MyPlayersService {
      *       시즌 중 부상·벤치로 빠진 선수는 여기 걸려서 결장 줄이 그대로 보인다.</li>
      *   <li>없으면 본인이 마지막으로 뛴 날까지 days일. 뛴 적이 없으면 구단 마지막 경기일까지, 그것도 없으면 최근 기간.</li>
      * </ul>
-     * 지난 시즌보다 오래된 출전(영상 목록용으로 받은 시즌)은 뛴 적이 없는 것으로 본다(이슈 #594).
+     * 지난 시즌보다 오래된 출전과 구단 경기(영상 목록용으로 받은 시즌)는 없는 것으로 본다(이슈 #594).
      *
      * @param season   이번 시즌
      * @param teamLast 메이저 구단의 마지막 끝난 경기일(마이너에 있거나 없으면 null)
      * @param ownLast  본인이 마지막으로 뛴 날(없으면 null)
      */
     static Period periodOf(Period recent, int days, int season, LocalDate teamLast, LocalDate ownLast) {
-        if (ownLast != null && ownLast.getYear() < season - 1) {
-            return periodOf(recent, days, season, teamLast, null);
+        if (tooOld(ownLast, season) || tooOld(teamLast, season)) {
+            return periodOf(recent, days, season, tooOld(teamLast, season) ? null : teamLast,
+                    tooOld(ownLast, season) ? null : ownLast);
         }
         boolean active = onOrAfter(teamLast, recent.fromKst()) || onOrAfter(ownLast, recent.fromKst());
         LocalDate end = ownLast != null ? ownLast : teamLast;
@@ -303,6 +304,10 @@ public class MyPlayersService {
             return recent;
         }
         return new Period(end.minusDays(days - 1), end, true);
+    }
+
+    private static boolean tooOld(LocalDate day, int season) {
+        return day != null && day.getYear() < season - 1;
     }
 
     private static boolean onOrAfter(LocalDate date, LocalDate from) {

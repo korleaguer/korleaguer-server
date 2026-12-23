@@ -69,11 +69,15 @@ class MyPlayersPeriodTest {
     }
 
     @Test
-    @DisplayName("몇 년 전에 마지막으로 뛴 선수의 카드는 그때로 당기지 않는다")
+    @DisplayName("몇 년 전 출전이나 구단 경기로는 카드 기간을 당기지 않는다")
     void oldSeasonsDoNotPullThePeriodBack() {
         // when // then
         assertThat(MyPlayersService.periodOf(RECENT, 7, 2026, null, LocalDate.of(2025, 1, 1)).toKst())
                 .isEqualTo(LocalDate.of(2025, 1, 1));
         assertThat(MyPlayersService.periodOf(RECENT, 7, 2026, null, LocalDate.of(2024, 12, 31))).isEqualTo(RECENT);
+        // 구단 경기도 같다. 다른 우리 선수가 예전에 뛴 팀은 옛 시즌 경기만 있을 수 있다
+        assertThat(MyPlayersService.periodOf(RECENT, 7, 2026, LocalDate.of(2025, 1, 1), null).toKst())
+                .isEqualTo(LocalDate.of(2025, 1, 1));
+        assertThat(MyPlayersService.periodOf(RECENT, 7, 2026, LocalDate.of(2024, 12, 31), null)).isEqualTo(RECENT);
     }
 }
