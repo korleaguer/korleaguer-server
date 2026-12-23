@@ -8,6 +8,9 @@ buildscript {
 		constraints {
 			// commons-compress 1.27.1이 3.16.0을 가져온다. 3.18.0 미만 보안 알림(CVE-2025-48924)의 수정 버전(스프링 부트가 앱에 쓰는 버전과 같게)
 			classpath 'org.apache.commons:commons-lang3:3.20.0'
+			// 스프링 부트 Gradle 플러그인이 Jackson 3.1.9를 가져온다. 2026-12-14 보안 공지 세 건의 수정 버전(gradle.properties에서 앱에 쓰는 버전과 같게)
+			classpath 'tools.jackson.core:jackson-core:3.1.10'
+			classpath 'tools.jackson.core:jackson-databind:3.1.10'
 		}
 	}
 }
