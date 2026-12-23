@@ -4725,6 +4725,16 @@
               "string",
               "null"
             ]
+          },
+          "track" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/PlayTrack"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -4742,7 +4752,8 @@
           "exitKmh",
           "launchAngle",
           "distanceM",
-          "playId"
+          "playId",
+          "track"
         ]
       },
       "GameLine" : {
@@ -6472,6 +6483,248 @@
         "required" : [
           "date",
           "eraPlus"
+        ]
+      },
+      "PlayTrack" : {
+        "type" : "object",
+        "properties" : {
+          "batSide" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "enum" : [
+              "L",
+              "R",
+              null
+            ]
+          },
+          "pitchHand" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "enum" : [
+              "L",
+              "R",
+              null
+            ]
+          },
+          "onFirst" : {
+            "type" : "boolean"
+          },
+          "onSecond" : {
+            "type" : "boolean"
+          },
+          "onThird" : {
+            "type" : "boolean"
+          },
+          "outsBefore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outsAfter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "awayScoreBefore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "homeScoreBefore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "awayScoreAfter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "homeScoreAfter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hitSpot" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/PlayTrackHitSpot"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "pitches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlayTrackPitch"
+            }
+          }
+        },
+        "required" : [
+          "batSide",
+          "pitchHand",
+          "onFirst",
+          "onSecond",
+          "onThird",
+          "outsBefore",
+          "outsAfter",
+          "awayScoreBefore",
+          "homeScoreBefore",
+          "awayScoreAfter",
+          "homeScoreAfter",
+          "hitSpot",
+          "pitches"
+        ]
+      },
+      "PlayTrackFlight" : {
+        "type" : "object",
+        "properties" : {
+          "x0" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "y0" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "z0" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "vx0" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "vy0" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "vz0" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ax" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ay" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "az" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "plateTime" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "extension" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "format" : "double"
+          },
+          "zoneTop" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "zoneBottom" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [
+          "x0",
+          "y0",
+          "z0",
+          "vx0",
+          "vy0",
+          "vz0",
+          "ax",
+          "ay",
+          "az",
+          "plateTime",
+          "extension",
+          "zoneTop",
+          "zoneBottom"
+        ]
+      },
+      "PlayTrackHitSpot" : {
+        "type" : "object",
+        "properties" : {
+          "x" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "y" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [
+          "x",
+          "y"
+        ]
+      },
+      "PlayTrackPitch" : {
+        "type" : "object",
+        "properties" : {
+          "call" : {
+            "type" : "string",
+            "enum" : [
+              "BALL",
+              "CALLED_STRIKE",
+              "SWINGING_STRIKE",
+              "FOUL",
+              "IN_PLAY",
+              "HIT_BY_PITCH"
+            ]
+          },
+          "callKo" : {
+            "type" : "string"
+          },
+          "pitchKo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "pitchKmh" : {
+            "type" : [
+              "integer",
+              "null"
+            ],
+            "format" : "int32"
+          },
+          "balls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "strikes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "flight" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/PlayTrackFlight"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "call",
+          "callKo",
+          "pitchKo",
+          "pitchKmh",
+          "balls",
+          "strikes",
+          "flight"
         ]
       },
       "PlayerPageResponse" : {

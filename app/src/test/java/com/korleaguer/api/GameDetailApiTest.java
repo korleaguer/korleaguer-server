@@ -11,6 +11,8 @@ import com.korleaguer.domain.HighlightTitle;
 import com.korleaguer.domain.HighlightTitleRepository;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.PlayerGameTrack;
+import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.ingest.GameDetailIngest;
 import com.korleaguer.video.PlayVideoFinder;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -53,6 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 경기 상세 API. 샘플 데이터(경기 1001…)에 가짜 MLB 타석 기록(이정후 2026-09-18 실제 응답)을 붙여 본다.
  * 상세는 수집이 미리 받아 두고(GameDetailIngest), API는 DB만 읽는다(이슈 #229). API 요청으로는 MLB를 한 번도 부르지 않는다.
  * 시계는 2026-11-01(샘플 경기는 9월에 끝남 → 하루 넘게 지나 받으므로 굳힌다).
+ * 경기 1003에는 공 궤적 좌표까지 있는 응답(이정후 2026-04-30, playbyplay-823471.json)을 붙인다(이슈 #598).
  */
 @SpringBootTest(properties =
         "spring.datasource.url=jdbc:h2:mem:game-detail-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
@@ -62,6 +66,8 @@ class GameDetailApiTest {
 
     /** 실패하는 경기(MLB 오류). 수집이 받지 못해 상세가 없다 */
     static final long BROKEN_GAME = 1002;
+    /** 공 궤적 좌표가 있는 타석별 기록을 주는 경기 */
+    static final long TRACKED_GAME = 1003;
 
     @Autowired
     private MockMvc mockMvc;
@@ -74,6 +80,9 @@ class GameDetailApiTest {
 
     @Autowired
     private PlayerGameDetailRepository details;
+
+    @Autowired
+    private PlayerGameTrackRepository trackRows;
 
     @Autowired
     private HighlightTitleRepository highlightTitles;
@@ -321,6 +330,94 @@ class GameDetailApiTest {
     }
 
     @Test
+    @DisplayName("타석마다 그 타석에 들어온 공 기록이 붙고 궤적 좌표와 타구가 간 곳까지 내려간다")
+    void everyPlayCarriesItsPitchesWithFlightAndHitSpot() throws Exception {
+        // when // then
+        // 2회 우전 안타: 공 넷, 마지막 슬라이더가 인플레이. 1사 1루 0:2에서 시작했다
+        mockMvc.perform(get("/api/players/1/games/" + TRACKED_GAME))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plays", hasSize(5)))
+                .andExpect(jsonPath("$.plays[0].track.batSide").value("L"))
+                .andExpect(jsonPath("$.plays[0].track.pitchHand").value("L"))
+                .andExpect(jsonPath("$.plays[0].track.onFirst").value(true))
+                .andExpect(jsonPath("$.plays[0].track.onThird").value(false))
+                .andExpect(jsonPath("$.plays[0].track.outsBefore").value(1))
+                .andExpect(jsonPath("$.plays[0].track.homeScoreBefore").value(2))
+                .andExpect(jsonPath("$.plays[0].track.hitSpot.x").value(144.7))
+                .andExpect(jsonPath("$.plays[0].track.hitSpot.y").value(217.0))
+                .andExpect(jsonPath("$.plays[0].track.pitches", hasSize(4)))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].call").value("IN_PLAY"))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].callKo").value("타격"))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].pitchKo").value("슬라이더"))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].pitchKmh").value(140))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].balls").value(1))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].strikes").value(2))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].flight.x0").value(1.473))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].flight.vy0").value(-127.052))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].flight.az").value(-33.497))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].flight.plateTime").value(0.433))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].flight.extension").value(6.981))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].flight.zoneTop").value(3.224))
+                .andExpect(jsonPath("$.plays[0].track.pitches[3].flight.zoneBottom").value(1.627))
+                // 6회 볼넷: 친 공이 없어 타구 자리가 없다. 9회 적시타는 공 하나
+                .andExpect(jsonPath("$.plays[2].track.hitSpot").value(nullValue()))
+                .andExpect(jsonPath("$.plays[2].track.pitches", hasSize(5)))
+                .andExpect(jsonPath("$.plays[4].track.pitches", hasSize(1)))
+                .andExpect(jsonPath("$.plays[4].track.awayScoreAfter").value(5));
+    }
+
+    @Test
+    @DisplayName("공 기록이 저장돼 있지 않거나 읽을 수 없는 경기는 타석의 공 기록만 비우고 상세는 그대로 준다")
+    void detailWithoutReadableTracksStillOpens() throws Exception {
+        // given
+        // 이 기능 전에 굳은 상세처럼 공 기록 줄이 없다
+        PlayerGameTrack saved = trackRows.findByPlayerIdAndGamePk(1, 1001).orElseThrow();
+        String original = saved.getPayload();
+        trackRows.delete(saved);
+        try {
+            // when // then
+            mockMvc.perform(get("/api/players/1/games/1001"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.plays", hasSize(4)))
+                    .andExpect(jsonPath("$.plays[0].resultKo").value("홈런"))
+                    .andExpect(jsonPath("$.plays[0].track").value(nullValue()));
+
+            // given
+            // 줄은 있는데 JSON이 깨졌다
+            PlayerGameTrack broken = new PlayerGameTrack(1, 1001);
+            broken.update("not json", Instant.parse("2026-11-01T11:00:00Z"));
+            trackRows.save(broken);
+
+            // when // then
+            mockMvc.perform(get("/api/players/1/games/1001"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.plays", hasSize(4)))
+                    .andExpect(jsonPath("$.plays[0].track").value(nullValue()));
+        } finally {
+            // 같은 DB를 쓰는 다른 테스트가 원래 공 기록을 보게 되돌린다
+            trackRows.findByPlayerIdAndGamePk(1, 1001).ifPresent(trackRows::delete);
+            PlayerGameTrack restored = new PlayerGameTrack(1, 1001);
+            restored.update(original, Instant.parse("2026-11-01T11:00:00Z"));
+            trackRows.save(restored);
+        }
+    }
+
+    @Test
+    @DisplayName("좌표가 없는 응답으로 받은 경기는 타석마다 공의 판정·구종·구속만 붙고 궤적은 비어 있다")
+    void tracksWithoutCoordinatesCarryCallsOnly() throws Exception {
+        // when // then
+        // 경기 1001: 좌표를 남기지 않은 응답(playbyplay-823898.json). 홈런 타석의 다섯 번째 공이 너클 커브다
+        mockMvc.perform(get("/api/players/1/games/1001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plays[0].track.pitches", hasSize(5)))
+                .andExpect(jsonPath("$.plays[0].track.pitches[4].call").value("IN_PLAY"))
+                .andExpect(jsonPath("$.plays[0].track.pitches[4].pitchKo").value("너클 커브"))
+                .andExpect(jsonPath("$.plays[0].track.pitches[4].pitchKmh").value(131))
+                .andExpect(jsonPath("$.plays[0].track.pitches[4].flight").value(nullValue()))
+                .andExpect(jsonPath("$.plays[0].track.hitSpot").value(nullValue()));
+    }
+
+    @Test
     @DisplayName("마이너 경기는 상세는 있어도 영상이 없고 영상 목록을 묻지 않는다")
     void minorGameHasPlaysButNoVideos() throws Exception {
         // given
@@ -442,7 +539,8 @@ class GameDetailApiTest {
                     if (gamePk == BROKEN_GAME) {
                         throw new MlbApiException("MLB request failed: test", null);
                     }
-                    return read("playbyplay-823898.json", MlbPlayByPlay.class);
+                    return read(gamePk == TRACKED_GAME ? "playbyplay-823471.json" : "playbyplay-823898.json",
+                            MlbPlayByPlay.class);
                 }
 
                 @Override
