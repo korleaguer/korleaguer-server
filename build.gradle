@@ -1,6 +1,18 @@
 // 루트는 모듈을 묶기만 한다(ARCHITECTURE.md §3). 코드는 모듈에 있고, 실행 파일은 app 모듈이 만든다.
 // 플러그인 버전만 여기서 정한다(모듈은 버전 없이 id만 적는다).
+
+// 빌드 도구(스프링 부트 Gradle 플러그인)가 가져오는 라이브러리 가운데 보안 수정 때문에 따로 올린 것.
+// 운영 실행 파일에는 들어가지 않는다. 플러그인이 고쳐진 버전을 가져오게 되면 지운다.
+buildscript {
+	dependencies {
+		constraints {
+			// commons-compress 1.27.1이 3.16.0을 가져온다. 3.18.0 미만 보안 알림(CVE-2025-48924)의 수정 버전(스프링 부트가 앱에 쓰는 버전과 같게)
+			classpath 'org.apache.commons:commons-lang3:3.20.0'
+		}
+	}
+}
+
 plugins {
-	id 'org.springframework.boot' version '4.1.3' apply false
+	id 'org.springframework.boot' version '4.1.4' apply false
 	id 'io.spring.dependency-management' version '1.1.7' apply false
 }
