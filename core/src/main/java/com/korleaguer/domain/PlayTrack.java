@@ -18,6 +18,8 @@ import java.util.List;
  * @param outsAfter       타석이 끝난 뒤 아웃 수(3이면 이닝이 끝났다)
  * @param awayScoreBefore 타석을 시작할 때 원정 팀 점수
  * @param awayScoreAfter  타석이 끝난 뒤 원정 팀 점수
+ * @param runnersAfter    타석이 끝난 뒤 주자(이슈 #606). 이닝이 끝났으면 모두 비어 있다.
+ *                        이 필드가 생기기 전에 저장한 줄이면 null이고, 그때 웹은 타석 뒤 주자를 알 수 없다고 본다
  * @param hitSpot         타구가 떨어지거나 잡힌 곳. 공을 치지 않았거나 MLB가 주지 않았으면 null
  * @param pitches         들어온 공 순서대로(견제·주루 동작은 뺀다). 하나 이상
  */
@@ -33,6 +35,7 @@ public record PlayTrack(
         int homeScoreBefore,
         int awayScoreAfter,
         int homeScoreAfter,
+        @Nullable Runners runnersAfter,
         @Nullable HitSpot hitSpot,
         List<Pitch> pitches) {
 
@@ -88,6 +91,12 @@ public record PlayTrack(
             @Nullable Double extension,
             double zoneTop,
             double zoneBottom) {
+    }
+
+    /**
+     * 루마다 주자가 있는지.
+     */
+    public record Runners(boolean first, boolean second, boolean third) {
     }
 
     /**

@@ -8,7 +8,7 @@ import java.util.Objects;
 
 /**
  * MLB 타석별 기록의 타석 하나에서 공 기록(PlayTrack)을 만든다(네트워크 없음, 이슈 #598).
- * 공마다 궤적 좌표·구종·구속·판정을 담고, 타석에는 시작할 때의 주자·아웃·점수와 타구가 간 곳을 담는다.
+ * 공마다 궤적 좌표·구종·구속·판정을 담고, 타석에는 시작할 때와 끝난 뒤의 주자·아웃·점수, 타구가 간 곳을 담는다.
  */
 final class PlayTracks {
 
@@ -38,6 +38,7 @@ final class PlayTracks {
         MlbPlayByPlay.Matchup start = sameHalfInning(play, before) ? before.matchup() : null;
         int awayBefore = before == null || before.result() == null ? 0 : orZero(before.result().awayScore());
         int homeBefore = before == null || before.result() == null ? 0 : orZero(before.result().homeScore());
+        int outsAfter = play.count() == null ? 0 : orZero(play.count().outs());
         return new PlayTrack(
                 side(matchup.batSide()),
                 side(matchup.pitchHand()),
@@ -45,13 +46,23 @@ final class PlayTracks {
                 start != null ? start.postOnSecond() != null : runnerPlaced(play),
                 start != null && start.postOnThird() != null,
                 start == null || before.count() == null ? 0 : orZero(before.count().outs()),
-                play.count() == null ? 0 : orZero(play.count().outs()),
+                outsAfter,
                 awayBefore,
                 homeBefore,
                 play.result().awayScore() == null ? awayBefore : play.result().awayScore(),
                 play.result().homeScore() == null ? homeBefore : play.result().homeScore(),
+                runnersAfter(matchup, outsAfter),
                 hitSpot(pitches.getLast().hitData()),
                 pitches.stream().map(PlayTracks::pitch).toList());
+    }
+
+    // 이닝이 끝나면(3아웃) 남은 주자는 없는 것으로 본다. MLB도 그 타석에는 주자를 적지 않는다
+    private static PlayTrack.Runners runnersAfter(MlbPlayByPlay.Matchup matchup, int outsAfter) {
+        if (outsAfter >= 3) {
+            return new PlayTrack.Runners(false, false, false);
+        }
+        return new PlayTrack.Runners(
+                matchup.postOnFirst() != null, matchup.postOnSecond() != null, matchup.postOnThird() != null);
     }
 
     // 연장 이닝 첫 타석: MLB가 타석의 동작 목록에 '○○ starts inning at 2nd base'를 적어 준다

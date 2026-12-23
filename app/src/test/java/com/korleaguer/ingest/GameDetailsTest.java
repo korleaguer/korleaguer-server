@@ -195,6 +195,24 @@ class GameDetailsTest {
     }
 
     @Test
+    @DisplayName("타석이 끝난 뒤 주자는 MLB가 그 타석에 적어 준 주자이고, 이닝이 끝났으면 비어 있다")
+    void runnersAfterComeFromThePlayItselfAndAreEmptyOnceTheInningEnds() throws IOException {
+        // when
+        List<PlayTrack> tracks = List.copyOf(
+                GameDetails.tracks(read("playbyplay-823471.json", MlbPlayByPlay.class), LEE, Role.HITTER).values());
+
+        // then
+        // 2회 1사 1루에서 우전 안타: 1루 주자가 3루까지 가서 1·3루가 됐다
+        assertThat(tracks.get(0).runnersAfter()).isEqualTo(new PlayTrack.Runners(true, false, true));
+        // 6회 선두 타자 볼넷: 1루
+        assertThat(tracks.get(2).runnersAfter()).isEqualTo(new PlayTrack.Runners(true, false, false));
+        // 7회 2사에서 뜬공으로 이닝이 끝났다
+        assertThat(tracks.get(3).runnersAfter()).isEqualTo(new PlayTrack.Runners(false, false, false));
+        // 9회 2사 1·3루에서 적시타: 3루 주자가 들어오고 1·2루가 됐다
+        assertThat(tracks.get(4).runnersAfter()).isEqualTo(new PlayTrack.Runners(true, true, false));
+    }
+
+    @Test
     @DisplayName("이닝 첫 타자는 앞 이닝의 주자와 아웃을 물려받지 않고 점수만 이어받는다")
     void leadoffBatterStartsWithNoRunnersAndNoOuts() throws IOException {
         // when
