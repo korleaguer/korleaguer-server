@@ -280,6 +280,20 @@ class GameDetailIngestTest {
         assertThat(client.contentAsked).isEmpty();
 
         // given
+        // 받은 타석별 기록을 읽다가 예상 못 한 오류가 나도(MLB 오류가 아닌 예외) 수집은 끝까지 돈다.
+        // 박스스코어는 저장하고 이 경기의 상세만 다음 수집으로 미룬다
+        client.garbled.add(7020L);
+
+        // when
+        IngestLog garbled = ingestService.catchUp(true);
+
+        // then
+        assertThat(garbled.getStatus()).isEqualTo(IngestStatus.SUCCESS);
+        assertThat(garbled.getMessage()).contains("박스스코어 1개").doesNotContain("경기 상세");
+        assertThat(client.playByPlayAsked).containsExactly(7020L, 7020L, 7020L);
+        client.garbled.clear();
+
+        // given
         // 8/11 02:30Z: 7020이 끝남 → 박스스코어와 같이 한 번 더 받지만 시작 하루가 안 지나 굳히지 않는다.
         // 같은 실행의 채우기 단계는 굳힐 때가 아닌 상세를 또 받지 않는다.
         // 실패했던 7010은 RETRY_AFTER(6시간)가 지나 이번 채우기에서 다시 받아 굳힌다
