@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"rate_limit_event"}
+{"type":"system","subtype":"informational"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Your response above was stopped by a safety classifier — this is not a tool or API error. The rest of it was withheld, and tool calls in it that had not finished did not run. Do not produce that content again, even reworded."}]}}
+{"type":"system","subtype":"model_refusal_no_fallback"}
+{"type":"assistant","message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"API Error: Haiku 5.5 can't help with this. Start a new session to continue.\n\nLearn more: https://www.anthropic.com/legal/aup\n\nMessage ID: msg_mock"}],"stop_reason":"refusal"},"error":"invalid_request","is_api_error_message":true}
+{"type":"result","subtype":"success","is_error":true,"api_error_status":null,"stop_reason":"refusal","terminal_reason":"api_error","num_turns":2,"result":"API Error: Haiku 5.5 can't help with this. Start a new session to continue.\n\nLearn more: https://www.anthropic.com/legal/aup\n\nMessage ID: msg_mock"}

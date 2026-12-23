@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"system","subtype":"api_retry"}
+{"type":"rate_limit_event"}
+{"type":"assistant","message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"API Error: Server is temporarily limiting requests (not your usage limit) · This request would exceed your account's rate limit."}],"stop_reason":"stop_sequence"},"error":"rate_limit","api_error_status":429,"is_api_error_message":true}
+{"type":"result","subtype":"success","is_error":true,"api_error_status":429,"stop_reason":"stop_sequence","terminal_reason":"api_error","num_turns":1,"result":"API Error: Server is temporarily limiting requests (not your usage limit) · This request would exceed your account's rate limit."}

@@ -1,0 +1,9 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"system","subtype":"thinking_tokens"}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"thinking","thinking":"hmm"}],"stop_reason":null}}
+{"type":"rate_limit_event"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Your previous response had no visible output. Please continue and produce a user-visible response.]"}]}}
+{"type":"system","subtype":"thinking_tokens"}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"thinking","thinking":"hmm"}],"stop_reason":null}}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"text","text":"제목: 다시 쓴 답\n다시 쓴 첫 문장이다.\n다시 쓴 둘째 문장이다."}],"stop_reason":null}}
+{"type":"result","subtype":"success","is_error":false,"api_error_status":null,"stop_reason":"end_turn","terminal_reason":"completed","num_turns":2,"result":"제목: 다시 쓴 답\n다시 쓴 첫 문장이다.\n다시 쓴 둘째 문장이다."}

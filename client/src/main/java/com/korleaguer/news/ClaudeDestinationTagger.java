@@ -215,10 +215,7 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
     }
 
     static String userMessage(String player, String title, String text) {
-        String body = text == null ? "" : text.strip();
-        if (body.length() > MAX_TEXT) {
-            body = body.substring(0, MAX_TEXT);
-        }
+        String body = text == null ? "" : Texts.cut(text.strip(), MAX_TEXT);
         return String.format(Locale.ROOT, USER_MESSAGE, player, title, body.isEmpty() ? "(제목만 있다)" : body);
     }
 

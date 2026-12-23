@@ -2,7 +2,7 @@ package com.korleaguer.news;
 
 import java.util.Optional;
 
-/** 하이라이트 영상의 영어 제목을 한국어 한 줄로 옮긴다(이슈 #199). API 키가 없으면 OFF(아무것도 하지 않음)다. */
+/** 하이라이트 영상의 영어 제목을 한국어 한 줄로 옮긴다(이슈 #199). Claude에 물을 자격 증명이 없으면 OFF(아무것도 하지 않음)다. */
 public interface HighlightTitleTranslator {
 
     HighlightTitleTranslator OFF = new HighlightTitleTranslator() {

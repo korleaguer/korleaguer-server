@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 기사가 다루는 선수의 행선지(다음 MLB 소속) 후보로 거론된 구단을 고른다(NewsTagger가 부른다). API 키가 없으면 OFF다.
+ * 기사가 다루는 선수의 행선지(다음 MLB 소속) 후보로 거론된 구단을 고른다(NewsTagger가 부른다). Claude에 물을 자격 증명이 없으면 OFF다.
  * 키워드로 구단 이름을 세면 틀린다('워싱턴 코치'는 사람, 애틀랜타는 김하성 이야기). 그래서 글을 읽고 고른다.
  */
 public interface DestinationTagger {
