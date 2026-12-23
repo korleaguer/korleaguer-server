@@ -3533,7 +3533,10 @@
               "LEAGUE_AVERAGE_FAILED",
               "STANDINGS",
               "TEAM_HITTERS",
-              "OPENING_GAMES"
+              "OPENING_GAMES",
+              "PAST_SEASON_FAILED",
+              "PAST_POSTSEASON_RETRY",
+              "GAME_TRACK_FAILED"
             ]
           },
           "askKey" : {
