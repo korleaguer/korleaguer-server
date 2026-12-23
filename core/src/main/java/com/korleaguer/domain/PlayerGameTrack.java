@@ -17,6 +17,9 @@ import java.time.Instant;
 @Entity
 public class PlayerGameTrack {
 
+    /** 공 기록이 하나도 없는 줄의 payload(그 선수의 타석이 없거나 MLB에 타석별 기록이 없는 경기). 줄이 있으면 다시 받지 않는다 */
+    public static final String NO_TRACKS = "{}";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

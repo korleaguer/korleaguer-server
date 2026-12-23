@@ -90,13 +90,14 @@ public final class AdminIngest {
     /**
      * 표시 한 줄(mlb_ask). 지우면 다음 따라잡기가 그날 한 번 더 묻는다
      *
-     * @param subject domain.MlbAsk.Subject 이름
-     * @param askKey  열쇠(시즌 연도, MLB 선수 번호, '시즌 단계'). 열쇠가 없는 것은 null
+     * @param subject domain.MlbAsk.Subject 이름. 종류를 더하면 아래 값 목록에도 더한다(빠뜨리면 AdminIngestApiTest가 실패한다)
+     * @param askKey  열쇠(시즌 연도, MLB 선수 번호, '시즌 단계', 경기 번호). 열쇠가 없는 것은 null
      */
     public record MlbAsk(long id,
                          @Schema(allowableValues = {"SEASON_DATES", "LOOK_AHEAD", "KOREAN_RECORDS", "KOREAN_RECORDS_FAILED",
                                  "LEAGUE_AVERAGE_EMPTY", "LEAGUE_AVERAGE_FAILED", "STANDINGS", "TEAM_HITTERS",
-                                 "OPENING_GAMES"}) String subject,
+                                 "OPENING_GAMES", "PAST_SEASON_FAILED", "PAST_POSTSEASON_RETRY",
+                                 "GAME_TRACK_FAILED"}) String subject,
                          @Nullable String askKey, @Nullable Instant askedAt) {
     }
 
