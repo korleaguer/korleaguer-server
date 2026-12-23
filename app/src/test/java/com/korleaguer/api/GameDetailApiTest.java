@@ -29,6 +29,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -343,6 +344,9 @@ class GameDetailApiTest {
                 .andExpect(jsonPath("$.plays[0].track.onThird").value(false))
                 .andExpect(jsonPath("$.plays[0].track.outsBefore").value(1))
                 .andExpect(jsonPath("$.plays[0].track.homeScoreBefore").value(2))
+                .andExpect(jsonPath("$.plays[0].track.runnersAfter.first").value(true))
+                .andExpect(jsonPath("$.plays[0].track.runnersAfter.second").value(false))
+                .andExpect(jsonPath("$.plays[0].track.runnersAfter.third").value(true))
                 .andExpect(jsonPath("$.plays[0].track.hitSpot.x").value(144.7))
                 .andExpect(jsonPath("$.plays[0].track.hitSpot.y").value(217.0))
                 .andExpect(jsonPath("$.plays[0].track.pitches", hasSize(4)))
@@ -364,6 +368,32 @@ class GameDetailApiTest {
                 .andExpect(jsonPath("$.plays[2].track.pitches", hasSize(5)))
                 .andExpect(jsonPath("$.plays[4].track.pitches", hasSize(1)))
                 .andExpect(jsonPath("$.plays[4].track.awayScoreAfter").value(5));
+    }
+
+    @Test
+    @DisplayName("타석 뒤 주자가 생기기 전에 저장한 공 기록은 그 값만 비우고 나머지는 그대로 준다")
+    void tracksSavedBeforeRunnersAfterStillRead() throws Exception {
+        // given
+        // 이슈 #606 전에 저장한 줄처럼 타석마다 runnersAfter 필드가 없다
+        PlayerGameTrack saved = trackRows.findByPlayerIdAndGamePk(1, TRACKED_GAME).orElseThrow();
+        String original = saved.getPayload();
+        ObjectNode old = (ObjectNode) json.readTree(original);
+        old.forEach(track -> ((ObjectNode) track).remove("runnersAfter"));
+        saved.update(json.writeValueAsString(old), Instant.parse("2026-11-01T11:00:00Z"));
+        trackRows.save(saved);
+        try {
+            // when // then
+            mockMvc.perform(get("/api/players/1/games/" + TRACKED_GAME))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.plays[0].track.runnersAfter").value(nullValue()))
+                    .andExpect(jsonPath("$.plays[0].track.onFirst").value(true))
+                    .andExpect(jsonPath("$.plays[0].track.pitches", hasSize(4)));
+        } finally {
+            // 같은 DB를 쓰는 다른 테스트가 원래 공 기록을 보게 되돌린다
+            PlayerGameTrack row = trackRows.findByPlayerIdAndGamePk(1, TRACKED_GAME).orElseThrow();
+            row.update(original, Instant.parse("2026-11-01T11:00:00Z"));
+            trackRows.save(row);
+        }
     }
 
     @Test
