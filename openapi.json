@@ -6543,6 +6543,16 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "runnersAfter" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/PlayTrackRunners"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "hitSpot" : {
             "anyOf" : [
               {
@@ -6572,6 +6582,7 @@
           "homeScoreBefore",
           "awayScoreAfter",
           "homeScoreAfter",
+          "runnersAfter",
           "hitSpot",
           "pitches"
         ]
@@ -6725,6 +6736,25 @@
           "balls",
           "strikes",
           "flight"
+        ]
+      },
+      "PlayTrackRunners" : {
+        "type" : "object",
+        "properties" : {
+          "first" : {
+            "type" : "boolean"
+          },
+          "second" : {
+            "type" : "boolean"
+          },
+          "third" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "first",
+          "second",
+          "third"
         ]
       },
       "PlayerPageResponse" : {
