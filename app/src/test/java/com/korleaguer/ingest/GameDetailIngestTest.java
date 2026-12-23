@@ -102,6 +102,8 @@ class GameDetailIngestTest {
         final Set<Long> broken = new HashSet<>(Set.of(BROKEN_GAME));
         /** MLB에 타석별 기록이 없는 경기(404 → null) */
         final Set<Long> missing = new HashSet<>();
+        /** garbled 경기가 예외를 던지기 직전에 한 번 돌린다(받는 사이 DB가 바뀐 경우를 만든다). 돌리고 나면 비운다 */
+        Runnable beforeGarbled;
         /** 받는 중에 MLB 오류(MlbApiException)가 아닌 예외가 나는 경기. 응답을 읽거나 공 기록을 만들다 나는 예상 못 한 오류를 대신한다 */
         final Set<Long> garbled = new HashSet<>();
         volatile boolean blocked;
@@ -130,6 +132,11 @@ class GameDetailIngestTest {
                 return null;
             }
             if (garbled.contains(gamePk)) {
+                if (beforeGarbled != null) {
+                    Runnable once = beforeGarbled;
+                    beforeGarbled = null;
+                    once.run();
+                }
                 throw new IllegalStateException("unexpected response shape: test");
             }
             return read("playbyplay-823898.json", MlbPlayByPlay.class);

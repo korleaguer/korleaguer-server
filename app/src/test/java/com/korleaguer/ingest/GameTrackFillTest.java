@@ -103,6 +103,7 @@ class GameTrackFillTest {
         client.broken.clear();
         client.missing.clear();
         client.garbled.clear();
+        client.beforeGarbled = null;
         client.interrupting = false;
         client.blocked = false;
         gameDetailIngest.fill(100);
@@ -314,6 +315,37 @@ class GameTrackFillTest {
         assertThat(client.playByPlayAsked).containsExactly(7009L);
         assertThat(details.findByPlayerIdAndGamePk(KIM, 7009)).isEmpty();
         assertThat(details.findByPlayerIdAndGamePk(KIM, 7008)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("예상 못 한 오류로 건너뛰는 경기에서도 이미 굳은 선수의 상세는 굳은 채로 둔다")
+    void unexpectedErrorKeepsDetailsThatAreAlreadyComplete() {
+        // given
+        // 7012(김하성·이정후)를 아직 받지 않은 경기로 되돌린다. 받는 사이 김하성의 상세만 굳는다
+        // (상세는 선수마다 따로 저장해 앞 선수만 저장된 뒤 오류가 나거나, 다른 실행이 그사이 굳힌 경우)
+        PlayerGameDetail kim = details.findByPlayerIdAndGamePk(KIM, 7012).orElseThrow();
+        String payload = kim.getPayload();
+        Instant fetchedEarlier = START.minusSeconds(60);
+        details.deleteAll(List.of(kim, details.findByPlayerIdAndGamePk(LEE, 7012).orElseThrow()));
+        client.garbled.add(7012L);
+        client.beforeGarbled = () -> {
+            PlayerGameDetail done = new PlayerGameDetail(KIM, 7012);
+            done.update(payload, true, fetchedEarlier);
+            details.save(done);
+        };
+
+        // when
+        gameDetailIngest.fill(10);
+
+        // then
+        assertThat(client.playByPlayAsked).containsExactly(7012L);
+        // 김하성의 상세는 그대로다. '받아 봤음'을 남기면 굳지 않은 것으로 되돌아가 6시간마다 다시 받는다
+        PlayerGameDetail kept = details.findByPlayerIdAndGamePk(KIM, 7012).orElseThrow();
+        assertThat(kept.isComplete()).isTrue();
+        assertThat(kept.getPayload()).isEqualTo(payload);
+        assertThat(kept.getFetchedAt()).isEqualTo(fetchedEarlier);
+        // 상세가 아직 없는 이정후에게만 '받아 봤음'을 남긴다
+        assertThat(details.findByPlayerIdAndGamePk(LEE, 7012).orElseThrow().isComplete()).isFalse();
     }
 
     @Test
