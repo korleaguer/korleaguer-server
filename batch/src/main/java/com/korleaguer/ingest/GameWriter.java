@@ -95,13 +95,16 @@ public class GameWriter {
     /**
      * 시즌 백필 한 번을 한 트랜잭션으로 저장한다: 일정(경기), 선수들의 gameLog(타격·투구), 그리고 선수·시즌 "받았음" 표시.
      * gameLog가 이미 기록을 주므로 정규시즌의 끝난 지 오래된 경기는 바로 settled로 둔다(박스스코어를 받지 않는다).
-     * 포스트시즌 경기는 gameLog에 없으므로 그대로 두어 박스스코어로 받게 한다.
+     * 포스트시즌 경기는 gameLog에 없으므로 박스스코어로 받게 한다(지난 시즌이면 굳은 경기도 다시 연다).
      */
     public SeasonSaveResult saveSeason(int season, List<MlbScheduleGame> schedule, List<PlayerLogs> logs, Instant now) {
         List<Long> savedGames = saveGames(schedule, now);
         for (Game game : games.findAllById(savedGames)) {
             if (SeasonType.of(game.getSeasonType()) == SeasonType.REGULAR) {
                 game.settleIfDue(now);
+            } else if (season < currentSeason.current() && game.isFinal()) {
+                // 다른 선수 때문에 이미 굳은 경기에는 나중에 명단에 들어온 선수의 기록이 없다. 지난 시즌은 다시 받게 연다
+                game.reopenBoxscore();
             }
         }
         int savedLines = 0;

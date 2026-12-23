@@ -138,6 +138,12 @@ public class Game {
         settleIfDue(now);
     }
 
+    /** 끝난 경기의 박스스코어를 처음부터 다시 받게 한다. 받으면 markChecked가 다시 굳히고, 못 받으면 받을 경기로 남는다 */
+    public void reopenBoxscore() {
+        settled = false;
+        checkedAt = null;
+    }
+
     /** 끝났고 시작한 지 SETTLE_AFTER가 지났으면 settled로 둔다(다시 받지 않는다). */
     public void settleIfDue(Instant now) {
         if (isFinal() && !now.isBefore(startTimeUtc.plus(SETTLE_AFTER))) {

@@ -139,10 +139,8 @@ public class GameIngest {
         GameWriter.SeasonSaveResult saved = writer.saveSeason(season, schedule, logs, now);
 
         // 포스트시즌 기록은 gameLog에 없으므로 끝난 포스트시즌 경기만 박스스코어로 받는다.
-        // 지난 시즌은 굳은 경기도 받는다. 다른 선수 때문에 이미 받은 경기에는 나중에 명단에 들어온 선수의 기록이 없다.
-        boolean past = season < currentSeason.current();
         Fetched fetched = boxscores(games.findTeamSeasonGames(teamIds, season, SeasonType.POSTSEASON.stored()).stream()
-                .filter(g -> past ? g.isFinal() : g.needsBoxscore(now))
+                .filter(g -> g.needsBoxscore(now))
                 .toList(), now);
 
         StringBuilder message = new StringBuilder("시즌 ").append(season).append(" ").append(logs.size()).append("명")

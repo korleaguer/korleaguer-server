@@ -273,17 +273,11 @@ public class MyPlayersService {
         LocalDate ownLast = appearances.findLastStartTimes(List.of(member.player().getId()), now).stream()
                 .findFirst()
                 .map(s -> KoreanTime.kstDate(s.startTimeUtc()))
-                .filter(last -> withinLastSeason(last, season))
                 .orElse(null);
         Team major = member.majorTeam();
         LocalDate teamLast = major == null ? null
                 : games.findLastFinalStartTime(List.of(major.getMlbTeamId()), now).map(KoreanTime::kstDate).orElse(null);
-        return periodOf(recent, days, teamLast, ownLast);
-    }
-
-    /** 카드가 당겨 갈 수 있는 출전인지: 지난 시즌부터. 영상 목록용으로 받은 더 오래된 시즌 경기로는 당기지 않는다(이슈 #594) */
-    static boolean withinLastSeason(LocalDate last, int season) {
-        return last.getYear() >= season - 1;
+        return periodOf(recent, days, season, teamLast, ownLast);
     }
 
     /**
@@ -293,11 +287,16 @@ public class MyPlayersService {
      *       시즌 중 부상·벤치로 빠진 선수는 여기 걸려서 결장 줄이 그대로 보인다.</li>
      *   <li>없으면 본인이 마지막으로 뛴 날까지 days일. 뛴 적이 없으면 구단 마지막 경기일까지, 그것도 없으면 최근 기간.</li>
      * </ul>
+     * 지난 시즌보다 오래된 출전(영상 목록용으로 받은 시즌)은 뛴 적이 없는 것으로 본다(이슈 #594).
      *
+     * @param season   이번 시즌
      * @param teamLast 메이저 구단의 마지막 끝난 경기일(마이너에 있거나 없으면 null)
      * @param ownLast  본인이 마지막으로 뛴 날(없으면 null)
      */
-    static Period periodOf(Period recent, int days, LocalDate teamLast, LocalDate ownLast) {
+    static Period periodOf(Period recent, int days, int season, LocalDate teamLast, LocalDate ownLast) {
+        if (ownLast != null && ownLast.getYear() < season - 1) {
+            return periodOf(recent, days, season, teamLast, null);
+        }
         boolean active = onOrAfter(teamLast, recent.fromKst()) || onOrAfter(ownLast, recent.fromKst());
         LocalDate end = ownLast != null ? ownLast : teamLast;
         if (active || end == null) {

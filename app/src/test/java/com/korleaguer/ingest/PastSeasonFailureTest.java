@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 class PastSeasonFailureTest {
 
-    private static final long POSTSEASON_2024 = 2402;
+    private static final long POSTSEASON_2025 = 2502;
 
     @Autowired
     private IngestService ingestService;
@@ -109,12 +109,12 @@ class PastSeasonFailureTest {
     @DisplayName("한 시즌을 받지 못해도 수집은 끝까지 돌고 더 오래된 시즌으로 넘어가며, 못 받은 것은 다음 날 다시 받는다")
     void failedSeasonsAreSkippedForTheDayAndRetriedLater() {
         // given
-        client.brokenSchedules.add(2024);
+        client.brokenSchedules.add(2025);
         client.emptyGameLogs.add(2019);
 
         // when // then
         assertThat(ingestService.catchUp(false).getStatus()).isEqualTo(IngestStatus.SUCCESS);
-        assertThat(client.takeGameLogSeasons()).containsExactly(2026, 2024);
+        assertThat(client.takeGameLogSeasons()).containsExactly(2026, 2025);
 
         ingestService.catchUp(false);
         assertThat(client.takeGameLogSeasons()).containsExactly(2019);
@@ -122,14 +122,14 @@ class PastSeasonFailureTest {
         ingestService.catchUp(false);
         assertThat(client.takeGameLogSeasons()).isEmpty();
         long lee = players.findByMlbIdIsNotNull().getFirst().getId();
-        assertThat(playerSeasons.exists(lee, 2024)).isFalse();
+        assertThat(playerSeasons.exists(lee, 2025)).isFalse();
         assertThat(playerSeasons.exists(lee, 2019)).isFalse();
 
         // given
         // 다음 날 시즌은 정상으로 오지만 포스트시즌 박스스코어는 아직 실패한다
         client.brokenSchedules.clear();
         client.emptyGameLogs.clear();
-        client.brokenBoxscores.add(POSTSEASON_2024);
+        client.brokenBoxscores.add(POSTSEASON_2025);
         clock.set(Instant.parse("2026-12-24T03:00:00Z"));
 
         // when
@@ -137,7 +137,7 @@ class PastSeasonFailureTest {
         ingestService.catchUp(false);
 
         // then
-        assertThat(client.takeGameLogSeasons()).containsExactly(2024, 2019);
+        assertThat(client.takeGameLogSeasons()).containsExactly(2025, 2019);
         assertThat(postseasonPlayers()).isEmpty();
 
         // when
@@ -147,7 +147,7 @@ class PastSeasonFailureTest {
 
         // then
         // 하루에 한 번만 다시 묻는다
-        assertThat(client.takeBoxscoresAsked()).containsExactly(POSTSEASON_2024);
+        assertThat(client.takeBoxscoresAsked()).containsExactly(POSTSEASON_2025);
 
         // when
         client.brokenBoxscores.clear();
@@ -163,8 +163,15 @@ class PastSeasonFailureTest {
         newcomer.changeMlbId(PastSeasonIngestTest.NEWCOMER);
         long newcomerId = players.save(newcomer).getId();
         client.use(PastSeasonIngestTest.data(PastSeasonIngestTest.NEWCOMER));
+        client.brokenBoxscores.add(POSTSEASON_2025);
 
         // when
+        // 시즌은 받았지만 그 경기 박스스코어가 실패하고, 다음 날 다시 받는다
+        ingestService.catchUp(false);
+        assertThat(playerSeasons.exists(newcomerId, 2025)).isTrue();
+        client.brokenBoxscores.clear();
+        ingestService.catchUp(false);
+        clock.set(Instant.parse("2026-12-26T03:00:00Z"));
         ingestService.catchUp(false);
 
         // then
@@ -173,7 +180,7 @@ class PastSeasonFailureTest {
 
     private List<Long> postseasonPlayers() {
         List<Long> all = players.findAll().stream().map(Player::getId).toList();
-        return appearances.findByPlayersAndGames(all, List.of(POSTSEASON_2024)).stream()
+        return appearances.findByPlayersAndGames(all, List.of(POSTSEASON_2025)).stream()
                 .map(Appearance::getPlayer)
                 .map(Player::getId)
                 .toList();

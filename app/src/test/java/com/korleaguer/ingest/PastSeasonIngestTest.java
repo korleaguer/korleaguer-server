@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 지난 시즌 수집(PastSeasonRefresher, 이슈 #594)과 그것을 쓰는 영상 목록. 시즌은 날짜로 정하고(MLB 모드) 클라이언트만 가짜다.
- * 이정후 한 명: 2026은 애틀랜타(지금 팀), 2024·2019·2018은 샌디에이고에서 뛴 것으로 둔다. 2023은 줄만 있고 출전이 없다.
+ * 이정후 한 명: 2026은 애틀랜타(지금 팀), 2025·2019·2018은 샌디에이고에서 뛴 것으로 둔다. 2023은 줄만 있고 출전이 없다.
  * 영상 목록 응답은 모든 경기에 이정후 하이라이트 하나를 준다(GameDetailIngestTest.DetailClient).
  */
 @SpringBootTest(properties = {
@@ -65,10 +65,10 @@ class PastSeasonIngestTest {
     private static final MlbTeam CLE_THEN = team(114, "Cleveland Indians");
 
     private static final MlbScheduleGame THIS_SEASON = game(2601, CLE, ATL, "2026-09-20T23:10:00Z", "R");
-    private static final MlbScheduleGame REGULAR_2024 = game(2401, CLE_THEN, SD, "2024-08-01T23:10:00Z", "R");
-    private static final MlbScheduleGame POSTSEASON_2024 = game(2402, CLE_THEN, SD, "2024-10-06T23:10:00Z", "D");
-    /** 지금 팀의 2024 경기. 그해 이정후는 이 팀에서 뛰지 않았다 */
-    private static final MlbScheduleGame CURRENT_TEAM_2024 = game(2403, CLE_THEN, ATL, "2024-08-02T23:10:00Z", "R");
+    private static final MlbScheduleGame REGULAR_2025 = game(2501, CLE_THEN, SD, "2025-08-01T23:10:00Z", "R");
+    private static final MlbScheduleGame POSTSEASON_2025 = game(2502, CLE_THEN, SD, "2025-10-06T23:10:00Z", "D");
+    /** 지금 팀의 2025 경기. 그해 이정후는 이 팀에서 뛰지 않았다 */
+    private static final MlbScheduleGame CURRENT_TEAM_2025 = game(2503, CLE_THEN, ATL, "2025-08-02T23:10:00Z", "R");
     private static final MlbScheduleGame REGULAR_2019 = game(1901, CLE_THEN, SD, "2019-08-01T23:10:00Z", "R");
     private static final MlbScheduleGame REGULAR_2018 = game(1801, CLE_THEN, SD, "2018-08-01T23:10:00Z", "R");
 
@@ -123,7 +123,7 @@ class PastSeasonIngestTest {
         public List<MlbSeasonSplit> getYearByYear(long personId, Group group) {
             requests++;
             return group == Group.HITTING
-                    ? List.of(played(2018, 1), played(2019, 1), played(2023, 0), played(2024, 1), played(2026, 1))
+                    ? List.of(played(2018, 1), played(2019, 1), played(2023, 0), played(2025, 1), played(2026, 1))
                     : List.of();
         }
 
@@ -158,9 +158,9 @@ class PastSeasonIngestTest {
 
         // then
         Player lee = players.findByMlbIdIsNotNull().getFirst();
-        // 이번 시즌과 가장 최근 지난 시즌(2024)만 받는다. 출전이 없는 2023은 묻지 않는다
-        assertThat(client.takeGameLogSeasons()).containsExactly(2026, 2024);
-        assertThat(playerSeasons.exists(lee.getId(), 2024)).isTrue();
+        // 이번 시즌과 가장 최근 지난 시즌(2025)만 받는다. 출전이 없는 2023은 묻지 않는다
+        assertThat(client.takeGameLogSeasons()).containsExactly(2026, 2025);
+        assertThat(playerSeasons.exists(lee.getId(), 2025)).isTrue();
         assertThat(playerSeasons.exists(lee.getId(), 2019)).isFalse();
 
         // when
@@ -178,15 +178,15 @@ class PastSeasonIngestTest {
         assertThat(client.takeGameLogSeasons()).isEmpty();
         assertThat(appearances.findAllSeasons(List.of(lee.getId()), List.of("regular", "postseason")))
                 .extracting(a -> a.getGame().getGamePk())
-                .containsExactlyInAnyOrder(2601L, 2401L, 2402L, 1901L);
+                .containsExactlyInAnyOrder(2601L, 2501L, 2502L, 1901L);
         // 지금 팀의 그해 경기는 받지 않고, 그해 팀 이름으로 지금 이름을 덮지 않는다
-        assertThat(games.findById(2403L)).isEmpty();
+        assertThat(games.findById(2503L)).isEmpty();
         assertThat(teams.findById(114L).orElseThrow().getNameEn()).isEqualTo("Cleveland Guardians");
-        // 박스스코어는 이번 시즌 선발·교체(2601)와 기록이 박스스코어에만 있는 지난 포스트시즌(2402)만 받는다
-        assertThat(client.takeBoxscoresAsked()).containsExactlyInAnyOrder(2601L, 2402L);
+        // 박스스코어는 이번 시즌 선발·교체(2601)와 기록이 박스스코어에만 있는 지난 포스트시즌(2502)만 받는다
+        assertThat(client.takeBoxscoresAsked()).containsExactlyInAnyOrder(2601L, 2502L);
         // 이동·마이너 기록이 없는 지난 시즌은 연표에서 고를 수 없다
         assertThat(timelines.timeline(2026).seasons()).containsExactly(2026);
-        assertThat(videoGames()).containsExactly(2601L, 2402L, 2401L, 1901L);
+        assertThat(videoGames()).containsExactly(2601L, 2502L, 2501L, 1901L);
 
         // given
         // 개막일(미국 동부 2027-03-25 12:00). 새 시즌 경기는 아직 없다
@@ -197,7 +197,7 @@ class PastSeasonIngestTest {
 
         // then
         assertThat(videosService.find().season()).isEqualTo(2027);
-        assertThat(videoGames()).containsExactly(2601L, 2402L, 2401L, 1901L);
+        assertThat(videoGames()).containsExactly(2601L, 2502L, 2501L, 1901L);
     }
 
     private List<Long> videoGames() {
@@ -213,15 +213,15 @@ class PastSeasonIngestTest {
                         null, null, null, null, null));
     }
 
-    /** 한 선수(mlbId)의 시즌 기록과 2024 포스트시즌 박스스코어 */
+    /** 한 선수(mlbId)의 시즌 기록과 2025 포스트시즌 박스스코어 */
     static SampleMlbClient.Data data(long mlbId) {
         MlbBoxscore box = boxscore(CLE_THEN, SD, true, mlbId, "600", hittingStat(4, 1), null, List.of(1L), 1, 3);
         return SampleMlbClient.Data.empty()
                 .withPeople(List.of(hitter(mlbId, "Jung Hoo Lee", ATL)))
-                .withSchedule(List.of(THIS_SEASON, REGULAR_2024, POSTSEASON_2024, CURRENT_TEAM_2024, REGULAR_2019,
+                .withSchedule(List.of(THIS_SEASON, REGULAR_2025, POSTSEASON_2025, CURRENT_TEAM_2025, REGULAR_2019,
                         REGULAR_2018))
-                .withHittingLogs(List.of(batting(mlbId, ATL, THIS_SEASON, 3, 1), batting(mlbId, SD, REGULAR_2024, 3, 1),
+                .withHittingLogs(List.of(batting(mlbId, ATL, THIS_SEASON, 3, 1), batting(mlbId, SD, REGULAR_2025, 3, 1),
                         batting(mlbId, SD, REGULAR_2019, 3, 1), batting(mlbId, SD, REGULAR_2018, 3, 1)))
-                .withBoxscores(Map.of(2402L, box));
+                .withBoxscores(Map.of(2502L, box));
     }
 }
