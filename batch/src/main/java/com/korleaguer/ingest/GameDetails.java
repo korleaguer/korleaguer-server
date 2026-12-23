@@ -6,10 +6,12 @@ import com.korleaguer.client.MlbGameContent;
 import com.korleaguer.client.MlbPlayByPlay;
 import com.korleaguer.domain.GameDetail.GameHighlight;
 import com.korleaguer.domain.GameDetail.GamePlay;
+import com.korleaguer.domain.PlayTrack;
 import com.korleaguer.domain.Role;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -59,8 +61,34 @@ public final class GameDetails {
         if (pbp == null || pbp.allPlays() == null) {
             return List.of();
         }
-        List<GamePlay> plays = new ArrayList<>();
-        for (MlbPlayByPlay.Play play : pbp.allPlays()) {
+        List<MlbPlayByPlay.Play> all = pbp.allPlays();
+        return mine(all, mlbId, role).stream().map(i -> toPlay(all.get(i), role)).toList();
+    }
+
+    /**
+     * 선수의 타석마다 들어온 공 기록(이슈 #598). 열쇠는 그 타석 마지막 공 번호(GamePlay.playId)라 저장된 타석과 번호로 맞춘다.
+     * 공이 없는 타석과 공 번호를 모르는 타석은 뺀다.
+     */
+    public static Map<String, PlayTrack> tracks(MlbPlayByPlay pbp, long mlbId, Role role) {
+        if (pbp == null || pbp.allPlays() == null) {
+            return Map.of();
+        }
+        List<MlbPlayByPlay.Play> all = pbp.allPlays();
+        Map<String, PlayTrack> tracks = new LinkedHashMap<>();
+        for (int i : mine(all, mlbId, role)) {
+            PlayTrack track = PlayTracks.of(all.get(i), i == 0 ? null : all.get(i - 1));
+            if (track != null && pitches(all.get(i)).getLast().playId() != null) {
+                tracks.put(pitches(all.get(i)).getLast().playId(), track);
+            }
+        }
+        return tracks;
+    }
+
+    /** 그 선수의 끝난 타석이 allPlays에서 몇 번째 줄인지, 경기 순서대로 */
+    private static List<Integer> mine(List<MlbPlayByPlay.Play> all, long mlbId, Role role) {
+        List<Integer> mine = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            MlbPlayByPlay.Play play = all.get(i);
             if (play == null || play.matchup() == null || play.result() == null) {
                 continue;
             }
@@ -75,14 +103,19 @@ public final class GameDetails {
             if (eventType == null || NOT_PLATE_APPEARANCE.contains(eventType)) {
                 continue;
             }
-            plays.add(toPlay(play, role));
+            mine.add(i);
         }
-        return plays;
+        return mine;
+    }
+
+    /** 그 타석에 들어온 공(견제·주루 동작은 뺀다) */
+    static List<MlbPlayByPlay.Event> pitches(MlbPlayByPlay.Play play) {
+        return play.playEvents() == null ? List.of()
+                : play.playEvents().stream().filter(e -> e != null && Boolean.TRUE.equals(e.isPitch())).toList();
     }
 
     private static GamePlay toPlay(MlbPlayByPlay.Play play, Role role) {
-        List<MlbPlayByPlay.Event> pitches = play.playEvents() == null ? List.of()
-                : play.playEvents().stream().filter(e -> Boolean.TRUE.equals(e.isPitch())).toList();
+        List<MlbPlayByPlay.Event> pitches = pitches(play);
         MlbPlayByPlay.Event last = pitches.isEmpty() ? null : pitches.getLast();
         MlbPlayByPlay.HitData hit = last == null ? null : last.hitData();
         MlbPlayByPlay.Person opponent = role == Role.PITCHER ? play.matchup().batter() : play.matchup().pitcher();
@@ -103,7 +136,8 @@ public final class GameDetails {
                 hit == null ? null : kmh(hit.launchSpeed()),
                 hit == null || hit.launchAngle() == null ? null : (int) Math.round(hit.launchAngle()),
                 hit == null || hit.totalDistance() == null ? null : (int) Math.round(hit.totalDistance() * M_PER_FOOT),
-                last == null ? null : last.playId());
+                last == null ? null : last.playId(),
+                null);
     }
 
     /** 한국 중계 말로 옮긴 결과. 모르는 결과는 MLB 영어 이름 그대로 */
@@ -202,7 +236,7 @@ public final class GameDetails {
         return fielder == null ? kind : fielder + " " + kind;
     }
 
-    private static String pitchKo(MlbPlayByPlay.PitchType type) {
+    static String pitchKo(MlbPlayByPlay.PitchType type) {
         if (type == null) {
             return null;
         }
@@ -210,7 +244,7 @@ public final class GameDetails {
         return ko != null ? ko : type.description();
     }
 
-    private static Integer kmh(Double mph) {
+    static Integer kmh(Double mph) {
         return mph == null ? null : (int) Math.round(mph * KMH_PER_MPH);
     }
 

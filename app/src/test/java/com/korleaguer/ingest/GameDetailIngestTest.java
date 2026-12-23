@@ -13,8 +13,10 @@ import com.korleaguer.domain.GameDetail;
 import com.korleaguer.domain.IngestLog;
 import com.korleaguer.domain.IngestLogRepository;
 import com.korleaguer.domain.IngestStatus;
+import com.korleaguer.domain.PlayTrack;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -47,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 경기 상세 수집(이슈 #229): 경기당 MLB 요청 수, 같은 경기 두 선수, 실행당 상한, 실패한 경기 건너뛰기, 굳은 상세는 다시 받지 않기,
- * 박스스코어를 받는 경기(진행 중·끝남)에서 같이 받기.
+ * 박스스코어를 받는 경기(진행 중·끝남)에서 같이 받기. 상세를 저장할 때 타석마다 들어온 공 기록도 함께 저장하기(이슈 #598).
  * 김하성(ATL)·이정후(NYM으로 둔다) 두 명. 끝난 경기 7001~7012(7/1~7/12, 김하성은 모두, 이정후는 7012만)와 8/10 경기 7020.
  * 타석별 기록은 이정후 실제 응답(playbyplay-823898.json, 4타석)을 모든 경기에 쓴다.
  */
@@ -79,6 +82,9 @@ class GameDetailIngestTest {
 
     @Autowired
     private PlayerGameDetailRepository details;
+
+    @Autowired
+    private PlayerGameTrackRepository trackRows;
 
     @Autowired
     private IngestLogRepository ingestLogs;
@@ -178,6 +184,17 @@ class GameDetailIngestTest {
         assertThat(detail(KIM, BROKEN_GAME).available()).isFalse();
         assertThat(details.findByPlayerIdAndGamePk(KIM, 7002)).isEmpty();
         assertThat(details.count()).isEqualTo(11);
+        // 상세를 저장한 그 타석별 기록에서 공 기록도 함께 둔다(MLB 요청은 위에서 센 그대로다).
+        // 이정후는 네 타석 모두, 열쇠는 상세 타석의 공 번호다. 타석이 없는 김하성은 빈 줄, 받다 실패한 7010은 줄이 없다
+        assertThat(tracks(LEE, 7012).keySet()).containsExactlyElementsOf(
+                detail(LEE, 7012).plays().stream().map(GameDetail.GamePlay::playId).toList());
+        assertThat(tracks(LEE, 7012).values()).extracting(t -> t.pitches().size()).containsExactly(5, 3, 7, 4);
+        assertThat(tracks(KIM, 7012)).isEmpty();
+        assertThat(trackRows.findByPlayerIdAndGamePk(KIM, BROKEN_GAME)).isEmpty();
+        assertThat(trackRows.count()).isEqualTo(10);
+        // 저장된 상세 JSON의 타석에는 공 기록을 넣지 않고 빈 자리도 쓰지 않는다(상세 한 줄은 길이 한도가 있다)
+        assertThat(saved(LEE, 7012).getPayload()).doesNotContain("track");
+        assertThat(detail(LEE, 7012).plays()).hasSize(4).allMatch(p -> p.track() == null);
 
         // given
         // MLB가 거절하면(403/429) 그 실행을 멈춘다
@@ -237,6 +254,8 @@ class GameDetailIngestTest {
         assertThat(live.getMessage()).contains("박스스코어 1개, 경기 상세 1개");
         assertThat(saved(KIM, 7020).isComplete()).isFalse();
         assertThat(detail(KIM, 7020).highlights()).isEmpty();
+        // 진행 중 경기도 상세와 함께 공 기록 줄을 둔다
+        assertThat(trackRows.findByPlayerIdAndGamePk(KIM, 7020)).isPresent();
 
         // when
         ingestService.catchUp(true);
@@ -312,6 +331,12 @@ class GameDetailIngestTest {
 
     private GameDetail detail(long playerId, long gamePk) {
         return json.readValue(saved(playerId, gamePk).getPayload(), GameDetail.class);
+    }
+
+    private Map<String, PlayTrack> tracks(long playerId, long gamePk) {
+        return json.readValue(trackRows.findByPlayerIdAndGamePk(playerId, gamePk).orElseThrow().getPayload(),
+                new TypeReference<>() {
+                });
     }
 
     private static List<Long> descending(long from, long to) {

@@ -1,0 +1,2413 @@
+{
+ "allPlays": [
+  {
+   "result": {
+    "event": "Single",
+    "eventType": "single",
+    "description": "Willy Adames singles on a sharp line drive to center fielder Justin Crawford.",
+    "rbi": 0,
+    "awayScore": 0,
+    "homeScore": 2
+   },
+   "about": {
+    "atBatIndex": 10,
+    "halfInning": "top",
+    "inning": 2,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 1,
+    "strikes": 1,
+    "outs": 1
+   },
+   "matchup": {
+    "batter": {
+     "id": 642715,
+     "fullName": "Willy Adames"
+    },
+    "pitcher": {
+     "id": 641835,
+     "fullName": "Tim Mayza"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "L"
+    },
+    "postOnFirst": {
+     "id": 642715,
+     "fullName": "Willy Adames"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "3f2b960d-bd3f-30e9-a77f-d794b69799f8",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 0,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 94.6,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.5354389973628444,
+       "y0": 50.0021046828701,
+       "z0": 6.282090002549058,
+       "vX0": -2.437056884335578,
+       "vY0": -137.76962712941196,
+       "vZ0": -3.7109326341544846,
+       "aX": 16.65647139564441,
+       "aY": 30.519720348523816,
+       "aZ": -22.955581199677997
+      },
+      "plateTime": 0.3975382181450673,
+      "extension": 6.768355847500001
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "31628708-c83b-35ab-a24f-bdf9480f622d",
+     "details": {
+      "code": "S",
+      "description": "Swinging Strike",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 1,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 95.3,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.4279262441808545,
+       "y0": 50.0019429753741,
+       "z0": 6.294842768205409,
+       "vX0": -5.307669030201034,
+       "vY0": -138.745852926651,
+       "vZ0": -4.261936962677497,
+       "aX": 16.089825572553536,
+       "aY": 27.583400151720188,
+       "aZ": -22.934879842026348
+      },
+      "plateTime": 0.3929938230949541,
+      "extension": 6.801777531969849
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "6fc60db1-48fe-3a50-b02c-dc97f047a54c",
+     "details": {
+      "code": "D",
+      "description": "In play, no out",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 1,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 95.1,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.1271956247082315,
+       "y0": 50.00098438274386,
+       "z0": 6.189007982234292,
+       "vX0": -7.24809272324756,
+       "vY0": -138.25646277661218,
+       "vZ0": -5.812849961339748,
+       "aX": 17.450638867400876,
+       "aY": 28.82560864800967,
+       "aZ": -22.166862186627434
+      },
+      "plateTime": 0.3951193095455072,
+      "extension": 6.907657509403138
+     },
+     "hitData": {
+      "launchSpeed": 101.2,
+      "launchAngle": 18.0,
+      "totalDistance": 286.0,
+      "trajectory": "line_drive",
+      "location": "8",
+      "coordinates": {
+       "coordX": 86.53,
+       "coordY": 66.3
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 642715,
+       "fullName": "Willy Adames"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "CF"
+       },
+       "credit": "f_fielded_ball"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Single",
+    "eventType": "single",
+    "description": "Jung Hoo Lee singles on a ground ball to right fielder Adolis García. Willy Adames to 3rd.",
+    "rbi": 0,
+    "awayScore": 0,
+    "homeScore": 2
+   },
+   "about": {
+    "atBatIndex": 11,
+    "halfInning": "top",
+    "inning": 2,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 1,
+    "strikes": 2,
+    "outs": 1
+   },
+   "matchup": {
+    "batter": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    },
+    "pitcher": {
+     "id": 641835,
+     "fullName": "Tim Mayza"
+    },
+    "batSide": {
+     "code": "L"
+    },
+    "pitchHand": {
+     "code": "L"
+    },
+    "postOnFirst": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    },
+    "postOnThird": {
+     "id": 642715,
+     "fullName": "Willy Adames"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "73977e6d-916b-3eab-a723-a7ee9256a5f6",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 93.6,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.3742142260537753,
+       "y0": 50.00176321010123,
+       "z0": 6.2321730208400545,
+       "vX0": -5.340030247397237,
+       "vY0": -136.0716254885681,
+       "vZ0": -4.596406675871999,
+       "aX": 16.828182240022304,
+       "aY": 33.82157128271818,
+       "aZ": -25.092958085178818
+      },
+      "plateTime": 0.40474553367874755,
+      "extension": 6.854627405980252
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "bff38901-833e-3f4b-b6c4-4d8ca39a9ac9",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 95.5,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.298593832144219,
+       "y0": 50.00000316072482,
+       "z0": 6.141482645974765,
+       "vX0": -8.813593591349884,
+       "vY0": -138.65782101076377,
+       "vZ0": -7.508286501121712,
+       "aX": 18.860825888203657,
+       "aY": 32.814443199430755,
+       "aZ": -25.035650528890958
+      },
+      "plateTime": 0.39595302194596194,
+      "extension": 6.859363972449709
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "b34f8a44-d750-3156-9479-a12fd862d5f4",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 94.9,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.3442911131001478,
+       "y0": 50.005306135392296,
+       "z0": 6.067636835406699,
+       "vX0": -6.385359655603802,
+       "vY0": -137.8392251205324,
+       "vZ0": -8.232541528745902,
+       "aX": 19.432316947485482,
+       "aY": 32.94396016853572,
+       "aZ": -22.21165691015622
+      },
+      "plateTime": 0.39861115534413916,
+      "extension": 7.070946023945064
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "1bbc7392-9996-33ff-bb6d-3e16adf68d66",
+     "details": {
+      "code": "D",
+      "description": "In play, no out",
+      "type": {
+       "code": "SL",
+       "description": "Slider"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 87.3,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.4725842116552155,
+       "y0": 50.00328777396981,
+       "z0": 6.188415716253706,
+       "vX0": -4.667222449024208,
+       "vY0": -127.05248572497277,
+       "vZ0": -4.533558323264741,
+       "aX": 0.4091914337276975,
+       "aY": 28.473039523830575,
+       "aZ": -33.496901600101744
+      },
+      "plateTime": 0.4327791604574771,
+      "extension": 6.9810445871301825
+     },
+     "hitData": {
+      "launchSpeed": 91.6,
+      "launchAngle": -17.0,
+      "totalDistance": 7.0,
+      "trajectory": "ground_ball",
+      "location": "9",
+      "coordinates": {
+       "coordX": 183.3,
+       "coordY": 111.46
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 808982,
+       "fullName": "Jung Hoo Lee"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "RF"
+       },
+       "credit": "f_fielded_ball"
+      }
+     ]
+    },
+    {
+     "details": {
+      "runner": {
+       "id": 642715,
+       "fullName": "Willy Adames"
+      }
+     },
+     "credits": []
+    },
+    {
+     "details": {
+      "runner": {
+       "id": 642715,
+       "fullName": "Willy Adames"
+      }
+     },
+     "credits": []
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Grounded Into DP",
+    "eventType": "grounded_into_double_play",
+    "description": "Adolis García grounds into a double play, third baseman Matt Chapman to second baseman Luis Arraez to first baseman Casey Schmitt. Bryce Harper out at 2nd. Adolis García out at 1st.",
+    "rbi": 0,
+    "awayScore": 0,
+    "homeScore": 2
+   },
+   "about": {
+    "atBatIndex": 27,
+    "halfInning": "bottom",
+    "inning": 3,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 1,
+    "strikes": 0,
+    "outs": 3
+   },
+   "matchup": {
+    "batter": {
+     "id": 666969,
+     "fullName": "Adolis García"
+    },
+    "pitcher": {
+     "id": 605288,
+     "fullName": "Adrian Houser"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "R"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": false,
+     "playId": "09ba64bf-1ae1-485e-8977-033139904481",
+     "details": {
+      "code": "PSO",
+      "description": "Pitcher Step Off"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 1
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "4bb72b6e-5e22-37e1-9c15-fedf7d818c77",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 0,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 94.6,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.4525728863073528,
+       "y0": 50.00030699239916,
+       "z0": 5.554641067511767,
+       "vX0": 3.4770095466337687,
+       "vY0": -137.74507277580318,
+       "vZ0": -3.375851789738329,
+       "aX": -21.298455754587895,
+       "aY": 32.493969896246604,
+       "aZ": -23.672784033651727
+      },
+      "plateTime": 0.3986457647779158,
+      "extension": 6.8669254430714854
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "1023a2cc-79f3-33e7-b858-f66d32c31e3a",
+     "details": {
+      "code": "X",
+      "description": "In play, out(s)",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 0,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 95.1,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.3178196531554551,
+       "y0": 50.00526080738946,
+       "z0": 5.530172663995369,
+       "vX0": 5.6274325968733185,
+       "vY0": -138.26972863323599,
+       "vZ0": -5.086147541134707,
+       "aX": -21.932716302997658,
+       "aY": 33.31722193496044,
+       "aZ": -22.887464538024368
+      },
+      "plateTime": 0.39744028628310124,
+      "extension": 6.9386763431850245
+     },
+     "hitData": {
+      "launchSpeed": 107.4,
+      "launchAngle": -24.0,
+      "totalDistance": 6.0,
+      "trajectory": "ground_ball",
+      "location": "5",
+      "coordinates": {
+       "coordX": 104.7,
+       "coordY": 163.69
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 547180,
+       "fullName": "Bryce Harper"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "3B"
+       },
+       "credit": "f_assist"
+      },
+      {
+       "position": {
+        "abbreviation": "2B"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    },
+    {
+     "details": {
+      "runner": {
+       "id": 666969,
+       "fullName": "Adolis García"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "2B"
+       },
+       "credit": "f_assist"
+      },
+      {
+       "position": {
+        "abbreviation": "1B"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Pop Out",
+    "eventType": "field_out",
+    "description": "Jung Hoo Lee pops out to shortstop Trea Turner.",
+    "rbi": 0,
+    "awayScore": 0,
+    "homeScore": 2
+   },
+   "about": {
+    "atBatIndex": 28,
+    "halfInning": "top",
+    "inning": 4,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 2,
+    "strikes": 0,
+    "outs": 1
+   },
+   "matchup": {
+    "batter": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    },
+    "pitcher": {
+     "id": 676510,
+     "fullName": "Nolan Hoffman"
+    },
+    "batSide": {
+     "code": "L"
+    },
+    "pitchHand": {
+     "code": "R"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "67cec47a-3eab-3989-bfac-92cc737aee4d",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 0,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 92.9,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.1697787430332265,
+       "y0": 50.00510612066486,
+       "z0": 4.002587682805798,
+       "vX0": 6.159684038621393,
+       "vY0": -135.1627945091538,
+       "vZ0": 1.719991548628773,
+       "aX": -20.02885931348057,
+       "aY": 29.677485913616387,
+       "aZ": -24.84694756723261
+      },
+      "plateTime": 0.405355773241026,
+      "extension": 6.414454354744094
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "709e58fa-a3e8-3039-90c7-4966fbd6261b",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 2,
+      "strikes": 0,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 93.1,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.253323048577692,
+       "y0": 50.00460873671195,
+       "z0": 4.006479922103442,
+       "vX0": 6.830926006158367,
+       "vY0": -135.39119538223443,
+       "vZ0": 1.1110572174823972,
+       "aX": -20.67820257432765,
+       "aY": 30.90007957852051,
+       "aZ": -26.626135678135647
+      },
+      "plateTime": 0.4053134952377677,
+      "extension": 6.414641761559625
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "6fbd968f-a935-3e6c-a394-9d2b36306cc2",
+     "details": {
+      "code": "X",
+      "description": "In play, out(s)",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 2,
+      "strikes": 0,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 92.8,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.160063421424557,
+       "y0": 50.001523978419634,
+       "z0": 4.04991519686892,
+       "vX0": 9.695135872393127,
+       "vY0": -134.85141591182773,
+       "vZ0": 1.3919236326564226,
+       "aX": -20.248493747407885,
+       "aY": 29.008780502686964,
+       "aZ": -23.899580154134906
+      },
+      "plateTime": 0.40599230428648214,
+      "extension": 6.574782167407661
+     },
+     "hitData": {
+      "launchSpeed": 80.8,
+      "launchAngle": 66.0,
+      "totalDistance": 138.0,
+      "trajectory": "popup",
+      "location": "6",
+      "coordinates": {
+       "coordX": 106.22,
+       "coordY": 151.52
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 808982,
+       "fullName": "Jung Hoo Lee"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "SS"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Groundout",
+    "eventType": "field_out",
+    "description": "Bryson Stott grounds out, second baseman Luis Arraez to first baseman Casey Schmitt.",
+    "rbi": 0,
+    "awayScore": 2,
+    "homeScore": 4
+   },
+   "about": {
+    "atBatIndex": 46,
+    "halfInning": "bottom",
+    "inning": 5,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 0,
+    "strikes": 1,
+    "outs": 3
+   },
+   "matchup": {
+    "batter": {
+     "id": 681082,
+     "fullName": "Bryson Stott"
+    },
+    "pitcher": {
+     "id": 621366,
+     "fullName": "Ryan Borucki"
+    },
+    "batSide": {
+     "code": "L"
+    },
+    "pitchHand": {
+     "code": "L"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "bbf7ae53-10dc-3ff0-8996-1ccc1a0cc593",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 94.9,
+      "strikeZoneTop": 3.225,
+      "strikeZoneBottom": 1.628,
+      "coordinates": {
+       "x0": 1.0740424432506954,
+       "y0": 50.00550907786447,
+       "z0": 5.733142809610697,
+       "vX0": -5.199797039447884,
+       "vY0": -138.01087768547558,
+       "vZ0": -3.199313581026698,
+       "aX": 21.67240841592664,
+       "aY": 33.087263109364876,
+       "aZ": -23.538651089225286
+      },
+      "plateTime": 0.39813408641852943,
+      "extension": 6.495958931088779
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "52af9e24-5f4d-3907-b36b-cf127e0fa92f",
+     "details": {
+      "code": "X",
+      "description": "In play, out(s)",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 95.8,
+      "strikeZoneTop": 3.225,
+      "strikeZoneBottom": 1.628,
+      "coordinates": {
+       "x0": 1.1552300048806585,
+       "y0": 50.00373923567558,
+       "z0": 5.714175993861808,
+       "vX0": -5.54644895962206,
+       "vY0": -139.2990443606218,
+       "vZ0": -4.116064211048622,
+       "aX": 21.061189735116432,
+       "aY": 32.97818874876123,
+       "aZ": -23.18462426643432
+      },
+      "plateTime": 0.39408152911048155,
+      "extension": 6.7137150454941255
+     },
+     "hitData": {
+      "launchSpeed": 74.4,
+      "launchAngle": -14.0,
+      "totalDistance": 11.0,
+      "trajectory": "ground_ball",
+      "location": "4",
+      "coordinates": {
+       "coordX": 148.81,
+       "coordY": 152.03
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 681082,
+       "fullName": "Bryson Stott"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "2B"
+       },
+       "credit": "f_assist"
+      },
+      {
+       "position": {
+        "abbreviation": "1B"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Walk",
+    "eventType": "walk",
+    "description": "Jung Hoo Lee walks.",
+    "rbi": 0,
+    "awayScore": 2,
+    "homeScore": 4
+   },
+   "about": {
+    "atBatIndex": 47,
+    "halfInning": "top",
+    "inning": 6,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 4,
+    "strikes": 1,
+    "outs": 0
+   },
+   "matchup": {
+    "batter": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    },
+    "pitcher": {
+     "id": 680742,
+     "fullName": "Jonathan Bowlan"
+    },
+    "batSide": {
+     "code": "L"
+    },
+    "pitchHand": {
+     "code": "R"
+    },
+    "postOnFirst": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "24a4b84f-7306-3638-8f15-6f93e306c425",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 0,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 95.1,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.5675492780358153,
+       "y0": 50.006379117884954,
+       "z0": 6.417087908921216,
+       "vX0": 6.546588977943612,
+       "vY0": -138.26967381554414,
+       "vZ0": -4.962990557902865,
+       "aX": -13.099317185243345,
+       "aY": 32.79990232726616,
+       "aZ": -9.366710153574994
+      },
+      "plateTime": 0.39717309851023197,
+      "extension": 6.225557828061994
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "f8c7d4a6-208c-390d-9f2b-c5dd4affa794",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 2,
+      "strikes": 0,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 95.8,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.55605914336695,
+       "y0": 50.00555291758291,
+       "z0": 6.330937353625743,
+       "vX0": 7.559910338428093,
+       "vY0": -139.20598809294333,
+       "vZ0": -4.750783665254622,
+       "aX": -15.917807707925727,
+       "aY": 33.18675085420051,
+       "aZ": -9.950574209482085
+      },
+      "plateTime": 0.3944712006583653,
+      "extension": 6.498055574117119
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "f1eca08a-7b69-3cf6-8ffd-118775e27b17",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 2,
+      "strikes": 1,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 95.3,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.3778301930127443,
+       "y0": 50.00392995789827,
+       "z0": 6.275055859955123,
+       "vX0": 9.922110270005426,
+       "vY0": -138.30004299802198,
+       "vZ0": -6.0954438099315915,
+       "aX": -14.376661334132713,
+       "aY": 32.46569718507467,
+       "aZ": -7.443703356993774
+      },
+      "plateTime": 0.3968944271178385,
+      "extension": 6.625835949075948
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "c6c72544-c03f-3b4d-876e-a427bbb750dd",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "SL",
+       "description": "Slider"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 3,
+      "strikes": 1,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 84.6,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.7371988150925946,
+       "y0": 50.00397644765757,
+       "z0": 6.373141978971252,
+       "vX0": 3.3341971347064816,
+       "vY0": -123.27663288276557,
+       "vZ0": -0.07439995234564889,
+       "aX": 2.173285917327472,
+       "aY": 23.23124127174386,
+       "aZ": -32.4987026232115
+      },
+      "plateTime": 0.44338045403890014,
+      "extension": 6.313609520546859
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "4f510ffe-1f2e-34a8-bb93-c09a5a52c448",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 4,
+      "strikes": 1,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 94.6,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.4501003920445172,
+       "y0": 50.00034229520429,
+       "z0": 6.295095975796665,
+       "vX0": 8.61118680294335,
+       "vY0": -137.61225750329695,
+       "vZ0": -3.207050497890181,
+       "aX": -12.929336423646498,
+       "aY": 27.42197782369858,
+       "aZ": -12.215593930657874
+      },
+      "plateTime": 0.3963733613255842,
+      "extension": 6.5381071803672315
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 808982,
+       "fullName": "Jung Hoo Lee"
+      }
+     },
+     "credits": []
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Groundout",
+    "eventType": "field_out",
+    "description": "Willy Adames grounds out, shortstop Trea Turner to first baseman Felix Reyes.",
+    "rbi": 0,
+    "awayScore": 4,
+    "homeScore": 4
+   },
+   "about": {
+    "atBatIndex": 58,
+    "halfInning": "top",
+    "inning": 7,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 0,
+    "strikes": 0,
+    "outs": 2
+   },
+   "matchup": {
+    "batter": {
+     "id": 642715,
+     "fullName": "Willy Adames"
+    },
+    "pitcher": {
+     "id": 670950,
+     "fullName": "Trevor Richards"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "R"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "55138945-6fc0-3b08-a471-e6d7940b0683",
+     "details": {
+      "code": "X",
+      "description": "In play, out(s)",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 90.7,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -1.861368230739388,
+       "y0": 50.00128189760416,
+       "z0": 6.230102508063111,
+       "vX0": 8.348039461750195,
+       "vY0": -131.52955143872578,
+       "vZ0": -8.336136238781444,
+       "aX": -11.111933720732566,
+       "aY": 30.030254838227844,
+       "aZ": -8.790155152114997
+      },
+      "plateTime": 0.4177363882621279,
+      "extension": 6.5774585963007635
+     },
+     "hitData": {
+      "launchSpeed": 96.2,
+      "launchAngle": 1.0,
+      "totalDistance": 55.0,
+      "trajectory": "ground_ball",
+      "location": "6",
+      "coordinates": {
+       "coordX": 111.29,
+       "coordY": 145.43
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 642715,
+       "fullName": "Willy Adames"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "SS"
+       },
+       "credit": "f_assist"
+      },
+      {
+       "position": {
+        "abbreviation": "1B"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Lineout",
+    "eventType": "field_out",
+    "description": "Jung Hoo Lee lines out to right fielder Adolis García.",
+    "rbi": 0,
+    "awayScore": 4,
+    "homeScore": 4
+   },
+   "about": {
+    "atBatIndex": 59,
+    "halfInning": "top",
+    "inning": 7,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 1,
+    "strikes": 2,
+    "outs": 3
+   },
+   "matchup": {
+    "batter": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    },
+    "pitcher": {
+     "id": 670950,
+     "fullName": "Trevor Richards"
+    },
+    "batSide": {
+     "code": "L"
+    },
+    "pitchHand": {
+     "code": "R"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "ec4b4de4-a2c5-3ee8-a220-bab1e3c7d02b",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 91.5,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -1.9764591072296867,
+       "y0": 50.00657161030112,
+       "z0": 6.313643748557582,
+       "vX0": 6.911082137786025,
+       "vY0": -132.9173180054914,
+       "vZ0": -6.363079224504855,
+       "aX": -11.090237741968107,
+       "aY": 30.527269431165973,
+       "aZ": -9.24910528319894
+      },
+      "plateTime": 0.4132982991803633,
+      "extension": 6.639116648442113
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "370e4821-2b3f-3335-9097-2218e425a2a7",
+     "details": {
+      "code": "F",
+      "description": "Foul",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 91.3,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.0005281036149745,
+       "y0": 50.00226781816678,
+       "z0": 6.235733083385269,
+       "vX0": 4.971001649640622,
+       "vY0": -132.58817295332017,
+       "vZ0": -8.61533784744126,
+       "aX": -10.56900701693472,
+       "aY": 30.144103332397243,
+       "aZ": -9.583310401027292
+      },
+      "plateTime": 0.4141848686497207,
+      "extension": 6.273891423961026
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "527fe2a5-30c6-385b-82d6-fca06ae6b7a2",
+     "details": {
+      "code": "F",
+      "description": "Foul",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 93.0,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -1.779555040191486,
+       "y0": 50.00204416657453,
+       "z0": 6.236730091811993,
+       "vX0": 8.54786538953014,
+       "vY0": -134.9951289867413,
+       "vZ0": -7.853719617203013,
+       "aX": -12.211217868916332,
+       "aY": 30.598785071170337,
+       "aZ": -8.326969888780585
+      },
+      "plateTime": 0.4064211939363287,
+      "extension": 6.406987289025263
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "84277c31-a059-378f-97f8-deb43ba2d2ec",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "CH",
+       "description": "Changeup"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 80.4,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.2789212994149093,
+       "y0": 50.00363735439981,
+       "z0": 6.158368128060668,
+       "vX0": 7.693389773720411,
+       "vY0": -116.74980224705344,
+       "vZ0": -7.1199706051604394,
+       "aX": -13.541428396720379,
+       "aY": 22.12671972835795,
+       "aZ": -31.94543755662171
+      },
+      "plateTime": 0.46926132274625987,
+      "extension": 6.349697322112289
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "052179ba-7c5d-3f86-ae4e-fdeef6d7ee84",
+     "details": {
+      "code": "F",
+      "description": "Foul",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 91.6,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.001979854776343,
+       "y0": 50.00456639770237,
+       "z0": 6.228667343876933,
+       "vX0": 4.868793499878736,
+       "vY0": -133.12522890036823,
+       "vZ0": -6.847002766980438,
+       "aX": -12.831206421411972,
+       "aY": 30.376594690606773,
+       "aZ": -12.204805315391038
+      },
+      "plateTime": 0.41248804267626005,
+      "extension": 6.656857191498758
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "c68b3973-9530-381c-ae48-68b2f6ef1047",
+     "details": {
+      "code": "X",
+      "description": "In play, out(s)",
+      "type": {
+       "code": "CH",
+       "description": "Changeup"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 80.2,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": -2.224169406377569,
+       "y0": 50.001310328748815,
+       "z0": 6.257323843110081,
+       "vX0": 7.664962919577313,
+       "vY0": -116.51367281200031,
+       "vZ0": -4.197094228094446,
+       "aX": -13.336149472393956,
+       "aY": 21.055953409297405,
+       "aZ": -33.01923143599574
+      },
+      "plateTime": 0.4693666096860274,
+      "extension": 6.318159281688238
+     },
+     "hitData": {
+      "launchSpeed": 85.5,
+      "launchAngle": 18.0,
+      "totalDistance": 278.0,
+      "trajectory": "line_drive",
+      "location": "9",
+      "coordinates": {
+       "coordX": 176.98,
+       "coordY": 99.95
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 808982,
+       "fullName": "Jung Hoo Lee"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "RF"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Strikeout",
+    "eventType": "strikeout",
+    "description": "Willy Adames strikes out swinging.",
+    "rbi": 0,
+    "awayScore": 4,
+    "homeScore": 4
+   },
+   "about": {
+    "atBatIndex": 75,
+    "halfInning": "top",
+    "inning": 9,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 1,
+    "strikes": 3,
+    "outs": 2
+   },
+   "matchup": {
+    "batter": {
+     "id": 642715,
+     "fullName": "Willy Adames"
+    },
+    "pitcher": {
+     "id": 621237,
+     "fullName": "José Alvarado"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "L"
+    },
+    "postOnFirst": {
+     "id": 646240,
+     "fullName": "Rafael Devers"
+    },
+    "postOnThird": {
+     "id": 669477,
+     "fullName": "Casey Schmitt"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "30e2fc3d-0c5f-3d1c-8d0c-ea62f41fb7e0",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 0,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 97.7,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.4235378844199316,
+       "y0": 50.00151007326372,
+       "z0": 6.255988632353952,
+       "vX0": -6.79905566276296,
+       "vY0": -141.78223608174542,
+       "vZ0": -10.410438630578975,
+       "aX": 19.07537529884944,
+       "aY": 32.82325022280302,
+       "aZ": -16.47850566537277
+      },
+      "plateTime": 0.38651969720781043,
+      "extension": 6.873514788836721
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "4f5e2434-a9ed-3ff6-93b7-ea436a8aaadd",
+     "details": {
+      "code": "S",
+      "description": "Swinging Strike",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 1,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 99.7,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.4028454236259713,
+       "y0": 50.004408257701144,
+       "z0": 6.357868309466891,
+       "vX0": -6.2945445446484,
+       "vY0": -144.87181218918104,
+       "vZ0": -5.8657931622488775,
+       "aX": 18.50539698010251,
+       "aY": 35.95911081944872,
+       "aZ": -15.833909197225092
+      },
+      "plateTime": 0.37905333531930596,
+      "extension": 6.992675291035305
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "d95aa596-3651-3a1f-81c7-69df2fcf70f1",
+     "details": {
+      "code": "W",
+      "description": "Swinging Strike (Blocked)",
+      "type": {
+       "code": "FC",
+       "description": "Cutter"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 92.8,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.3318039964441934,
+       "y0": 50.004890152051665,
+       "z0": 6.290808188560322,
+       "vX0": -5.117766394595809,
+       "vY0": -134.72002680064506,
+       "vZ0": -10.482609261093275,
+       "aX": -2.0101749267049307,
+       "aY": 28.548627310580244,
+       "aZ": -24.281100960112887
+      },
+      "plateTime": 0.4061550512068277,
+      "extension": 6.7319195698170535
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Batter Timeout.",
+      "eventType": "batter_timeout"
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 1
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "19b7337d-79ae-3c3d-bc05-bad89f9c25f8",
+     "details": {
+      "code": "S",
+      "description": "Swinging Strike",
+      "type": {
+       "code": "FC",
+       "description": "Cutter"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 3,
+      "outs": 1
+     },
+     "pitchData": {
+      "startSpeed": 93.8,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.2604696870838494,
+       "y0": 50.00037573509873,
+       "z0": 6.409754660120776,
+       "vX0": -4.905063094878487,
+       "vY0": -136.37464563721917,
+       "vZ0": -8.969665435026757,
+       "aX": 0.13957993158313386,
+       "aY": 30.630903323417964,
+       "aZ": -23.062145998597774
+      },
+      "plateTime": 0.40197088639749534,
+      "extension": 6.967095536749743
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 642715,
+       "fullName": "Willy Adames"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "C"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Single",
+    "eventType": "single",
+    "description": "Jung Hoo Lee singles on a ground ball to center fielder Justin Crawford. Casey Schmitt scores. Rafael Devers to 2nd.",
+    "rbi": 1,
+    "awayScore": 5,
+    "homeScore": 4
+   },
+   "about": {
+    "atBatIndex": 76,
+    "halfInning": "top",
+    "inning": 9,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 0,
+    "strikes": 0,
+    "outs": 2
+   },
+   "matchup": {
+    "batter": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    },
+    "pitcher": {
+     "id": 621237,
+     "fullName": "José Alvarado"
+    },
+    "batSide": {
+     "code": "L"
+    },
+    "pitchHand": {
+     "code": "L"
+    },
+    "postOnFirst": {
+     "id": 808982,
+     "fullName": "Jung Hoo Lee"
+    },
+    "postOnSecond": {
+     "id": 646240,
+     "fullName": "Rafael Devers"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "a44a0d16-f36a-3cd4-b50d-e85a690602d3",
+     "details": {
+      "code": "E",
+      "description": "In play, run(s)",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 99.9,
+      "strikeZoneTop": 3.224,
+      "strikeZoneBottom": 1.627,
+      "coordinates": {
+       "x0": 1.4901984631949658,
+       "y0": 50.00435620374794,
+       "z0": 6.373662801333109,
+       "vX0": -4.882769568156383,
+       "vY0": -145.41896897166555,
+       "vZ0": -5.814899409406575,
+       "aX": 14.641708165225834,
+       "aY": 32.25021873530497,
+       "aZ": -16.497119115156572
+      },
+      "plateTime": 0.37581456394178847,
+      "extension": 7.107983598537258
+     },
+     "hitData": {
+      "launchSpeed": 83.5,
+      "launchAngle": 10.0,
+      "totalDistance": 132.0,
+      "trajectory": "ground_ball",
+      "location": "8",
+      "coordinates": {
+       "coordX": 124.5,
+       "coordY": 102.22
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 808982,
+       "fullName": "Jung Hoo Lee"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "CF"
+       },
+       "credit": "f_fielded_ball"
+      }
+     ]
+    },
+    {
+     "details": {
+      "runner": {
+       "id": 669477,
+       "fullName": "Casey Schmitt"
+      }
+     },
+     "credits": []
+    },
+    {
+     "details": {
+      "runner": {
+       "id": 646240,
+       "fullName": "Rafael Devers"
+      }
+     },
+     "credits": []
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Flyout",
+    "eventType": "field_out",
+    "description": "Adolis García flies out sharply to left fielder Heliot Ramos.",
+    "rbi": 0,
+    "awayScore": 5,
+    "homeScore": 5
+   },
+   "about": {
+    "atBatIndex": 84,
+    "halfInning": "bottom",
+    "inning": 9,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 0,
+    "strikes": 2,
+    "outs": 3
+   },
+   "matchup": {
+    "batter": {
+     "id": 666969,
+     "fullName": "Adolis García"
+    },
+    "pitcher": {
+     "id": 676775,
+     "fullName": "Keaton Winn"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "R"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "f92c4010-b6ca-3389-a54e-f5642f5a9f8c",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 94.9,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.1147288048432198,
+       "y0": 50.006194608292205,
+       "z0": 6.143881041445372,
+       "vX0": 5.312457390062855,
+       "vY0": -138.13451496658385,
+       "vZ0": -3.8795069059944103,
+       "aX": -16.139755438193134,
+       "aY": 28.00366232694409,
+       "aZ": -21.42631086382338
+      },
+      "plateTime": 0.3950830376771277,
+      "extension": 6.2232597817158
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Batter Timeout.",
+      "eventType": "batter_timeout"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 2
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "6a3d2a0a-a50b-363f-8f82-16ac098515bc",
+     "details": {
+      "code": "F",
+      "description": "Foul",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 94.6,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.105413363876518,
+       "y0": 50.00234201964928,
+       "z0": 6.134660961728575,
+       "vX0": 5.677517776985371,
+       "vY0": -137.7364039897458,
+       "vZ0": -4.731640865246069,
+       "aX": -18.070994537942617,
+       "aY": 28.43111969756981,
+       "aZ": -21.722626437189067
+      },
+      "plateTime": 0.3965278102706913,
+      "extension": 6.258999136499523
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "24300060-d5d4-3d0f-98a1-5786ca015c18",
+     "details": {
+      "code": "X",
+      "description": "In play, out(s)",
+      "type": {
+       "code": "FS",
+       "description": "Splitter"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 88.3,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.190877320661798,
+       "y0": 50.00640179882583,
+       "z0": 6.061682801077238,
+       "vX0": 5.321843382857678,
+       "vY0": -128.52976762598703,
+       "vZ0": -3.596441386933819,
+       "aX": -17.920545192552435,
+       "aY": 26.50491764780768,
+       "aZ": -29.216149249611775
+      },
+      "plateTime": 0.42604845527970436,
+      "extension": 6.2522958610240975
+     },
+     "hitData": {
+      "launchSpeed": 100.3,
+      "launchAngle": 34.0,
+      "totalDistance": 376.0,
+      "trajectory": "fly_ball",
+      "location": "7",
+      "coordinates": {
+       "coordX": 80.72,
+       "coordY": 54.25
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 666969,
+       "fullName": "Adolis García"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "LF"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Single",
+    "eventType": "single",
+    "description": "Heliot Ramos singles on a ground ball to center fielder Justin Crawford, deflected by second baseman Bryson Stott. Drew Gilbert to 3rd.",
+    "rbi": 0,
+    "awayScore": 5,
+    "homeScore": 5
+   },
+   "about": {
+    "atBatIndex": 85,
+    "halfInning": "top",
+    "inning": 10,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 1,
+    "strikes": 2,
+    "outs": 0
+   },
+   "matchup": {
+    "batter": {
+     "id": 671218,
+     "fullName": "Heliot Ramos"
+    },
+    "pitcher": {
+     "id": 663767,
+     "fullName": "Chase Shugart"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "R"
+    },
+    "postOnFirst": {
+     "id": 671218,
+     "fullName": "Heliot Ramos"
+    },
+    "postOnThird": {
+     "id": 687551,
+     "fullName": "Drew Gilbert"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Dylan Moore remains in the game as the first baseman.",
+      "eventType": "defensive_switch"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Brandon Marsh remains in the game as the left fielder.",
+      "eventType": "defensive_switch"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Pitching Change: Chase Shugart replaces José Alvarado.",
+      "eventType": "pitching_substitution"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Drew Gilbert starts inning at 2nd base.",
+      "eventType": "runner_placed"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "eeb030c3-6403-3251-9134-1f12b56ac353",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 96.3,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.181594824601736,
+       "y0": 50.002521754201496,
+       "z0": 5.608789328373332,
+       "vX0": 9.159977182659429,
+       "vY0": -139.80217670134527,
+       "vZ0": -7.7676875992157335,
+       "aX": -13.132252473990798,
+       "aY": 32.47177220653735,
+       "aZ": -12.378241363476421
+      },
+      "plateTime": 0.3922807355958806,
+      "extension": 6.2205648666014435
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "2ed6756c-3da7-3b89-83ac-593b3428fed2",
+     "details": {
+      "code": "F",
+      "description": "Foul",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 95.5,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.5448544857414612,
+       "y0": 50.00017176889761,
+       "z0": 5.6145298652187305,
+       "vX0": 8.258919047985874,
+       "vY0": -138.93774973622337,
+       "vZ0": -2.0344106321023463,
+       "aX": -20.696855051913868,
+       "aY": 30.331353728266368,
+       "aZ": -20.278196568565313
+      },
+      "plateTime": 0.39380817434875093,
+      "extension": 6.14213597652024
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "088edf77-96e4-3984-ba9e-52cca60ada6f",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "FC",
+       "description": "Cutter"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 92.1,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.5187834495339785,
+       "y0": 50.0047501034176,
+       "z0": 5.801960638948085,
+       "vX0": 5.908693889819024,
+       "vY0": -134.06371722038426,
+       "vZ0": 2.686704332152382,
+       "aX": 2.2806025886508228,
+       "aY": 26.965537062972118,
+       "aZ": -23.556707485993428
+      },
+      "plateTime": 0.40739526667040016,
+      "extension": 6.172434117827766
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "e84e629e-9b42-3d1a-aa43-9939b1eb101e",
+     "details": {
+      "code": "D",
+      "description": "In play, no out",
+      "type": {
+       "code": "ST",
+       "description": "Sweeper"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 82.1,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.7028801970602454,
+       "y0": 50.000279733775926,
+       "z0": 5.481159958955353,
+       "vX0": 5.551670361196693,
+       "vY0": -119.33775360181795,
+       "vZ0": 0.5593587273555554,
+       "aX": 10.716371660975126,
+       "aY": 26.172740947056692,
+       "aZ": -32.71366400398939
+      },
+      "plateTime": 0.46162823226231486,
+      "extension": 6.260691038365596
+     },
+     "hitData": {
+      "launchSpeed": 101.2,
+      "launchAngle": 5.0,
+      "totalDistance": 110.0,
+      "trajectory": "ground_ball",
+      "location": "4",
+      "coordinates": {
+       "coordX": 134.11,
+       "coordY": 97.26
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 671218,
+       "fullName": "Heliot Ramos"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "2B"
+       },
+       "credit": "f_deflection"
+      },
+      {
+       "position": {
+        "abbreviation": "CF"
+       },
+       "credit": "f_fielded_ball"
+      }
+     ]
+    },
+    {
+     "details": {
+      "runner": {
+       "id": 687551,
+       "fullName": "Drew Gilbert"
+      }
+     },
+     "credits": []
+    }
+   ]
+  }
+ ]
+}
