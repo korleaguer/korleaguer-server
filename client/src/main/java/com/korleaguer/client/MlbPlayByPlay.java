@@ -71,9 +71,12 @@ public record MlbPlayByPlay(List<Play> allPlays) {
      * @param type 구종(code: FF·SL·CU …, description: "Four-Seam Fastball")
      * @param isInPlay 친 공이 인플레이가 됐는지
      * @param isStrike 스트라이크로 센 공인지(헛스윙·파울 포함)
+     * @param eventType 공이 아닌 동작의 종류(runner_placed 연장 이닝을 2루 주자와 함께 시작, pitching_substitution 투수 교체 …).
+     *                  공에는 없다
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Details(String code, String description, PitchType type, Boolean isInPlay, Boolean isStrike) {
+    public record Details(String code, String description, PitchType type, Boolean isInPlay, Boolean isStrike,
+                          String eventType) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

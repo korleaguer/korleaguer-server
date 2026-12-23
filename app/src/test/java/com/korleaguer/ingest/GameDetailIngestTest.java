@@ -192,8 +192,9 @@ class GameDetailIngestTest {
         assertThat(tracks(KIM, 7012)).isEmpty();
         assertThat(trackRows.findByPlayerIdAndGamePk(KIM, BROKEN_GAME)).isEmpty();
         assertThat(trackRows.count()).isEqualTo(10);
-        // 저장된 상세 JSON의 타석에는 공 기록을 넣지 않는다(상세 한 줄은 길이 한도가 있다)
-        assertThat(detail(LEE, 7012).plays()).allMatch(p -> p.track() == null);
+        // 저장된 상세 JSON의 타석에는 공 기록을 넣지 않고 빈 자리도 쓰지 않는다(상세 한 줄은 길이 한도가 있다)
+        assertThat(saved(LEE, 7012).getPayload()).doesNotContain("track");
+        assertThat(detail(LEE, 7012).plays()).hasSize(4).allMatch(p -> p.track() == null);
 
         // given
         // MLB가 거절하면(403/429) 그 실행을 멈춘다

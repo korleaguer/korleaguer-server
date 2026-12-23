@@ -1,5 +1,6 @@
 package com.korleaguer.ingest;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.korleaguer.client.MlbApiException;
 import com.korleaguer.client.MlbBlockedException;
 import com.korleaguer.client.MlbClient;
@@ -73,6 +74,11 @@ public class GameDetailIngest {
     private final PlayerGameTrackRepository tracks;
     private final HighlightTitleIngest highlightTitles;
     private final JsonMapper json;
+    /**
+     * 상세를 저장할 때 쓰는 JSON 쓰기. 타석의 공 기록(track)은 공 기록 표에 따로 두므로 상세 JSON에는 그 자리도 쓰지 않는다.
+     * 빈 자리("track":null)만으로도 타석마다 13자라, 타자를 많이 상대한 투수 경기에서 상세 한 줄의 길이 한도를 앞당긴다
+     */
+    private final JsonMapper detailJson;
     private final Clock clock;
 
     public GameDetailIngest(MlbClient client, AppearanceRepository appearances, MinorGameLogRepository minorGames,
@@ -85,6 +91,7 @@ public class GameDetailIngest {
         this.tracks = tracks;
         this.highlightTitles = highlightTitles;
         this.json = json;
+        this.detailJson = json.rebuild().addMixIn(GameDetail.GamePlay.class, StoredPlay.class).build();
         this.clock = clock;
     }
 
@@ -212,15 +219,17 @@ public class GameDetailIngest {
             Role role = player.role();
             GameDetail detail = new GameDetail(player.getId(), gamePk, role.name(), true, major,
                     GameDetails.plays(pbp, player.getMlbId(), role), GameDetails.highlights(content, player.getMlbId()));
+            // 공 기록을 상세보다 먼저 둔다. 굳은 상세는 다시 받지 않아서, 상세만 저장되고 공 기록 저장이 실패하면 그 경기는
+            // 공 기록 없이 남는다. 이 순서면 공 기록 저장이 실패할 때 상세도 저장되지 않아 다음 수집이 다시 받는다
+            storeTracks(player, gamePk, pbp, now);
             if (save(detail, player, complete, now)) {
-                storeTracks(player, gamePk, pbp, now);
                 saved++;
             }
         }
         return saved;
     }
 
-    // 상세를 저장한 타석별 기록에서 공 기록도 만들어 둔다(진행 중 경기는 상세처럼 받을 때마다 덮어쓴다)
+    // 상세를 만드는 그 타석별 기록에서 공 기록도 만들어 둔다(진행 중 경기는 상세처럼 받을 때마다 덮어쓴다)
     private void storeTracks(Player player, long gamePk, MlbPlayByPlay pbp, Instant now) {
         PlayerGameTrack row = tracks.findByPlayerIdAndGamePk(player.getId(), gamePk)
                 .orElseGet(() -> new PlayerGameTrack(player.getId(), gamePk));
@@ -249,7 +258,7 @@ public class GameDetailIngest {
 
     // '없음'처럼 짧은 상세를 그대로 저장한다
     private void store(GameDetail detail, boolean complete, Instant now) {
-        store(detail.playerId(), detail.gamePk(), json.writeValueAsString(detail), complete, now);
+        store(detail.playerId(), detail.gamePk(), detailJson.writeValueAsString(detail), complete, now);
     }
 
     private void store(long playerId, long gamePk, String payload, boolean complete, Instant now) {
@@ -265,7 +274,7 @@ public class GameDetailIngest {
         while (true) {
             GameDetail candidate = new GameDetail(detail.playerId(), detail.gamePk(), detail.role(),
                     detail.available(), detail.clips(), detail.plays(), List.copyOf(highlights));
-            String payload = json.writeValueAsString(candidate);
+            String payload = detailJson.writeValueAsString(candidate);
             if (payload.length() <= PlayerGameDetail.MAX_PAYLOAD_LENGTH) {
                 return new Fitted(candidate, payload);
             }
@@ -282,5 +291,10 @@ public class GameDetailIngest {
 
     /** 상세를 받을 끝난 경기 하나와 그 경기의 우리 선수들 */
     private record Pending(long gamePk, boolean major, Instant start, List<Player> players) {
+    }
+
+    /** 저장하는 상세 JSON에서 타석의 공 기록 자리를 빼는 표시(응답에는 그대로 나간다) */
+    @JsonIgnoreProperties("track")
+    private interface StoredPlay {
     }
 }

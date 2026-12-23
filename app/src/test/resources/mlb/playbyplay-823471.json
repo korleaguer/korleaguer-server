@@ -464,8 +464,15 @@
    "playEvents": [
     {
      "isPitch": false,
+     "playId": "09ba64bf-1ae1-485e-8977-033139904481",
      "details": {
+      "code": "PSO",
       "description": "Pitcher Step Off"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 1
      }
     },
     {
@@ -1727,7 +1734,13 @@
     {
      "isPitch": false,
      "details": {
-      "description": "Batter Timeout."
+      "description": "Batter Timeout.",
+      "eventType": "batter_timeout"
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 1
      }
     },
     {
@@ -1912,6 +1925,484 @@
       "runner": {
        "id": 646240,
        "fullName": "Rafael Devers"
+      }
+     },
+     "credits": []
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Flyout",
+    "eventType": "field_out",
+    "description": "Adolis García flies out sharply to left fielder Heliot Ramos.",
+    "rbi": 0,
+    "awayScore": 5,
+    "homeScore": 5
+   },
+   "about": {
+    "atBatIndex": 84,
+    "halfInning": "bottom",
+    "inning": 9,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 0,
+    "strikes": 2,
+    "outs": 3
+   },
+   "matchup": {
+    "batter": {
+     "id": 666969,
+     "fullName": "Adolis García"
+    },
+    "pitcher": {
+     "id": 676775,
+     "fullName": "Keaton Winn"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "R"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": true,
+     "playId": "f92c4010-b6ca-3389-a54e-f5642f5a9f8c",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 94.9,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.1147288048432198,
+       "y0": 50.006194608292205,
+       "z0": 6.143881041445372,
+       "vX0": 5.312457390062855,
+       "vY0": -138.13451496658385,
+       "vZ0": -3.8795069059944103,
+       "aX": -16.139755438193134,
+       "aY": 28.00366232694409,
+       "aZ": -21.42631086382338
+      },
+      "plateTime": 0.3950830376771277,
+      "extension": 6.2232597817158
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Batter Timeout.",
+      "eventType": "batter_timeout"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 2
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "6a3d2a0a-a50b-363f-8f82-16ac098515bc",
+     "details": {
+      "code": "F",
+      "description": "Foul",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 94.6,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.105413363876518,
+       "y0": 50.00234201964928,
+       "z0": 6.134660961728575,
+       "vX0": 5.677517776985371,
+       "vY0": -137.7364039897458,
+       "vZ0": -4.731640865246069,
+       "aX": -18.070994537942617,
+       "aY": 28.43111969756981,
+       "aZ": -21.722626437189067
+      },
+      "plateTime": 0.3965278102706913,
+      "extension": 6.258999136499523
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "24300060-d5d4-3d0f-98a1-5786ca015c18",
+     "details": {
+      "code": "X",
+      "description": "In play, out(s)",
+      "type": {
+       "code": "FS",
+       "description": "Splitter"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 2
+     },
+     "pitchData": {
+      "startSpeed": 88.3,
+      "strikeZoneTop": 3.216,
+      "strikeZoneBottom": 1.623,
+      "coordinates": {
+       "x0": -1.190877320661798,
+       "y0": 50.00640179882583,
+       "z0": 6.061682801077238,
+       "vX0": 5.321843382857678,
+       "vY0": -128.52976762598703,
+       "vZ0": -3.596441386933819,
+       "aX": -17.920545192552435,
+       "aY": 26.50491764780768,
+       "aZ": -29.216149249611775
+      },
+      "plateTime": 0.42604845527970436,
+      "extension": 6.2522958610240975
+     },
+     "hitData": {
+      "launchSpeed": 100.3,
+      "launchAngle": 34.0,
+      "totalDistance": 376.0,
+      "trajectory": "fly_ball",
+      "location": "7",
+      "coordinates": {
+       "coordX": 80.72,
+       "coordY": 54.25
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 666969,
+       "fullName": "Adolis García"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "LF"
+       },
+       "credit": "f_putout"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "result": {
+    "event": "Single",
+    "eventType": "single",
+    "description": "Heliot Ramos singles on a ground ball to center fielder Justin Crawford, deflected by second baseman Bryson Stott. Drew Gilbert to 3rd.",
+    "rbi": 0,
+    "awayScore": 5,
+    "homeScore": 5
+   },
+   "about": {
+    "atBatIndex": 85,
+    "halfInning": "top",
+    "inning": 10,
+    "isComplete": true
+   },
+   "count": {
+    "balls": 1,
+    "strikes": 2,
+    "outs": 0
+   },
+   "matchup": {
+    "batter": {
+     "id": 671218,
+     "fullName": "Heliot Ramos"
+    },
+    "pitcher": {
+     "id": 663767,
+     "fullName": "Chase Shugart"
+    },
+    "batSide": {
+     "code": "R"
+    },
+    "pitchHand": {
+     "code": "R"
+    },
+    "postOnFirst": {
+     "id": 671218,
+     "fullName": "Heliot Ramos"
+    },
+    "postOnThird": {
+     "id": 687551,
+     "fullName": "Drew Gilbert"
+    }
+   },
+   "playEvents": [
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Dylan Moore remains in the game as the first baseman.",
+      "eventType": "defensive_switch"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Brandon Marsh remains in the game as the left fielder.",
+      "eventType": "defensive_switch"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Pitching Change: Chase Shugart replaces José Alvarado.",
+      "eventType": "pitching_substitution"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": false,
+     "details": {
+      "description": "Drew Gilbert starts inning at 2nd base.",
+      "eventType": "runner_placed"
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 0,
+      "outs": 0
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "eeb030c3-6403-3251-9134-1f12b56ac353",
+     "details": {
+      "code": "C",
+      "description": "Called Strike",
+      "type": {
+       "code": "FF",
+       "description": "Four-Seam Fastball"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 1,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 96.3,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.181594824601736,
+       "y0": 50.002521754201496,
+       "z0": 5.608789328373332,
+       "vX0": 9.159977182659429,
+       "vY0": -139.80217670134527,
+       "vZ0": -7.7676875992157335,
+       "aX": -13.132252473990798,
+       "aY": 32.47177220653735,
+       "aZ": -12.378241363476421
+      },
+      "plateTime": 0.3922807355958806,
+      "extension": 6.2205648666014435
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "2ed6756c-3da7-3b89-83ac-593b3428fed2",
+     "details": {
+      "code": "F",
+      "description": "Foul",
+      "type": {
+       "code": "SI",
+       "description": "Sinker"
+      },
+      "isInPlay": false,
+      "isStrike": true
+     },
+     "count": {
+      "balls": 0,
+      "strikes": 2,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 95.5,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.5448544857414612,
+       "y0": 50.00017176889761,
+       "z0": 5.6145298652187305,
+       "vX0": 8.258919047985874,
+       "vY0": -138.93774973622337,
+       "vZ0": -2.0344106321023463,
+       "aX": -20.696855051913868,
+       "aY": 30.331353728266368,
+       "aZ": -20.278196568565313
+      },
+      "plateTime": 0.39380817434875093,
+      "extension": 6.14213597652024
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "088edf77-96e4-3984-ba9e-52cca60ada6f",
+     "details": {
+      "code": "B",
+      "description": "Ball",
+      "type": {
+       "code": "FC",
+       "description": "Cutter"
+      },
+      "isInPlay": false,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 92.1,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.5187834495339785,
+       "y0": 50.0047501034176,
+       "z0": 5.801960638948085,
+       "vX0": 5.908693889819024,
+       "vY0": -134.06371722038426,
+       "vZ0": 2.686704332152382,
+       "aX": 2.2806025886508228,
+       "aY": 26.965537062972118,
+       "aZ": -23.556707485993428
+      },
+      "plateTime": 0.40739526667040016,
+      "extension": 6.172434117827766
+     }
+    },
+    {
+     "isPitch": true,
+     "playId": "e84e629e-9b42-3d1a-aa43-9939b1eb101e",
+     "details": {
+      "code": "D",
+      "description": "In play, no out",
+      "type": {
+       "code": "ST",
+       "description": "Sweeper"
+      },
+      "isInPlay": true,
+      "isStrike": false
+     },
+     "count": {
+      "balls": 1,
+      "strikes": 2,
+      "outs": 0
+     },
+     "pitchData": {
+      "startSpeed": 82.1,
+      "strikeZoneTop": 3.184,
+      "strikeZoneBottom": 1.607,
+      "coordinates": {
+       "x0": -2.7028801970602454,
+       "y0": 50.000279733775926,
+       "z0": 5.481159958955353,
+       "vX0": 5.551670361196693,
+       "vY0": -119.33775360181795,
+       "vZ0": 0.5593587273555554,
+       "aX": 10.716371660975126,
+       "aY": 26.172740947056692,
+       "aZ": -32.71366400398939
+      },
+      "plateTime": 0.46162823226231486,
+      "extension": 6.260691038365596
+     },
+     "hitData": {
+      "launchSpeed": 101.2,
+      "launchAngle": 5.0,
+      "totalDistance": 110.0,
+      "trajectory": "ground_ball",
+      "location": "4",
+      "coordinates": {
+       "coordX": 134.11,
+       "coordY": 97.26
+      }
+     }
+    }
+   ],
+   "runners": [
+    {
+     "details": {
+      "runner": {
+       "id": 671218,
+       "fullName": "Heliot Ramos"
+      }
+     },
+     "credits": [
+      {
+       "position": {
+        "abbreviation": "2B"
+       },
+       "credit": "f_deflection"
+      },
+      {
+       "position": {
+        "abbreviation": "CF"
+       },
+       "credit": "f_fielded_ball"
+      }
+     ]
+    },
+    {
+     "details": {
+      "runner": {
+       "id": 687551,
+       "fullName": "Drew Gilbert"
       }
      },
      "credits": []

@@ -16,6 +16,8 @@ final class PlayTracks {
     private static final double HOME_X = 125.42;
     private static final double HOME_Y = 198.27;
     private static final double FEET_PER_UNIT = 2.5;
+    /** 연장 이닝을 2루 주자와 함께 시작한다는 동작(MLB 정규시즌 10회부터) */
+    private static final String RUNNER_PLACED = "runner_placed";
 
     private PlayTracks() {
     }
@@ -23,7 +25,8 @@ final class PlayTracks {
     /**
      * @param play   공 기록을 만들 타석
      * @param before 경기에서 바로 앞 줄(타석, 또는 타석을 끝낸 주루 플레이). 경기 첫 타석이면 null.
-     *               같은 이닝 같은 공격이면 그 줄이 끝났을 때의 주자·아웃이 이 타석을 시작할 때의 상황이다
+     *               같은 이닝 같은 공격이면 그 줄이 끝났을 때의 주자·아웃이 이 타석을 시작할 때의 상황이다.
+     *               이닝 첫 타석은 주자 없이 시작하고, 연장 이닝이면 MLB가 이 타석에 적어 주는 2루 주자만 있다
      * @return 공이 하나도 없는 타석(공 없이 준 고의4구)이면 null
      */
     static PlayTrack of(MlbPlayByPlay.Play play, MlbPlayByPlay.Play before) {
@@ -39,7 +42,7 @@ final class PlayTracks {
                 side(matchup.batSide()),
                 side(matchup.pitchHand()),
                 start != null && start.postOnFirst() != null,
-                start != null && start.postOnSecond() != null,
+                start != null ? start.postOnSecond() != null : runnerPlaced(play),
                 start != null && start.postOnThird() != null,
                 start == null || before.count() == null ? 0 : orZero(before.count().outs()),
                 play.count() == null ? 0 : orZero(play.count().outs()),
@@ -49,6 +52,12 @@ final class PlayTracks {
                 play.result().homeScore() == null ? homeBefore : play.result().homeScore(),
                 hitSpot(pitches.getLast().hitData()),
                 pitches.stream().map(PlayTracks::pitch).toList());
+    }
+
+    // 연장 이닝 첫 타석: MLB가 타석의 동작 목록에 '○○ starts inning at 2nd base'를 적어 준다
+    private static boolean runnerPlaced(MlbPlayByPlay.Play play) {
+        return play.playEvents() != null && play.playEvents().stream()
+                .anyMatch(e -> e != null && e.details() != null && RUNNER_PLACED.equals(e.details().eventType()));
     }
 
     private static boolean sameHalfInning(MlbPlayByPlay.Play play, MlbPlayByPlay.Play before) {

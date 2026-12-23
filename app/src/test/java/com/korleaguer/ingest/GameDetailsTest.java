@@ -27,12 +27,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * - playbyplay-824410.json: /api/v1/game/824410/playByPlay(2026-07-21). 고우석이 상대한 타자 7명 + 다른 타석 하나
  * - content-824410.json: 같은 경기 영상(고우석이 나온 것은 없음)
  * - playbyplay-823471.json: /api/v1/game/823471/playByPlay(2026-04-30 SF@PHI, 2026-12-23 받음). 이정후 5타석과 그 바로 앞 줄
- *   다섯 개. 공 궤적 좌표·주자·점수까지 남겼다(이슈 #598)
+ *   다섯 개, 그리고 9회말 마지막 줄과 10회초 선두 타자(Heliot Ramos, 2루 주자와 함께 시작) 줄. 공 궤적 좌표·주자·점수까지
+ *   남겼다(이슈 #598)
  */
 class GameDetailsTest {
 
     private static final long LEE = 808982;
     private static final long GO = 808970;
+    /** playbyplay-823471.json에서 10회초 선두 타자로 나온 샌프란시스코 타자 */
+    private static final long RAMOS = 671218;
     private final JsonMapper json = JsonMapper.builder().build();
 
     @Test
@@ -208,6 +211,22 @@ class GameDetailsTest {
     }
 
     @Test
+    @DisplayName("연장 이닝 첫 타자는 MLB가 2루에 세운 주자와 함께 시작한다")
+    void extraInningLeadoffStartsWithThePlacedRunnerOnSecond() throws IOException {
+        // when
+        // 10회초 선두 타자 Heliot Ramos. 바로 앞 줄은 9회말을 끝낸 뜬공(3아웃, 5:5)이고,
+        // MLB는 이 타석에 'Drew Gilbert starts inning at 2nd base' 동작을 적어 준다
+        PlayTrack tenth = List.copyOf(
+                GameDetails.tracks(read("playbyplay-823471.json", MlbPlayByPlay.class), RAMOS, Role.HITTER).values())
+                .getFirst();
+
+        // then
+        assertThat(List.of(tenth.onFirst(), tenth.onSecond(), tenth.onThird())).containsExactly(false, true, false);
+        assertThat(List.of(tenth.outsBefore(), tenth.outsAfter())).containsExactly(0, 0);
+        assertThat(List.of(tenth.awayScoreBefore(), tenth.homeScoreBefore())).containsExactly(5, 5);
+    }
+
+    @Test
     @DisplayName("공 궤적은 MLB 좌표를 소수 셋째 자리까지, 타구가 간 곳은 홈플레이트에서 잰 피트로 담는다")
     void flightKeepsMlbCoordinatesAndHitSpotIsInFeetFromHome() throws IOException {
         // when
@@ -234,7 +253,7 @@ class GameDetailsTest {
             "X, IN_PLAY, 타격", "D, IN_PLAY, 타격", "E, IN_PLAY, 타격"})
     void pitchCallKinds(String code, String call, String callKo) {
         // when
-        PlayTrack.Pitch pitch = onlyPitch(pitched(new MlbPlayByPlay.Details(code, "MLB words", null, null, null),
+        PlayTrack.Pitch pitch = onlyPitch(pitched(details(code, "MLB words", null, null),
                 null));
 
         // then
@@ -246,12 +265,12 @@ class GameDetailsTest {
     @DisplayName("처음 보는 공 판정 코드는 MLB의 인플레이·스트라이크 표시로 가르고 영어 설명을 그대로 둔다")
     void unknownPitchCodeFallsBackToMlbFlags() {
         // when // then
-        assertThat(onlyPitch(pitched(new MlbPlayByPlay.Details("??", "New In Play", null, true, false), null)))
+        assertThat(onlyPitch(pitched(details("??", "New In Play", true, false), null)))
                 .extracting(PlayTrack.Pitch::call, PlayTrack.Pitch::callKo).containsExactly("IN_PLAY", "New In Play");
-        assertThat(onlyPitch(pitched(new MlbPlayByPlay.Details("??", "New Strike", null, false, true), null)))
+        assertThat(onlyPitch(pitched(details("??", "New Strike", false, true), null)))
                 .extracting(PlayTrack.Pitch::call, PlayTrack.Pitch::callKo)
                 .containsExactly("CALLED_STRIKE", "New Strike");
-        assertThat(onlyPitch(pitched(new MlbPlayByPlay.Details("??", null, null, false, false), null)))
+        assertThat(onlyPitch(pitched(details("??", null, false, false), null)))
                 .extracting(PlayTrack.Pitch::call, PlayTrack.Pitch::callKo).containsExactly("BALL", "볼");
     }
 
@@ -259,7 +278,7 @@ class GameDetailsTest {
     @DisplayName("추적 장비가 없어 좌표가 빠진 공은 궤적 없이 담고, 공을 놓은 거리만 빠졌으면 궤적을 담는다")
     void flightNeedsEveryCoordinateButNotExtension() {
         // given
-        MlbPlayByPlay.Details ball = new MlbPlayByPlay.Details("B", "Ball", null, false, false);
+        MlbPlayByPlay.Details ball = details("B", "Ball", false, false);
         MlbPlayByPlay.PitchCoordinates noDrop = new MlbPlayByPlay.PitchCoordinates(1.0, 50.0, 6.0, -4.0, -127.0, -4.5,
                 0.4, 28.0, null);
 
@@ -321,6 +340,10 @@ class GameDetailsTest {
                 List.of())));
     }
 
+    private static MlbPlayByPlay.Details details(String code, String description, Boolean inPlay, Boolean strike) {
+        return new MlbPlayByPlay.Details(code, description, null, inPlay, strike, null);
+    }
+
     private static MlbPlayByPlay.PitchCoordinates coordinates() {
         return new MlbPlayByPlay.PitchCoordinates(1.0, 50.0, 6.0, -4.0, -127.0, -4.5, 0.4, 28.0, -33.0);
     }
@@ -331,7 +354,7 @@ class GameDetailsTest {
 
     private static String ko(String eventType, String description, MlbPlayByPlay.HitData hit, String fielder) {
         MlbPlayByPlay.Event last = new MlbPlayByPlay.Event(true, "x",
-                new MlbPlayByPlay.Details("X", null, null, null, null), null, null, hit);
+                details("X", null, null, null), null, null, hit);
         List<MlbPlayByPlay.Runner> runners = fielder == null ? List.of() : List.of(new MlbPlayByPlay.Runner(null,
                 List.of(new MlbPlayByPlay.Credit(new MlbPlayByPlay.Position(fielder), "f_assist"))));
         String event = "something_new".equals(eventType) ? "Something New" : null;
