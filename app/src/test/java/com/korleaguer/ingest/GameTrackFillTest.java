@@ -23,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +100,7 @@ class GameTrackFillTest {
         client.broken.clear();
         client.missing.clear();
         client.garbled.clear();
+        client.interrupting = false;
         client.blocked = false;
         gameDetailIngest.fill(100);
         trackRows.deleteAll();
@@ -109,6 +111,7 @@ class GameTrackFillTest {
         client.broken.clear();
         client.missing.clear();
         client.garbled.clear();
+        client.interrupting = false;
         client.blocked = false;
     }
 
@@ -185,7 +188,7 @@ class GameTrackFillTest {
         // 꼭 6시간 뒤: 아직 다시 묻지 않는다
         client.forget();
         client.broken.clear();
-        clock.set(START.plus(GameDetailIngest.RETRY_AFTER));
+        clock.set(START.plus(Duration.ofHours(6)));
 
         // when
         gameDetailIngest.fillTracks(1);
@@ -196,7 +199,7 @@ class GameTrackFillTest {
         // given
         // 6시간에서 1초가 지나면 다시 묻는다
         client.forget();
-        clock.set(START.plus(GameDetailIngest.RETRY_AFTER).plusSeconds(1));
+        clock.set(START.plus(Duration.ofHours(6)).plusSeconds(1));
 
         // when
         gameDetailIngest.fillTracks(1);
@@ -229,6 +232,24 @@ class GameTrackFillTest {
 
         // then
         assertThat(client.playByPlayAsked).containsExactly(7009L);
+    }
+
+    @Test
+    @DisplayName("서버가 내려가며 끊기면(인터럽트) 경기를 실패로 적지 않고 그 실행을 끝낸다")
+    void interruptedRunStopsWithoutMarkingGamesFailed() {
+        // given
+        client.interrupting = true;
+
+        try {
+            // when // then
+            // 적어 두면 받지도 않은 경기를 한도(20경기)만큼 6시간 건너뛰고, 경기마다 error 로그가 남아 알람이 간다
+            assertThatThrownBy(() -> gameDetailIngest.fillTracks(5)).isInstanceOf(IllegalStateException.class);
+        } finally {
+            // 인터럽트 표시가 아래 DB 조회와 다음 테스트로 넘어가지 않게 지운다
+            Thread.interrupted();
+        }
+        assertThat(client.playByPlayAsked).containsExactly(7012L);
+        assertThat(asks.findKeys(MlbAsk.Subject.GAME_TRACK_FAILED)).isEmpty();
     }
 
     @Test

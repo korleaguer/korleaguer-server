@@ -105,6 +105,8 @@ class GameDetailIngestTest {
         /** 받는 중에 MLB 오류(MlbApiException)가 아닌 예외가 나는 경기. 응답을 읽거나 공 기록을 만들다 나는 예상 못 한 오류를 대신한다 */
         final Set<Long> garbled = new HashSet<>();
         volatile boolean blocked;
+        /** 요청 간격을 기다리다 서버가 내려가며 끊긴 경우(RateLimiter처럼 인터럽트 표시를 다시 세우고 던진다) */
+        volatile boolean interrupting;
 
         DetailClient(SampleMlbClient.Data data) {
             super(data);
@@ -114,6 +116,10 @@ class GameDetailIngestTest {
         public MlbPlayByPlay getPlayByPlay(long gamePk) {
             requests++;
             playByPlayAsked.add(gamePk);
+            if (interrupting) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted while waiting: test");
+            }
             if (blocked) {
                 throw new MlbBlockedException("MLB refused: test", null);
             }

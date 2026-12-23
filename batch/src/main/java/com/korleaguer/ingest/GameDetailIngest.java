@@ -221,6 +221,11 @@ public class GameDetailIngest {
                 log.warn("[mlb] game track {} failed, will retry in {} ({})", gamePk, RETRY_AFTER, e.getMessage());
                 asks.markAsked(MlbAsk.Subject.GAME_TRACK_FAILED, String.valueOf(gamePk), now);
             } catch (RuntimeException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    // 서버가 내려가며 끊긴 것이다(요청 간격을 기다리던 RateLimiter가 인터럽트 표시를 다시 세우고 던진다).
+                    // 이 경기의 잘못이 아니라 적지 않고 올린다. 적으면 남은 경기마다 같은 예외가 나 한도만큼 6시간 건너뛴다
+                    throw e;
+                }
                 // 응답을 읽거나 공 기록을 만들다 난 예상 못 한 오류. 여러 해 전 경기까지 처음 읽는 단계라 그런 경기가 있을 수 있다.
                 // 던지면 따라잡기의 뒤 단계가 돌지 않고, 이 경기가 실행마다 맨 앞에 다시 잡혀 계속 막는다. 이 경기만 건너뛴다
                 log.error("[mlb] game track {} could not be built, will retry in {}", gamePk, RETRY_AFTER, e);
