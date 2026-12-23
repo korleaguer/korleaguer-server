@@ -44,11 +44,11 @@ public class NewsConfig {
             return DestinationTagger.OFF;
         }
         // 요약기와 같은 이유로 오래 기다리지 않는다(30분마다 도는 수집 스레드)
-        return new ClaudeDestinationTagger(AnthropicOkHttpClient.builder()
+        return new ClaudeDestinationTagger(new ClaudeApi(AnthropicOkHttpClient.builder()
                 .apiKey(apiKey.trim())
                 .timeout(Duration.ofSeconds(30))
                 .maxRetries(1)
-                .build(), model);
+                .build()), model);
     }
 
     /**
@@ -67,11 +67,11 @@ public class NewsConfig {
                     "news: korleaguer.news.summary-model '{}' is too long to record, highlight title translation is off", model);
             return HighlightTitleTranslator.OFF;
         }
-        return new ClaudeHighlightTitleTranslator(AnthropicOkHttpClient.builder()
+        return new ClaudeHighlightTitleTranslator(new ClaudeApi(AnthropicOkHttpClient.builder()
                 .apiKey(apiKey.trim())
                 .timeout(Duration.ofSeconds(30))
                 .maxRetries(1)
-                .build(), model);
+                .build()), model);
     }
 
     @Bean
@@ -90,11 +90,11 @@ public class NewsConfig {
             return Summarizer.OFF;
         }
         // SDK 기본(10분 기다림, 두 번 다시 시도)은 30분마다 도는 수집 스레드를 너무 오래 잡는다
-        return new ClaudeSummarizer(AnthropicOkHttpClient.builder()
+        return new ClaudeSummarizer(new ClaudeApi(AnthropicOkHttpClient.builder()
                 .apiKey(apiKey.trim())
                 .timeout(Duration.ofSeconds(60))
                 .maxRetries(1)
-                .build(), model);
+                .build()), model);
     }
 
     /** 앞부분만 쓰는 출처(AI에 보내지 않음)용. robots.txt는 우리 수집기 이름으로 본다 */
