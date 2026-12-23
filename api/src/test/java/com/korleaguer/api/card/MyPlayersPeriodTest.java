@@ -67,4 +67,12 @@ class MyPlayersPeriodTest {
         // when // then
         assertThat(MyPlayersService.periodOf(RECENT, 7, null, null)).isEqualTo(RECENT);
     }
+
+    @Test
+    @DisplayName("몇 년 전에 마지막으로 뛴 선수의 카드는 그때로 당기지 않는다")
+    void oldSeasonsDoNotPullThePeriodBack() {
+        // when // then
+        assertThat(MyPlayersService.withinLastSeason(LocalDate.of(2025, 9, 28), 2026)).isTrue();
+        assertThat(MyPlayersService.withinLastSeason(LocalDate.of(2024, 9, 28), 2026)).isFalse();
+    }
 }

@@ -139,8 +139,10 @@ public class GameIngest {
         GameWriter.SeasonSaveResult saved = writer.saveSeason(season, schedule, logs, now);
 
         // 포스트시즌 기록은 gameLog에 없으므로 끝난 포스트시즌 경기만 박스스코어로 받는다.
+        // 지난 시즌은 굳은 경기도 받는다. 다른 선수 때문에 이미 받은 경기에는 나중에 명단에 들어온 선수의 기록이 없다.
+        boolean past = season < currentSeason.current();
         Fetched fetched = boxscores(games.findTeamSeasonGames(teamIds, season, SeasonType.POSTSEASON.stored()).stream()
-                .filter(g -> g.needsBoxscore(now))
+                .filter(g -> past ? g.isFinal() : g.needsBoxscore(now))
                 .toList(), now);
 
         StringBuilder message = new StringBuilder("시즌 ").append(season).append(" ").append(logs.size()).append("명")
@@ -257,6 +259,23 @@ public class GameIngest {
         List<Game> due = games.findUnsettledFinals().stream().filter(g -> g.needsBoxscore(now)).toList();
         Fetched fetched = boxscores(due, now);
         return fetched.boxscores() == 0 ? "" : "끝난 경기 재확인 " + fetched.boxscores() + "개" + fetched.detailsText();
+    }
+
+    /**
+     * 지난 시즌 포스트시즌 경기 가운데 박스스코어를 받지 못한 것을 하루(UTC 날짜)에 한 번 다시 받는다. 시즌은 이미 "받았음"이라
+     * 백필이 다시 오지 않고, recheckFinals는 시즌 중에만 돌아서 비시즌에 실패한 경기가 남는다(이슈 #594).
+     */
+    public String retryPastPostseason() {
+        Instant now = clock.instant();
+        List<Game> due = games.findUnsettledFinals().stream()
+                .filter(g -> g.getSeason() < currentSeason.current() && g.needsBoxscore(now))
+                .toList();
+        if (due.isEmpty() || asks.askedSince(MlbAsk.Subject.PAST_POSTSEASON_RETRY, "", UtcDay.startOf(now))) {
+            return "";
+        }
+        asks.markAsked(MlbAsk.Subject.PAST_POSTSEASON_RETRY, "", now);
+        Fetched fetched = boxscores(due, now);
+        return "지난 포스트시즌 다시 받기 " + fetched.boxscores() + "/" + due.size() + "개" + fetched.detailsText();
     }
 
     /**

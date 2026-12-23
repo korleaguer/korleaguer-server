@@ -111,6 +111,10 @@ public class GameWriter {
             LineCount count = saveGameLog(player, playerLogs.hitting(), playerLogs.pitching());
             savedLines += count.saved();
             skippedLines += count.skipped();
+            if (count.saved() == 0 && season < currentSeason.current()) {
+                // 지난 시즌인데 저장한 기록이 없으면 MLB가 기록이나 일정을 비워 보낸 것일 수 있어 "받았음"으로 두지 않는다
+                continue;
+            }
             seasons.find(player.getId(), season).ifPresentOrElse(
                     marker -> marker.refetched(now),
                     () -> seasons.save(new PlayerSeason(player, season, now)));

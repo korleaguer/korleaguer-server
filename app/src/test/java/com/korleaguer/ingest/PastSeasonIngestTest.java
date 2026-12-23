@@ -56,6 +56,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PastSeasonIngestTest {
 
     private static final long LEE = 808982;
+    /** 나중에 명단에 들어오는 선수(PastSeasonFailureTest) */
+    static final long NEWCOMER = 700001;
     private static final MlbTeam ATL = team(144, "Atlanta Braves");
     private static final MlbTeam SD = team(135, "San Diego Padres");
     private static final MlbTeam CLE = team(114, "Cleveland Guardians");
@@ -106,7 +108,7 @@ class PastSeasonIngestTest {
         final List<Integer> gameLogSeasons = new ArrayList<>();
 
         PastClient() {
-            super(data());
+            super(data(LEE));
         }
 
         @Override
@@ -211,14 +213,15 @@ class PastSeasonIngestTest {
                         null, null, null, null, null));
     }
 
-    private static SampleMlbClient.Data data() {
-        MlbBoxscore box = boxscore(CLE_THEN, SD, true, LEE, "600", hittingStat(4, 1), null, List.of(1L), 1, 3);
+    /** 한 선수(mlbId)의 시즌 기록과 2024 포스트시즌 박스스코어 */
+    static SampleMlbClient.Data data(long mlbId) {
+        MlbBoxscore box = boxscore(CLE_THEN, SD, true, mlbId, "600", hittingStat(4, 1), null, List.of(1L), 1, 3);
         return SampleMlbClient.Data.empty()
-                .withPeople(List.of(hitter(LEE, "Jung Hoo Lee", ATL)))
+                .withPeople(List.of(hitter(mlbId, "Jung Hoo Lee", ATL)))
                 .withSchedule(List.of(THIS_SEASON, REGULAR_2024, POSTSEASON_2024, CURRENT_TEAM_2024, REGULAR_2019,
                         REGULAR_2018))
-                .withHittingLogs(List.of(batting(LEE, ATL, THIS_SEASON, 3, 1), batting(LEE, SD, REGULAR_2024, 3, 1),
-                        batting(LEE, SD, REGULAR_2019, 3, 1), batting(LEE, SD, REGULAR_2018, 3, 1)))
+                .withHittingLogs(List.of(batting(mlbId, ATL, THIS_SEASON, 3, 1), batting(mlbId, SD, REGULAR_2024, 3, 1),
+                        batting(mlbId, SD, REGULAR_2019, 3, 1), batting(mlbId, SD, REGULAR_2018, 3, 1)))
                 .withBoxscores(Map.of(2402L, box));
     }
 }

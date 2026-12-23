@@ -237,7 +237,7 @@ public class MyPlayersService {
             LocalDate end = KoreanTime.kstDate(majorSeason.getLast().getGame().getStartTimeUtc());
             range = new Period(end.minusDays(days - 1), end, true);
         } else {
-            range = period(member, new Period(today.minusDays(days - 1), today, false), days, now);
+            range = period(member, new Period(today.minusDays(days - 1), today, false), days, season, now);
         }
 
         // 최신 경기부터 정렬돼 온다.
@@ -269,15 +269,21 @@ public class MyPlayersService {
     }
 
     /** 선수의 기간(periodOf). 본인 마지막 출전일과 메이저 구단의 마지막 끝난 경기일을 읽는다 */
-    private Period period(RosterMember member, Period recent, int days, Instant now) {
+    private Period period(RosterMember member, Period recent, int days, int season, Instant now) {
         LocalDate ownLast = appearances.findLastStartTimes(List.of(member.player().getId()), now).stream()
                 .findFirst()
                 .map(s -> KoreanTime.kstDate(s.startTimeUtc()))
+                .filter(last -> withinLastSeason(last, season))
                 .orElse(null);
         Team major = member.majorTeam();
         LocalDate teamLast = major == null ? null
                 : games.findLastFinalStartTime(List.of(major.getMlbTeamId()), now).map(KoreanTime::kstDate).orElse(null);
         return periodOf(recent, days, teamLast, ownLast);
+    }
+
+    /** 카드가 당겨 갈 수 있는 출전인지: 지난 시즌부터. 영상 목록용으로 받은 더 오래된 시즌 경기로는 당기지 않는다(이슈 #594) */
+    static boolean withinLastSeason(LocalDate last, int season) {
+        return last.getYear() >= season - 1;
     }
 
     /**
