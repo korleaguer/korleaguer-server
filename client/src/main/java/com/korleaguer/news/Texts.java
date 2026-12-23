@@ -113,6 +113,14 @@ final class Texts {
         return end >= MAX_LEAD / 2 ? head.substring(0, end + 1).trim() : head.trim() + "…";
     }
 
+    /** 앞에서부터 max글자까지만 남긴다. 이모지처럼 두 글자로 된 문자가 끝에서 반으로 잘리면 그 문자는 뺀다 */
+    static String cut(String text, int max) {
+        if (text.length() <= max) {
+            return text;
+        }
+        return text.substring(0, Character.isHighSurrogate(text.charAt(max - 1)) ? max - 1 : max);
+    }
+
     static String decode(String text) {
         Matcher m = ENTITY.matcher(text);
         StringBuilder out = new StringBuilder();

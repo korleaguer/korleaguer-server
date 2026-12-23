@@ -25,7 +25,9 @@ final class ProcessCommandRunner implements CommandRunner {
         Path in = Files.createTempFile(directory, "stdin", ".txt");
         Path out = Files.createTempFile(directory, "stdout", ".txt");
         try {
-            Files.writeString(in, stdin, StandardCharsets.UTF_8);
+            // Files.writeString·readString은 깨진 글자 하나에도 예외를 던진다. 입력에는 반으로 잘린 이모지가, 출력에는 죽일 때
+            // 끊긴 한글이 올 수 있어, 깨진 글자만 바꾸고 나머지는 그대로 쓴다
+            Files.write(in, stdin.getBytes(StandardCharsets.UTF_8));
             ProcessBuilder builder = new ProcessBuilder(command)
                     .directory(directory.toFile())
                     .redirectInput(in.toFile())
@@ -42,7 +44,7 @@ final class ProcessCommandRunner implements CommandRunner {
                 kill(process);
             }
             // 죽인 뒤에 읽는다. 시간 초과면 그때까지 쓴 출력이다
-            String stdout = Files.readString(out, StandardCharsets.UTF_8);
+            String stdout = new String(Files.readAllBytes(out), StandardCharsets.UTF_8);
             return finished ? new Finished(process.exitValue(), stdout) : new Finished(-1, stdout, true);
         } finally {
             Files.deleteIfExists(in);

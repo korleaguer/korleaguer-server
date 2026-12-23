@@ -81,6 +81,22 @@ class ProcessCommandRunnerTest {
     }
 
     @Test
+    @DisplayName("입력이나 출력에 깨진 글자가 있어도 그 글자만 바뀌고 나머지는 그대로 오간다")
+    void aBrokenCharacterDoesNotStopTheInputOrTheOutput() throws Exception {
+        // given
+        // 반으로 잘린 이모지, 세 바이트 가운데 두 바이트만 나온 한글
+        String halfAnEmoji = "기사 \uD83D";
+        String halfASyllable = "printf '\\352\\260'";
+
+        // when
+        CommandRunner.Finished finished = runner.run(List.of("/bin/sh", "-c", "cat; " + halfASyllable), Map.of(),
+                directory, halfAnEmoji, ENOUGH);
+
+        // then
+        assertThat(finished).isEqualTo(new CommandRunner.Finished(0, "기사 ?\uFFFD"));
+    }
+
+    @Test
     @DisplayName("없는 명령은 띄우지 못했다고 알리고 파일을 남기지 않는다")
     void aMissingCommandCannotStart() throws IOException {
         // when // then

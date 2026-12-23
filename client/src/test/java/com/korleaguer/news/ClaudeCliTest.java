@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Claude Code CLI로 묻는 길(ClaudeCli): CLI를 어떤 옵션·환경 변수로 돌리는지와 CLI의 출력을 어떻게 읽는지.
  * CLI는 돌리지 않는다. 가짜 실행기가 저장해 둔 실제 출력을 돌려준다
  * (claude-cli/*.jsonl: CLI 2.1.352·2.1.355의 stream-json 출력에서 읽는 필드만 남겼다. 생각 블록의 서명은 지웠다.
- * asked-for-text, stopped-then-answered, refused, rate-limited, login-not-allowed는 가짜 API가 그런 응답을 주게 해
+ * asked-for-text, stopped-then-answered, disconnected, refused, rate-limited, login-not-allowed는 가짜 API가 그런 응답을 주게 해
  * 받은 CLI의 출력이다).
  */
 class ClaudeCliTest {
@@ -313,11 +313,42 @@ class ClaudeCliTest {
                 "제목: 다시 쓴 답\n다시 쓴 첫 문장이다.\n다시 쓴 둘째 문장이다.", false, false));
     }
 
+    @ParameterizedTest(name = "시간 초과 {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("답을 받다가 연결이 끊겨 CLI가 이어 쓰게 했으면 기사 탓이 아니라 다음에 다시 물을 실패로 알린다")
+    void anAnswerContinuedAfterALostConnectionIsAFailureThatCanBeAskedAgainLater(boolean timedOut) {
+        // given
+        String all = saved("disconnected");
+        String stdout = timedOut ? all.substring(0, all.indexOf("{\"type\":\"result\"")) : all;
+
+        // when // then
+        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(timedOut ? -1 : 0, stdout, timedOut)))
+                .isInstanceOf(ClaudeBackend.Unavailable.class);
+    }
+
+    @Test
+    @DisplayName("길이 제한에 걸려 이어 쓰던 중에 연결이 끊겼으면 온전히 받은 첫 조각을 잘린 답으로 돌려준다")
+    void aConnectionLostWhileContinuingKeepsTheFirstPiece() {
+        // given
+        // 이어 쓴 출력의 첫 이어 쓰기 뒤에 연결이 끊긴 말을 끼워 넣었다
+        String lost = saved("disconnected").lines().filter(line -> line.contains("\"type\":\"user\"")).findFirst().orElseThrow();
+        String all = saved("continued");
+        int afterAsking = all.indexOf('\n', all.indexOf("\"type\":\"user\"")) + 1;
+
+        // when
+        ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(0,
+                all.substring(0, afterAsking) + lost + "\n" + all.substring(afterAsking)));
+
+        // then
+        assertThat(reply).isEqualTo(ClaudeCli.read(new CommandRunner.Finished(0, all)));
+        assertThat(reply.truncated()).isTrue();
+    }
+
     @Test
     @DisplayName("CLI가 모르는 말로 다시 물었으면 어느 답이 온전한지 알 수 없어 답을 쓰지 않는다")
     void anAnswerAfterAnUnknownFollowUpIsNotUsed() {
         // given
-        String stdout = saved("asked-for-text").replace("[Your previous response had no visible output", "Something new");
+        String stdout = saved("asked-for-text").replace("no visible output. Please continue", "something new");
 
         // when
         ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(0, stdout));

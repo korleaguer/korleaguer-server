@@ -69,8 +69,11 @@ final class ClaudeCli implements ClaudeBackend {
      */
     private static final String OVER_LIMIT = "Output token limit hit";
 
-    /** 생각만 하고 글이 없는 답을 다시 쓰라는 말(OVER_LIMIT 참고) */
-    private static final String NO_TEXT = "[Your previous response had no visible output";
+    /** 생각만 하고 글이 없는 답을 다시 쓰라는 말(OVER_LIMIT 참고). 앞부분이 두 가지라 가운데 말로 찾는다 */
+    private static final String NO_TEXT = "no visible output. Please continue";
+
+    /** 답을 받다가 연결이 끊겨 이어 쓰라는 말(OVER_LIMIT 참고) */
+    private static final String DISCONNECTED = "Your response above was cut off mid-stream";
 
     /** 실패 이유에 옮겨 적는 CLI의 말은 여기까지만 */
     private static final int MAX_REASON = 200;
@@ -217,6 +220,9 @@ final class ClaudeCli implements ClaudeBackend {
      *       그래서 이어 썼으면(OVER_LIMIT이나 max_output_tokens 오류) 첫 조각만 쓰고 잘렸다고 돌려준다.
      *       API가 길이 제한에서 끊어 준 답과 같은 모양이다. 생각만 하다 제한에 걸렸으면 첫 조각이 빈 글이다.</li>
      *   <li>생각만 하고 글이 없어 다시 물었으면(NO_TEXT) 다시 받은 답이 온전한 답이다. 그대로 쓴다.</li>
+     *   <li>답을 받다가 연결이 끊겨 다시 물었으면(DISCONNECTED) 다시 받은 답은 끊긴 데부터 이어 쓴 조각이라 쓰지 않는다. 기사
+     *       탓이 아니므로 API의 연결 실패처럼 다음에 다시 물을 실패로 넘긴다. 이미 길이 제한에 걸린 뒤였으면 첫 조각은
+     *       온전히 받은 것이라 잘린 답으로 쓴다.</li>
      *   <li>안전 분류기가 답을 끊어 다시 물었으면 API처럼 거절로 돌려준다. 다시 받은 답은 사과나 이어 쓴 글일 수 있다.
      *       모르는 말로 다시 물었을 때도 어느 답이 온전한지 알 수 없어 거절로 돌려준다.</li>
      *   <li>CLI는 오류를 답 메시지 모양으로 낸다(error에 종류를 적고 글에 오류 말을 담는다). 길이 제한 말고 다른 오류가
@@ -231,6 +237,7 @@ final class ClaudeCli implements ClaudeBackend {
         List<String> firstPiece = new ArrayList<>();
         boolean continued = false;
         boolean askedForText = false;
+        boolean disconnected = false;
         boolean stopped = false;
         Set<String> errors = new LinkedHashSet<>();
         for (String line : finished.stdout().split("\n")) {
@@ -242,8 +249,10 @@ final class ClaudeCli implements ClaudeBackend {
                 String asked = text(event.path("message"));
                 if (asked.startsWith(OVER_LIMIT)) {
                     continued = true;
-                } else if (asked.startsWith(NO_TEXT)) {
+                } else if (asked.contains(NO_TEXT)) {
                     askedForText = true;
+                } else if (asked.startsWith(DISCONNECTED)) {
+                    disconnected = disconnected || !continued;
                 } else {
                     stopped = true;
                 }
@@ -270,7 +279,7 @@ final class ClaudeCli implements ClaudeBackend {
             if (finished.timedOut() && stopped) {
                 return new ClaudeMessages.Reply("", true, false);
             }
-            if (finished.timedOut() && (cutOff || askedForText)) {
+            if (finished.timedOut() && !disconnected && (cutOff || askedForText)) {
                 return new ClaudeMessages.Reply(String.join("\n", firstPiece), false, true);
             }
             throw new Unavailable(finished.timedOut()
@@ -288,6 +297,9 @@ final class ClaudeCli implements ClaudeBackend {
         }
         if (stopped) {
             return new ClaudeMessages.Reply("", true, false);
+        }
+        if (disconnected) {
+            throw new Unavailable("Claude Code: connection lost mid-response", null);
         }
         if (cutOff) {
             return new ClaudeMessages.Reply(String.join("\n", firstPiece), false, true);
