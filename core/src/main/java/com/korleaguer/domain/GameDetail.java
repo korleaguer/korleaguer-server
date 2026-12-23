@@ -47,6 +47,8 @@ public record GameDetail(
      * @param launchAngle  발사각(도)
      * @param distanceM    비거리(m)
      * @param playId       마지막 공 번호(공 영상을 물을 때 쓴다). 모르면 null
+     * @param track        그 타석에 들어온 공 하나하나(이슈 #598). 저장된 상세 JSON에는 넣지 않고 응답마다 공 기록 표
+     *                     (player_game_track)에서 붙인다. 아직 받지 못했거나 공이 없는 타석(공 없이 준 고의4구)이면 null
      */
     public record GamePlay(
             int inning,
@@ -63,7 +65,13 @@ public record GameDetail(
             @Nullable Integer exitKmh,
             @Nullable Integer launchAngle,
             @Nullable Integer distanceM,
-            @Nullable String playId) {
+            @Nullable String playId,
+            @Nullable PlayTrack track) {
+
+        public GamePlay withTrack(@Nullable PlayTrack track) {
+            return new GamePlay(inning, top, resultKo, eventType, rbi, opponentName, balls, strikes, pitches, pitchKo,
+                    pitchKmh, exitKmh, launchAngle, distanceM, playId, track);
+        }
     }
 
     /**

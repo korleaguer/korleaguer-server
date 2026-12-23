@@ -14,6 +14,8 @@ import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.PlayerGameTrack;
+import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.domain.Role;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +49,8 @@ import java.util.Optional;
  *   <li>받는 때: (1) 박스스코어를 받는 메이저 경기에서 같이(refresh. 진행 중 경기는 수집 때마다 갱신된다),
  *       (2) 빠졌거나 굳힐 때가 된 것을 최근 경기부터 조금씩(fill).</li>
  *   <li>상세를 저장하면 그 하이라이트 제목을 번역 대기 줄에 넣는다(HighlightTitleIngest.offer. 번역은 그 단계가 한다).</li>
+ *   <li>상세를 저장할 때 같은 타석별 기록에서 타석마다 들어온 공 기록(PlayTrack)도 만들어 player_game_track에 둔다(이슈 #598).
+ *       MLB 요청은 늘지 않는다. 상세와 따로 두는 까닭은 PlayerGameTrack 설명에 있다.</li>
  * </ul>
  * 403/429(MlbBlockedException)는 그대로 던져 그 실행을 멈추게 한다. 다른 오류는 그 경기만 건너뛴다.
  * 채우기에서 실패한 경기는 '받아 봤음'(굳지 않은 available=false)을 남기고 RETRY_AFTER 뒤에 다시 받는다.
@@ -66,17 +70,19 @@ public class GameDetailIngest {
     private final AppearanceRepository appearances;
     private final MinorGameLogRepository minorGames;
     private final PlayerGameDetailRepository details;
+    private final PlayerGameTrackRepository tracks;
     private final HighlightTitleIngest highlightTitles;
     private final JsonMapper json;
     private final Clock clock;
 
     public GameDetailIngest(MlbClient client, AppearanceRepository appearances, MinorGameLogRepository minorGames,
-                            PlayerGameDetailRepository details, HighlightTitleIngest highlightTitles, JsonMapper json,
-                            Clock clock) {
+                            PlayerGameDetailRepository details, PlayerGameTrackRepository tracks,
+                            HighlightTitleIngest highlightTitles, JsonMapper json, Clock clock) {
         this.client = client;
         this.appearances = appearances;
         this.minorGames = minorGames;
         this.details = details;
+        this.tracks = tracks;
         this.highlightTitles = highlightTitles;
         this.json = json;
         this.clock = clock;
@@ -207,10 +213,19 @@ public class GameDetailIngest {
             GameDetail detail = new GameDetail(player.getId(), gamePk, role.name(), true, major,
                     GameDetails.plays(pbp, player.getMlbId(), role), GameDetails.highlights(content, player.getMlbId()));
             if (save(detail, player, complete, now)) {
+                storeTracks(player, gamePk, pbp, now);
                 saved++;
             }
         }
         return saved;
+    }
+
+    // 상세를 저장한 타석별 기록에서 공 기록도 만들어 둔다(진행 중 경기는 상세처럼 받을 때마다 덮어쓴다)
+    private void storeTracks(Player player, long gamePk, MlbPlayByPlay pbp, Instant now) {
+        PlayerGameTrack row = tracks.findByPlayerIdAndGamePk(player.getId(), gamePk)
+                .orElseGet(() -> new PlayerGameTrack(player.getId(), gamePk));
+        row.update(json.writeValueAsString(GameDetails.tracks(pbp, player.getMlbId(), player.role())), now);
+        tracks.save(row);
     }
 
     private static boolean completesAt(Instant start, Instant now) {

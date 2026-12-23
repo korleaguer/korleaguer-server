@@ -8,9 +8,12 @@ import com.korleaguer.domain.GameRepository;
 import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.PlayClip;
 import com.korleaguer.domain.PlayClipRepository;
+import com.korleaguer.domain.PlayTrack;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.PlayerGameTrack;
+import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.video.PlayVideoFinder;
 import org.slf4j.Logger;
@@ -19,6 +22,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
@@ -38,6 +42,8 @@ import java.util.concurrent.Semaphore;
  *       아직 없으면 available=false를 돌려준다(창이 '잠시 뒤 다시'를 보인다).</li>
  *   <li>우리 메이저 일정에 있는 경기인데 그 선수 기록이 없으면(진행 중인데 아직 안 나옴, 결장) 그것도 available=false다.
  *       웹은 진행 중 경기를 선수가 나오기 전에도 묻는다. 메이저 일정에도 그 선수 마이너 기록에도 없는 경기, 없는 선수는 404.</li>
+ *   <li>타석마다 들어온 공 기록(PlayTrack)은 수집이 따로 저장해 둔 것(player_game_track)을 응답마다 타석에 붙인다(이슈 #598).
+ *       영상이 아니라 기록이라 영상 스위치와 상관없이 준다.</li>
  *   <li>영상(korleaguer.videos.enabled=false, 환경 변수 KORLEAGUER_VIDEOS)을 끄면 하이라이트를 비우고 공 영상을 묻지 않는다.
  *       MLB 영상은 MLB 저작물이라 공개 전에 허락을 받거나 끈다(선수 사진 스위치와 같은 뜻).</li>
  * </ul>
@@ -63,6 +69,7 @@ public class GameDetailService {
     private final AppearanceRepository appearances;
     private final MinorGameLogRepository minorGames;
     private final PlayerGameDetailRepository details;
+    private final PlayerGameTrackRepository tracks;
     private final PlayClipRepository clips;
     private final PlayVideoFinder savant;
     private final JsonMapper json;
@@ -73,14 +80,15 @@ public class GameDetailService {
 
     public GameDetailService(PlayerRepository players, GameRepository games, AppearanceRepository appearances,
                              MinorGameLogRepository minorGames, PlayerGameDetailRepository details,
-                             PlayClipRepository clips, PlayVideoFinder savant, JsonMapper json, Clock clock,
-                             HighlightTitles highlightTitles,
+                             PlayerGameTrackRepository tracks, PlayClipRepository clips, PlayVideoFinder savant,
+                             JsonMapper json, Clock clock, HighlightTitles highlightTitles,
                              @Value("${korleaguer.videos.enabled:true}") boolean videos) {
         this.players = players;
         this.games = games;
         this.appearances = appearances;
         this.minorGames = minorGames;
         this.details = details;
+        this.tracks = tracks;
         this.clips = clips;
         this.savant = savant;
         this.json = json;
@@ -90,7 +98,39 @@ public class GameDetailService {
     }
 
     public GameDetail detail(long playerId, long gamePk) {
-        return withKoreanTitles(load(playerId, gamePk));
+        return withKoreanTitles(withTracks(load(playerId, gamePk)));
+    }
+
+    /**
+     * 타석마다 그 타석에 들어온 공 기록을 붙인다(이슈 #598). 저장된 상세 JSON에는 넣지 않고 응답마다 공 기록 표에서 붙이므로,
+     * 이미 굳은 상세에도 공 기록이 나중에 저장되면 바로 보인다. 타석 마지막 공 번호로 맞추고, 없는 타석은 null로 둔다
+     */
+    private GameDetail withTracks(GameDetail response) {
+        if (response.plays().isEmpty()) {
+            return response;
+        }
+        Map<String, PlayTrack> byPlayId = tracks.findByPlayerIdAndGamePk(response.playerId(), response.gamePk())
+                .map(this::readTracks).orElse(Map.of());
+        if (byPlayId.isEmpty()) {
+            return response;
+        }
+        List<GameDetail.GamePlay> plays = response.plays().stream()
+                // 공 번호가 없는 타석(공 없이 준 고의4구)에는 붙일 공 기록이 없다
+                .map(p -> p.playId() == null ? p : p.withTrack(byPlayId.get(p.playId()))).toList();
+        return new GameDetail(response.playerId(), response.gamePk(), response.role(), response.available(),
+                response.clips(), plays, response.highlights());
+    }
+
+    private Map<String, PlayTrack> readTracks(PlayerGameTrack saved) {
+        try {
+            Map<String, PlayTrack> read = json.readValue(saved.getPayload(), new TypeReference<>() {
+            });
+            return read == null ? Map.of() : read;
+        } catch (JacksonException e) {
+            log.warn("game track {} for player {}: stored JSON is unreadable", saved.getGamePk(),
+                    saved.getPlayerId(), e);
+            return Map.of();
+        }
     }
 
     private GameDetail load(long playerId, long gamePk) {
