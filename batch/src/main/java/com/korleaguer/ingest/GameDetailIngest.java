@@ -171,8 +171,9 @@ public class GameDetailIngest {
      * 굳은 상세는 있는데 공 기록 줄이 없는 (선수, 경기)를 경기 번호가 큰 것(대체로 최근 경기)부터 limit경기까지 채운다(이슈 #601).
      * 타석별 기록만 다시 받아(경기당 요청 1번. 영상 목록은 묻지 않는다) 공 기록 줄만 만들고, 저장된 상세는 건드리지 않는다.
      * 같은 경기에 우리 선수가 둘이면 한 번 받은 것으로 둘 다 만든다. 다 채우면 MLB를 부르지 않는다.
-     * MLB에 타석별 기록이 없는 경기(404)는 빈 줄을 남겨 다시 묻지 않는다. 받다 실패한 경기는 RETRY_AFTER가 지날 때까지 건너뛰고
-     * (그러지 않으면 계속 실패하는 경기가 맨 앞에 남아 실행마다 다시 묻는다), 실패한 경기도 limit에 센다.
+     * MLB에 타석별 기록이 없는 경기(404)는 빈 줄을 남겨 다시 묻지 않는다. 받다 실패했거나 받은 기록으로 공 기록을 만들지 못한 경기는
+     * RETRY_AFTER가 지날 때까지 건너뛰고(그러지 않으면 그 경기가 맨 앞에 남아 실행마다 다시 묻거나 따라잡기를 막는다),
+     * 그런 경기도 limit에 센다.
      *
      * @throws MlbBlockedException 403/429
      */
@@ -218,6 +219,11 @@ public class GameDetailIngest {
                 throw e;
             } catch (MlbApiException e) {
                 log.warn("[mlb] game track {} failed, will retry in {} ({})", gamePk, RETRY_AFTER, e.getMessage());
+                asks.markAsked(MlbAsk.Subject.GAME_TRACK_FAILED, String.valueOf(gamePk), now);
+            } catch (RuntimeException e) {
+                // 응답을 읽거나 공 기록을 만들다 난 예상 못 한 오류. 여러 해 전 경기까지 처음 읽는 단계라 그런 경기가 있을 수 있다.
+                // 던지면 따라잡기의 뒤 단계가 돌지 않고, 이 경기가 실행마다 맨 앞에 다시 잡혀 계속 막는다. 이 경기만 건너뛴다
+                log.error("[mlb] game track {} could not be built, will retry in {}", gamePk, RETRY_AFTER, e);
                 asks.markAsked(MlbAsk.Subject.GAME_TRACK_FAILED, String.valueOf(gamePk), now);
             }
         }

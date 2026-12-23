@@ -98,6 +98,7 @@ class GameTrackFillTest {
         clock.set(START);
         client.broken.clear();
         client.missing.clear();
+        client.garbled.clear();
         client.blocked = false;
         gameDetailIngest.fill(100);
         trackRows.deleteAll();
@@ -107,6 +108,7 @@ class GameTrackFillTest {
         client.forget();
         client.broken.clear();
         client.missing.clear();
+        client.garbled.clear();
         client.blocked = false;
     }
 
@@ -202,6 +204,31 @@ class GameTrackFillTest {
         // then
         assertThat(client.playByPlayAsked).containsExactly(7012L);
         assertThat(tracks(LEE, 7012)).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("한 경기에서 예상 못 한 오류가 나도 그 경기만 건너뛰고 나머지를 받는다")
+    void unexpectedErrorOnOneGameSkipsItAndKeepsGoing() {
+        // given
+        // 따라잡기는 한 단계가 던지면 뒤 단계가 돌지 않는다. 던지게 두면 이 경기가 실행마다 맨 앞에 다시 잡혀 수집 전체를 막는다
+        client.garbled.add(7012L);
+
+        // when
+        String message = gameDetailIngest.fillTracks(2);
+
+        // then
+        assertThat(client.playByPlayAsked).containsExactly(7012L, 7011L);
+        assertThat(message).isEqualTo("지난 경기 공 기록 1개(경기 1개)");
+        assertThat(trackRows.findByPlayerIdAndGamePk(KIM, 7012)).isEmpty();
+        assertThat(trackRows.findByPlayerIdAndGamePk(LEE, 7012)).isEmpty();
+
+        // when
+        // 다음 실행: 6시간이 지나기 전에는 그 경기를 다시 묻지 않는다
+        client.forget();
+        gameDetailIngest.fillTracks(1);
+
+        // then
+        assertThat(client.playByPlayAsked).containsExactly(7009L);
     }
 
     @Test

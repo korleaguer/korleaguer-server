@@ -102,6 +102,8 @@ class GameDetailIngestTest {
         final Set<Long> broken = new HashSet<>(Set.of(BROKEN_GAME));
         /** MLB에 타석별 기록이 없는 경기(404 → null) */
         final Set<Long> missing = new HashSet<>();
+        /** 받는 중에 MLB 오류(MlbApiException)가 아닌 예외가 나는 경기. 응답을 읽거나 공 기록을 만들다 나는 예상 못 한 오류를 대신한다 */
+        final Set<Long> garbled = new HashSet<>();
         volatile boolean blocked;
 
         DetailClient(SampleMlbClient.Data data) {
@@ -120,6 +122,9 @@ class GameDetailIngestTest {
             }
             if (missing.contains(gamePk)) {
                 return null;
+            }
+            if (garbled.contains(gamePk)) {
+                throw new IllegalStateException("unexpected response shape: test");
             }
             return read("playbyplay-823898.json", MlbPlayByPlay.class);
         }
