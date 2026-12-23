@@ -94,8 +94,10 @@ tasks.register('checkVersionOverrides') {
 		overridesFile.withInputStream { overrides.load(it) }
 		def defaults = [:]
 		new groovy.xml.XmlSlurper().parse(bootBomPom.singleFile).properties.children().each { defaults[it.name()] = it.text() }
-		def numbers = { String version ->
-			version ==~ /\d+(\.\d+)*/ ? version.tokenize('.').collect { it as int } : null
+		// 버전을 숫자 부분과 그 뒤 꼬리(Hibernate의 .Final 같은 것)로 나눈다. 꼬리가 같을 때만 숫자끼리 비교한다
+		def parts = { String version ->
+			def m = version =~ /^(\d+(?:\.\d+)*)((?:\.[A-Za-z][A-Za-z0-9]*)?)$/
+			m.matches() ? [numbers: m.group(1).tokenize('.').collect { it as BigInteger }, tail: m.group(2)] : null
 		}
 		def problems = []
 		overrides.stringPropertyNames().findAll { it.endsWith('.version') }.sort().each { name ->
@@ -105,11 +107,12 @@ tasks.register('checkVersionOverrides') {
 				problems << "${name}=${pinned}: Spring Boot가 모르는 이름이라 아무 버전도 바꾸지 않는다. 이름을 확인한다."
 				return
 			}
-			def a = numbers(pinned), b = numbers(bootDefault)
-			if (a == null || b == null) {
-				problems << "${name}=${pinned}: Spring Boot 기본 ${bootDefault}와 숫자로 비교할 수 없다. 직접 확인한다."
+			def p = parts(pinned), d = parts(bootDefault)
+			if (p == null || d == null || p.tail != d.tail) {
+				problems << "${name}=${pinned}: Spring Boot 기본 ${bootDefault}와 모양이 달라 비교할 수 없다. 직접 확인하고, 맞는 값이면 이 검사가 그 모양을 읽게 고친다."
 				return
 			}
+			def a = p.numbers, b = d.numbers
 			def length = Math.max(a.size(), b.size())
 			def compared = (0..<length).collect { (it < a.size() ? a[it] : 0) <=> (it < b.size() ? b[it] : 0) }.find { it != 0 } ?: 0
 			if (compared <= 0) {
