@@ -1,6 +1,5 @@
 package com.korleaguer.news;
 
-import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.OutputConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,14 +116,14 @@ public final class ClaudeSummarizer implements Summarizer {
     private final ClaudeMessages claude;
     private final String model;
 
-    public ClaudeSummarizer(AnthropicClient client, String model) {
+    ClaudeSummarizer(ClaudeBackend backend, String model) {
         // 판 이름이 DB 칸(summary_model)에 들어가지 않으면 저장할 때마다 실패하고 같은 기사를 계속 다시 요약한다.
         // 설정(NewsConfig)이 먼저 걸러 요약만 끄므로 여기까지 오면 코드 실수다
         if (!fitsRecord(model)) {
             throw new IllegalArgumentException("summary model name is too long to record: " + versionOf(model)
                     + " (up to " + MAX_VERSION + " characters)");
         }
-        this.claude = new ClaudeMessages(client, model, "news", "summaries are off until restart");
+        this.claude = new ClaudeMessages(backend, model, "news", "summaries are off until restart");
         this.model = model;
     }
 

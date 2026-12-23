@@ -1,6 +1,5 @@
 package com.korleaguer.news;
 
-import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.OutputConfig;
 import com.korleaguer.domain.NewsArticle;
 import com.korleaguer.domain.NewsDestination;
@@ -160,11 +159,11 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
     private final String system;
     private final String systemMlb;
 
-    public ClaudeDestinationTagger(AnthropicClient client, String model) {
+    ClaudeDestinationTagger(ClaudeBackend backend, String model) {
         if (!fitsRecord(model)) {
             throw new IllegalArgumentException("destination model name is too long to record: " + versionOf(model, Kind.MLB));
         }
-        this.claude = new ClaudeMessages(client, model, "news", "destination tagging is off until restart");
+        this.claude = new ClaudeMessages(backend, model, "news", "destination tagging is off until restart");
         this.model = model;
         this.system = String.format(Locale.ROOT, SYSTEM, teamTable());
         this.systemMlb = String.format(Locale.ROOT, SYSTEM_MLB, teamTable());

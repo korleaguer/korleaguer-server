@@ -1,6 +1,5 @@
 package com.korleaguer.news;
 
-import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.OutputConfig;
 
 import java.util.Locale;
@@ -52,13 +51,13 @@ public final class ClaudeHighlightTitleTranslator implements HighlightTitleTrans
     private final ClaudeMessages claude;
     private final String model;
 
-    public ClaudeHighlightTitleTranslator(AnthropicClient client, String model) {
+    ClaudeHighlightTitleTranslator(ClaudeBackend backend, String model) {
         // 판 이름이 DB 칸에 들어가지 않으면 저장할 때마다 실패하고 같은 제목을 계속 다시 옮긴다. 설정(NewsConfig)이 먼저 걸러 끈다
         if (!fitsRecord(model)) {
             throw new IllegalArgumentException("model name is too long to record: " + versionOf(model)
                     + " (up to " + MAX_VERSION + " characters)");
         }
-        this.claude = new ClaudeMessages(client, model, "highlight titles", "translations are off until restart");
+        this.claude = new ClaudeMessages(backend, model, "highlight titles", "translations are off until restart");
         this.model = model;
     }
 

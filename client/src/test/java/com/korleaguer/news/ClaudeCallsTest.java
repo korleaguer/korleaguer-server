@@ -40,7 +40,7 @@ class ClaudeCallsTest {
         SUMMARY("제목: 노시환 포스팅\n노시환이 포스팅됐다.") {
             @Override
             Feature.Caller caller(AnthropicClient client) {
-                ClaudeSummarizer summarizer = new ClaudeSummarizer(client, "claude-haiku-5-5");
+                ClaudeSummarizer summarizer = new ClaudeSummarizer(new ClaudeApi(client), "claude-haiku-5-5");
                 return new Caller(summarizer::enabled,
                         () -> summarizer.summarize("노시환", "노시환 포스팅", LocalDate.of(2026, 11, 20), "노시환이 포스팅됐다."));
             }
@@ -48,7 +48,7 @@ class ClaudeCallsTest {
         DESTINATION("NYM +") {
             @Override
             Feature.Caller caller(AnthropicClient client) {
-                ClaudeDestinationTagger tagger = new ClaudeDestinationTagger(client, "claude-haiku-5-5");
+                ClaudeDestinationTagger tagger = new ClaudeDestinationTagger(new ClaudeApi(client), "claude-haiku-5-5");
                 return new Caller(tagger::enabled,
                         () -> tagger.tag("노시환", DestinationTagger.Kind.POSTING, "노시환 메츠행?", "메츠가 관심을 보였다."));
             }
@@ -56,7 +56,7 @@ class ClaudeCallsTest {
         HIGHLIGHT_TITLE("이정후의 2루타") {
             @Override
             Feature.Caller caller(AnthropicClient client) {
-                ClaudeHighlightTitleTranslator translator = new ClaudeHighlightTitleTranslator(client, "claude-haiku-5-5");
+                ClaudeHighlightTitleTranslator translator = new ClaudeHighlightTitleTranslator(new ClaudeApi(client), "claude-haiku-5-5");
                 return new Caller(translator::enabled,
                         () -> translator.translate("Jung Hoo Lee's double", "이정후", "Jung Hoo Lee"));
             }
@@ -146,7 +146,8 @@ class ClaudeCallsTest {
     void aCutOffSummaryKeepsAllButTheLastLine() {
         // given
         ClaudeSummarizer summarizer = new ClaudeSummarizer(
-                answering(StopReason.MAX_TOKENS, "제목: 노시환 포스팅", "노시환이 포스팅됐다.", "협상 마감은"), "claude-haiku-5-5");
+                new ClaudeApi(answering(StopReason.MAX_TOKENS, "제목: 노시환 포스팅", "노시환이 포스팅됐다.", "협상 마감은")),
+                "claude-haiku-5-5");
 
         // when
         Optional<Summarizer.Summary> summary = summarizer.summarize("노시환", "노시환 포스팅", LocalDate.of(2026, 11, 20),
