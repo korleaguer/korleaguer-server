@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -210,6 +212,33 @@ class GameDetailsTest {
         assertThat(tracks.get(3).runnersAfter()).isEqualTo(new PlayTrack.Runners(false, false, false));
         // 9회 2사 1·3루에서 적시타: 3루 주자가 들어오고 1·2루가 됐다
         assertThat(tracks.get(4).runnersAfter()).isEqualTo(new PlayTrack.Runners(true, true, false));
+    }
+
+    @Test
+    @DisplayName("3아웃으로 이닝이 끝난 타석은 MLB가 주자를 적어 줘도 타석 뒤 주자를 비운다")
+    void runnersAfterAreEmptyOnTheThirdOutEvenIfMlbListsOne() throws IOException {
+        // given
+        // 7회 2사에서 뜬공으로 이닝이 끝난 타석에, 실제 응답에는 없는 타석 뒤 1루 주자를 적어 넣는다
+        JsonNode pbp;
+        try (InputStream in = new ClassPathResource("mlb/playbyplay-823471.json").getInputStream()) {
+            pbp = json.readTree(in);
+        }
+        JsonNode third = null;
+        for (JsonNode play : pbp.get("allPlays")) {
+            if (play.get("matchup").get("batter").get("id").asLong() == LEE && play.get("count").get("outs").asInt() == 3) {
+                third = play;
+            }
+        }
+        assertThat(third).as("이정후가 3아웃을 당한 타석").isNotNull();
+        ((ObjectNode) third.get("matchup")).putObject("postOnFirst").put("id", 1L).put("fullName", "Somebody");
+
+        // when
+        List<PlayTrack> tracks = List.copyOf(
+                GameDetails.tracks(json.treeToValue(pbp, MlbPlayByPlay.class), LEE, Role.HITTER).values());
+
+        // then
+        assertThat(tracks.get(3).outsAfter()).isEqualTo(3);
+        assertThat(tracks.get(3).runnersAfter()).isEqualTo(new PlayTrack.Runners(false, false, false));
     }
 
     @Test
