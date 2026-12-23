@@ -30,6 +30,8 @@ import java.util.stream.StreamSupport;
  * <ul>
  *   <li>CLI는 글만 쓴다. 도구·MCP·설정 파일·명령·CLAUDE.md를 모두 끈다. 기사 본문은 믿을 수 없는 글이라, 본문에 무엇이
  *       적혀 있어도 명령을 실행하거나 파일을 읽을 수단이 없어야 한다. {@code --bare}는 쓰지 않는다(로그인 토큰을 읽지 않는다).</li>
+ *   <li>도구를 끄는 것만으로는 모자란다. 사용자 메시지에 {@code @경로}가 있으면 모델이 아니라 CLI가 그 파일(폴더면 목록)을
+ *       읽어 요청에 붙인다. CLAUDE_CODE_DISABLE_ATTACHMENTS로 끈다(environment).</li>
  *   <li>CLI 프로세스에는 여기서 정한 환경 변수만 준다. 서버의 다른 비밀값(DB 비밀번호 등)은 넘어가지 않는다.</li>
  *   <li>한 번에 하나만 돌린다. 프로세스 하나가 메모리를 150~200MB 쓴다(컨테이너 상한은 deploy/compose.yaml).</li>
  *   <li>API로 물을 때와 달리 모델이 답하기 전에 생각할 수 있다(THINKING_ROOM). 그만큼 느리고 사용량이 더 든다.</li>
@@ -60,6 +62,15 @@ final class ClaudeCli implements ClaudeBackend {
      * (2026-12-23 운영 기사 4건 시험: 기사마다 생각 1250~2100토큰, 그중 1건이 상한 1500에서 네 번 모두 글 없이 끝났다).
      */
     static final long THINKING_ROOM = 8000;
+
+    /**
+     * CLI는 답이 온전하지 않으면 user 메시지를 스스로 넣고 다시 묻는다. 왜 다시 묻는지는 그 말의 앞부분으로만 알 수 있다.
+     * 이것은 길이 제한에 걸린 답을 이어 쓰라는 말
+     */
+    private static final String OVER_LIMIT = "Output token limit hit";
+
+    /** 생각만 하고 글이 없는 답을 다시 쓰라는 말(OVER_LIMIT 참고) */
+    private static final String NO_TEXT = "[Your previous response had no visible output";
 
     /** 실패 이유에 옮겨 적는 CLI의 말은 여기까지만 */
     private static final int MAX_REASON = 200;
@@ -194,6 +205,8 @@ final class ClaudeCli implements ClaudeBackend {
         environment.put("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
         environment.put("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
         environment.put("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
+        // 기사 본문의 '@경로'를 그 파일의 내용으로 펼치지 않고 글자 그대로 보낸다
+        environment.put("CLAUDE_CODE_DISABLE_ATTACHMENTS", "1");
         return environment;
     }
 
@@ -201,19 +214,24 @@ final class ClaudeCli implements ClaudeBackend {
      * CLI의 출력에서 답을 읽는다. 답 메시지(type이 assistant)와 맨 끝 결과(type이 result)만 본다.
      * <ul>
      *   <li>답이 길이 제한에 걸리면 CLI는 스스로 이어 쓰게 하고(세 번까지), 결과의 글에는 마지막 조각만 담는다.
-     *       그래서 이어 썼으면(이어 쓰라는 user 메시지가 있거나 max_output_tokens 오류) 첫 조각만 쓰고 잘렸다고 돌려준다.
+     *       그래서 이어 썼으면(OVER_LIMIT이나 max_output_tokens 오류) 첫 조각만 쓰고 잘렸다고 돌려준다.
      *       API가 길이 제한에서 끊어 준 답과 같은 모양이다. 생각만 하다 제한에 걸렸으면 첫 조각이 빈 글이다.</li>
+     *   <li>생각만 하고 글이 없어 다시 물었으면(NO_TEXT) 다시 받은 답이 온전한 답이다. 그대로 쓴다.</li>
+     *   <li>안전 분류기가 답을 끊어 다시 물었으면 API처럼 거절로 돌려준다. 다시 받은 답은 사과나 이어 쓴 글일 수 있다.
+     *       모르는 말로 다시 물었을 때도 어느 답이 온전한지 알 수 없어 거절로 돌려준다.</li>
      *   <li>CLI는 오류를 답 메시지 모양으로 낸다(error에 종류를 적고 글에 오류 말을 담는다). 길이 제한 말고 다른 오류가
      *       하나라도 있으면, 이어 쓰던 중이었든 결과가 is_error가 아니든 답으로 쓰지 않고 실패로 넘긴다.</li>
-     *   <li>제한 시간을 넘겨 죽였으면(timedOut) 결과가 없다. 이어 쓰던 중이었으면 첫 조각만 쓰고 잘렸다고 돌려준다
-     *       (그 기사의 시도로 세어져 같은 기사를 끝없이 다시 묻지 않는다). 아니면 다음에 다시 물을 실패다.</li>
+     *   <li>제한 시간을 넘겨 죽였으면(timedOut) 결과가 없다. CLI가 이미 다시 묻던 중이었으면 실패가 아니라 잘리거나 거절된
+     *       답으로 돌려준다(그 기사의 시도로 세어져 같은 기사를 끝없이 다시 묻지 않는다). 아니면 다음에 다시 물을 실패다.</li>
      * </ul>
      */
     static ClaudeMessages.Reply read(CommandRunner.Finished finished) {
         JsonNode result = null;
-        // 첫 조각: CLI가 이어 쓰라고 말하기(type이 user) 전까지의 답
+        // 첫 조각: CLI가 이어 쓰라고 말하기(OVER_LIMIT) 전까지의 답
         List<String> firstPiece = new ArrayList<>();
         boolean continued = false;
+        boolean askedForText = false;
+        boolean stopped = false;
         Set<String> errors = new LinkedHashSet<>();
         for (String line : finished.stdout().split("\n")) {
             JsonNode event = event(line);
@@ -221,7 +239,14 @@ final class ClaudeCli implements ClaudeBackend {
             if (type.equals("result")) {
                 result = event;
             } else if (type.equals("user")) {
-                continued = true;
+                String asked = text(event.path("message"));
+                if (asked.startsWith(OVER_LIMIT)) {
+                    continued = true;
+                } else if (asked.startsWith(NO_TEXT)) {
+                    askedForText = true;
+                } else {
+                    stopped = true;
+                }
             } else if (type.equals("assistant")) {
                 String error = event.path("error").asString("");
                 if (!error.isEmpty()) {
@@ -242,7 +267,10 @@ final class ClaudeCli implements ClaudeBackend {
             if (!errors.isEmpty()) {
                 throw failure(errors, 0, "");
             }
-            if (finished.timedOut() && cutOff) {
+            if (finished.timedOut() && stopped) {
+                return new ClaudeMessages.Reply("", true, false);
+            }
+            if (finished.timedOut() && (cutOff || askedForText)) {
                 return new ClaudeMessages.Reply(String.join("\n", firstPiece), false, true);
             }
             throw new Unavailable(finished.timedOut()
@@ -257,6 +285,9 @@ final class ClaudeCli implements ClaudeBackend {
         cutOff = cutOff || stop.equals("max_tokens");
         if (!errors.isEmpty() || (result.path("is_error").asBoolean(false) && !cutOff)) {
             throw failure(errors, result.path("api_error_status").asInt(0), said);
+        }
+        if (stopped) {
+            return new ClaudeMessages.Reply("", true, false);
         }
         if (cutOff) {
             return new ClaudeMessages.Reply(String.join("\n", firstPiece), false, true);

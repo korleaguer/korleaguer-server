@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,7 +34,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Claude Code CLI로 묻는 길(ClaudeCli): CLI를 어떤 옵션·환경 변수로 돌리는지와 CLI의 출력을 어떻게 읽는지.
  * CLI는 돌리지 않는다. 가짜 실행기가 저장해 둔 실제 출력을 돌려준다
- * (claude-cli/*.jsonl: CLI 2.1.352·2.1.355의 stream-json 출력에서 읽는 필드만 남겼다. 생각 블록의 서명은 지웠다).
+ * (claude-cli/*.jsonl: CLI 2.1.352·2.1.355의 stream-json 출력에서 읽는 필드만 남겼다. 생각 블록의 서명은 지웠다.
+ * asked-for-text, stopped-then-answered, refused, rate-limited, login-not-allowed는 가짜 API가 그런 응답을 주게 해
+ * 받은 CLI의 출력이다).
  */
 class ClaudeCliTest {
 
@@ -82,7 +85,7 @@ class ClaudeCliTest {
         assertThat(recorded.environment).containsOnlyKeys("HOME", "CLAUDE_CONFIG_DIR", "PATH", "CLAUDE_CODE_OAUTH_TOKEN",
                 "MAX_THINKING_TOKENS", "CLAUDE_CODE_MAX_OUTPUT_TOKENS", "CLAUDE_CODE_MAX_RETRIES", "API_TIMEOUT_MS",
                 "DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
-                "CLAUDE_CODE_DISABLE_CLAUDE_MDS");
+                "CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_DISABLE_ATTACHMENTS");
         assertThat(recorded.environment)
                 .containsEntry("CLAUDE_CODE_OAUTH_TOKEN", "test-token")
                 .containsEntry("HOME", home.toString())
@@ -90,7 +93,9 @@ class ClaudeCliTest {
                 // 답 길이 상한 1500 + 생각용 여유 8000
                 .containsEntry("CLAUDE_CODE_MAX_OUTPUT_TOKENS", "9500")
                 .containsEntry("CLAUDE_CODE_MAX_RETRIES", "1")
-                .containsEntry("API_TIMEOUT_MS", "60000");
+                .containsEntry("API_TIMEOUT_MS", "60000")
+                // 없으면 기사 본문의 '@경로'를 CLI가 그 파일의 내용으로 펼쳐 모델에 보낸다
+                .containsEntry("CLAUDE_CODE_DISABLE_ATTACHMENTS", "1");
         // 요청 한 번은 60초, 프로세스는 그 세 배까지 기다린다
         assertThat(recorded.timeout).isEqualTo(Duration.ofSeconds(180));
     }
@@ -262,41 +267,80 @@ class ClaudeCliTest {
     @Test
     @DisplayName("권한이 없다는 답(403)도 자격 증명 거절로 알린다")
     void aForbiddenAnswerIsAlsoARejectedCredential() {
-        // given
-        // 받아 둔 출력이 없어 문서에 적힌 모양으로 만들었다
-        String stdout = failure("oauth_org_not_allowed", 403, "API Error: 403 OAuth authentication is not allowed");
-
         // when // then
-        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(1, stdout)))
+        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(1, saved("login-not-allowed"))))
                 .isInstanceOf(ClaudeBackend.Rejected.class);
     }
 
     @Test
     @DisplayName("사용량 제한(429) 같은 다른 오류는 다음에 다시 물을 수 있는 실패로 알린다")
     void otherErrorsAreFailuresThatCanBeAskedAgainLater() {
-        // given
-        // 받아 둔 출력이 없어 문서에 적힌 모양으로 만들었다
-        String stdout = failure("rate_limit", 429, "API Error: 429 rate limited");
-
         // when // then
-        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(1, stdout)))
+        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(1, saved("rate-limited"))))
                 .isInstanceOf(ClaudeBackend.Unavailable.class)
-                .hasMessage("Claude Code: rate_limit: API Error: 429 rate limited");
+                .hasMessageStartingWith("Claude Code: rate_limit: API Error: Server is temporarily limiting requests");
     }
 
     @Test
-    @DisplayName("모델이 답을 거절하면 거절했다고 알린다")
-    void aRefusalIsReportedAsRefused() {
+    @DisplayName("CLI가 다시 물어도 모델이 답을 거절하면 오류가 아니라 거절로 알린다")
+    void aRefusalIsReportedAsRefusedAndNotAsAnError() {
+        // when
+        // CLI는 거절을 오류 말이 든 답 메시지와 오류 결과로 낸다. 오류로 넘기면 같은 기사를 수집 때마다 다시 묻는다
+        ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(1, saved("refused")));
+
+        // then
+        assertThat(reply.refused()).isTrue();
+    }
+
+    @Test
+    @DisplayName("안전 분류기가 답을 끊으면 CLI가 다시 물어 받은 답이 있어도 거절로 알리고 어느 글도 쓰지 않는다")
+    void anAnswerStoppedByTheClassifierIsRefusedEvenIfTheCliGotAnotherAnswer() {
+        // when
+        ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(0, saved("stopped-then-answered")));
+
+        // then
+        assertThat(reply).isEqualTo(new ClaudeMessages.Reply("", true, false));
+    }
+
+    @Test
+    @DisplayName("생각만 하고 글이 없어 CLI가 다시 물었으면 다시 받은 답을 온전한 답으로 돌려준다")
+    void anAnswerGivenAfterTheCliAskedForTextIsUsedWhole() {
+        // when
+        ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(0, saved("asked-for-text")));
+
+        // then
+        assertThat(reply).isEqualTo(new ClaudeMessages.Reply(
+                "제목: 다시 쓴 답\n다시 쓴 첫 문장이다.\n다시 쓴 둘째 문장이다.", false, false));
+    }
+
+    @Test
+    @DisplayName("CLI가 모르는 말로 다시 물었으면 어느 답이 온전한지 알 수 없어 답을 쓰지 않는다")
+    void anAnswerAfterAnUnknownFollowUpIsNotUsed() {
         // given
-        // 받아 둔 출력이 없어 API의 stop_reason 값으로 만들었다
-        String stdout = "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"stop_reason\":\"refusal\","
-                + "\"num_turns\":1,\"result\":\"\"}\n";
+        String stdout = saved("asked-for-text").replace("[Your previous response had no visible output", "Something new");
 
         // when
         ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(0, stdout));
 
         // then
-        assertThat(reply.refused()).isTrue();
+        assertThat(reply).isEqualTo(new ClaudeMessages.Reply("", true, false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"asked-for-text, false, true", "stopped-then-answered, true, false"})
+    @DisplayName("CLI가 다시 묻던 중 제한 시간을 넘기면 실패가 아니라 쓸 글이 없는 답으로 알린다")
+    void anAnswerKilledWhileTheCliWasAskingAgainIsAnAnswerWithoutText(String output, boolean refused, boolean truncated) {
+        // given
+        // 다시 묻는 말까지만 나오고 끊겼다(결과 줄이 없다)
+        String all = saved(output);
+        String stdout = all.substring(0, all.indexOf('\n', all.indexOf("\"type\":\"user\"")));
+
+        // when
+        // 실패(Unavailable)로 넘기면 그 기사의 시도로 세지 않아 같은 기사를 수집 때마다 다시 묻는다
+        ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(-1, stdout, true));
+
+        // then
+        assertThat(reply).isEqualTo(new ClaudeMessages.Reply("", refused, truncated));
     }
 
     @ParameterizedTest(name = "출력 [{0}]")
