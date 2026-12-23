@@ -35,7 +35,11 @@ public class MlbAsk {
         /** 팀 타자 시즌 기록(열쇠: '시즌 MLB 팀 번호'). 받은 시각(이슈 #573) */
         TEAM_HITTERS,
         /** 다음 시즌 개막 일정(열쇠: 다음 시즌 연도). 받은 날(이슈 #573) */
-        OPENING_GAMES
+        OPENING_GAMES,
+        /** 영상 목록용 지난 시즌 기록(열쇠: '시즌 MLB 선수 번호'). 받다 실패했거나 빈 답이 온 날(이슈 #594) */
+        PAST_SEASON_FAILED,
+        /** 지난 포스트시즌 경기 가운데 못 받은 박스스코어(열쇠 없음). 다시 물은 날(이슈 #594) */
+        PAST_POSTSEASON_RETRY
     }
 
     @Id

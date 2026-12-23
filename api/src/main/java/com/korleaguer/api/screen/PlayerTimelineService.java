@@ -72,6 +72,11 @@ public class PlayerTimelineService {
     /** 요청할 수 있는 시즌 범위(말도 안 되는 값을 400으로) */
     static final int MIN_SEASON = 1900;
     static final int MAX_SEASON = 2100;
+    /**
+     * 연표를 고를 수 있는 첫 시즌. 이동·마이너 기록까지 갖춘 것이 2026 시즌부터다. 그 전 시즌은 영상 목록에 쓸 메이저 경기만 받는다
+     * (수집의 PastSeasonRefresher)
+     */
+    static final int FIRST_SEASON = 2026;
 
     private final PlayerRepository players;
     private final PlayerMoveRepository moves;
@@ -137,7 +142,7 @@ public class PlayerTimelineService {
     }
 
     /**
-     * 경기 기록(메이저·마이너)이 있는 시즌(오름차순, 지금 시즌까지). 이동 기록만 있는 해(운영 2025)는 넣지 않는다: 경기 없이
+     * 경기 기록(메이저·마이너)이 있는 시즌(오름차순, FIRST_SEASON부터 지금 시즌까지). 이동이나 경기 기록이 덜 갖춰진 해는 넣지 않는다:
      * 첫 이동만으로 시작 상태를 정하면 콜업 전 구간이 메이저로 칠해지는 것처럼 띠가 틀린다
      */
     private List<Integer> seasons() {
@@ -145,7 +150,7 @@ public class PlayerTimelineService {
         all.addAll(appearances.findSeasons());
         all.addAll(minorGameLogs.findSeasons());
         int current = currentSeason.current();
-        return all.stream().filter(season -> season <= current).toList();
+        return all.stream().filter(season -> season >= FIRST_SEASON && season <= current).toList();
     }
 
     /** 선수마다 from~to의 이동(날짜 오름차순, 팬에게 보일 것만)과 옮겨 간 팀의 이름·단계 */

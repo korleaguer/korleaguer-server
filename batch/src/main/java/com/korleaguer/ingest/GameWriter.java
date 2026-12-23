@@ -5,6 +5,7 @@ import com.korleaguer.client.MlbGameLogSplit;
 import com.korleaguer.client.MlbScheduleGame;
 import com.korleaguer.client.MlbStat;
 import com.korleaguer.client.MlbTeam;
+import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.AppearanceRepository;
 import com.korleaguer.domain.Game;
@@ -59,15 +60,18 @@ public class GameWriter {
     private final PlayerRepository players;
     private final PlayerSeasonRepository seasons;
     private final PlayerWriter playerWriter;
+    private final CurrentSeason currentSeason;
 
     public GameWriter(GameRepository games, AppearanceRepository appearances, TeamRepository teams,
-                      PlayerRepository players, PlayerSeasonRepository seasons, PlayerWriter playerWriter) {
+                      PlayerRepository players, PlayerSeasonRepository seasons, PlayerWriter playerWriter,
+                      CurrentSeason currentSeason) {
         this.games = games;
         this.appearances = appearances;
         this.teams = teams;
         this.players = players;
         this.seasons = seasons;
         this.playerWriter = playerWriter;
+        this.currentSeason = currentSeason;
     }
 
     /**
@@ -91,13 +95,16 @@ public class GameWriter {
     /**
      * 시즌 백필 한 번을 한 트랜잭션으로 저장한다: 일정(경기), 선수들의 gameLog(타격·투구), 그리고 선수·시즌 "받았음" 표시.
      * gameLog가 이미 기록을 주므로 정규시즌의 끝난 지 오래된 경기는 바로 settled로 둔다(박스스코어를 받지 않는다).
-     * 포스트시즌 경기는 gameLog에 없으므로 그대로 두어 박스스코어로 받게 한다.
+     * 포스트시즌 경기는 gameLog에 없으므로 박스스코어로 받게 한다(지난 시즌이면 굳은 경기도 다시 연다).
      */
     public SeasonSaveResult saveSeason(int season, List<MlbScheduleGame> schedule, List<PlayerLogs> logs, Instant now) {
         List<Long> savedGames = saveGames(schedule, now);
         for (Game game : games.findAllById(savedGames)) {
             if (SeasonType.of(game.getSeasonType()) == SeasonType.REGULAR) {
                 game.settleIfDue(now);
+            } else if (season < currentSeason.current() && game.isFinal()) {
+                // 다른 선수 때문에 이미 굳은 경기에는 나중에 명단에 들어온 선수의 기록이 없다. 지난 시즌은 다시 받게 연다
+                game.reopenBoxscore();
             }
         }
         int savedLines = 0;
@@ -107,6 +114,10 @@ public class GameWriter {
             LineCount count = saveGameLog(player, playerLogs.hitting(), playerLogs.pitching());
             savedLines += count.saved();
             skippedLines += count.skipped();
+            if (count.saved() == 0 && season < currentSeason.current()) {
+                // 지난 시즌인데 저장한 기록이 없으면 MLB가 기록이나 일정을 비워 보낸 것일 수 있어 "받았음"으로 두지 않는다
+                continue;
+            }
             seasons.find(player.getId(), season).ifPresentOrElse(
                     marker -> marker.refetched(now),
                     () -> seasons.save(new PlayerSeason(player, season, now)));
@@ -139,7 +150,7 @@ public class GameWriter {
                 if (side.team() == null || side.team().id() == null) {
                     continue;
                 }
-                Team team = saveTeam(side.team());
+                Team team = saveTeam(side.team(), game.getSeason());
                 for (Map.Entry<Long, Long> ours : playerIdByMlbId.entrySet()) {
                     MlbBoxscore.Player line = side.player(ours.getKey());
                     if (line == null || (line.batting() == null && line.pitching() == null)) {
@@ -221,7 +232,7 @@ public class GameWriter {
                 // (나중에 명단에 들어온 선수의 시즌 백필 등). 안 그러면 fillLineups가 이 경기를 다시 보지 않는다.
                 game.markLineupsUnchecked();
             }
-            appearance.update(saveTeam(team), hit == null ? null : toBatting(hit.stat()),
+            appearance.update(saveTeam(team, game.getSeason()), hit == null ? null : toBatting(hit.stat()),
                     pitch == null ? null : toPitching(pitch.stat()));
             appearances.save(appearance);
             saved++;
@@ -254,7 +265,8 @@ public class GameWriter {
             return null;
         }
         Game game = games.findById(source.gamePk()).orElseGet(() -> new Game(source.gamePk()));
-        game.update(season, seasonType.stored(), start, saveTeam(sides.home().team()), saveTeam(sides.away().team()),
+        game.update(season, seasonType.stored(), start,
+                saveTeam(sides.home().team(), season), saveTeam(sides.away().team(), season),
                 sides.home().score(), sides.away().score(),
                 state,
                 source.venue() == null ? null : source.venue().name());
@@ -277,11 +289,14 @@ public class GameWriter {
                 && source.officialDate() != null;
     }
 
-    private Team saveTeam(MlbTeam source) {
+    // 지난 시즌 경기에는 그해 팀 이름이 온다(2021 Cleveland Indians, 2024 Oakland Athletics). 이미 아는 이름을 옛 이름으로 바꾸지 않는다
+    private Team saveTeam(MlbTeam source, int season) {
         Team team = teams.findById(source.id()).orElseGet(() -> new Team(source.id()));
         String abbreviation = MlbTeams.abbreviation(source.id());
+        boolean keepName = source.name() == null
+                || (season < currentSeason.current() && team.getNameEn() != null);
         team.update(abbreviation != null ? abbreviation : source.abbreviation(),
-                source.name() != null ? source.name() : team.getNameEn());
+                keepName ? team.getNameEn() : source.name());
         return teams.save(team);
     }
 

@@ -71,7 +71,7 @@ class VideosOrderTest {
                 video(line(2, 0, "2026-08-27T10:00:00+09:00"), "끝내기 안타"));
 
         // when
-        List<VideosResponse.Video> videos = VideosService.order(flat, false);
+        List<VideosResponse.Video> videos = VideosService.order(flat, 2026, false);
 
         // then
         assertThat(titles(videos)).containsExactly("끝내기 안타", "솔로 홈런 (시즌 10호)", "솔로 홈런 (시즌 9호)", "적시타",
@@ -96,7 +96,7 @@ class VideosOrderTest {
                 video(catchGame, "타점 땅볼 아웃"));
 
         // when
-        List<VideosResponse.Video> videos = VideosService.order(flat, false);
+        List<VideosResponse.Video> videos = VideosService.order(flat, 2026, false);
 
         // then
         assertThat(titles(videos)).containsExactly(
@@ -117,12 +117,46 @@ class VideosOrderTest {
                 video(line(1, 2, "2026-05-15T11:00:00+09:00"), "끝내기 안타"));
 
         // when
-        List<VideosResponse.Video> inSeason = VideosService.order(flat, true);
-        List<VideosResponse.Video> offSeason = VideosService.order(flat, false);
+        List<VideosResponse.Video> inSeason = VideosService.order(flat, 2026, true);
+        List<VideosResponse.Video> offSeason = VideosService.order(flat, 2026, false);
 
         // then
         assertThat(titles(inSeason)).containsExactly("투런 홈런", "슬라이딩 캐치", "끝내기 안타");
         assertThat(titles(offSeason)).containsExactly("끝내기 안타", "투런 홈런", "슬라이딩 캐치");
+    }
+
+    @Test
+    @DisplayName("시즌 중에는 이번 시즌 영상을 날짜순으로 먼저 두고 지난 시즌 영상을 장면 순으로 뒤에 잇는다")
+    void inSeasonPutsPastSeasonsAfterThisSeason() {
+        // given
+        List<VideosResponse.Video> flat = List.of(
+                video(line(1, 5, "2027-03-26T05:00:00+09:00"), "타점 땅볼 아웃"),
+                video(line(1, 4, "2027-03-25T09:00:00+09:00"), "슬라이딩 캐치"),
+                video(line(1, 3, "2026-09-27T10:00:00+09:00"), "적시타"),
+                video(line(2, 2, "2025-05-15T11:00:00+09:00"), "투런 홈런"),
+                video(line(2, 1, "2021-07-01T11:00:00+09:00"), "끝내기 안타"));
+
+        // when
+        List<VideosResponse.Video> videos = VideosService.order(flat, 2027, true);
+
+        // then
+        assertThat(titles(videos)).containsExactly("타점 땅볼 아웃", "슬라이딩 캐치", "끝내기 안타", "투런 홈런", "적시타");
+    }
+
+    @Test
+    @DisplayName("비시즌에는 지난 시즌 영상도 이번 시즌과 섞어 장면 순으로 둔다")
+    void offSeasonMixesSeasonsByScene() {
+        // given
+        List<VideosResponse.Video> flat = List.of(
+                video(line(1, 3, "2026-09-27T10:00:00+09:00"), "적시타"),
+                video(line(2, 2, "2026-05-15T11:00:00+09:00"), "투런 홈런"),
+                video(line(2, 1, "2021-07-01T11:00:00+09:00"), "솔로 홈런"));
+
+        // when
+        List<VideosResponse.Video> videos = VideosService.order(flat, 2026, false);
+
+        // then
+        assertThat(titles(videos)).containsExactly("투런 홈런", "솔로 홈런", "적시타");
     }
 
     @ParameterizedTest(name = "{0} → {1}")

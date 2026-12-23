@@ -25,6 +25,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -36,7 +37,8 @@ import java.util.Set;
  * 영상(쇼츠) 메뉴의 하이라이트 목록(GET /api/videos, 이슈 #516). DB만 읽는다(ARCHITECTURE.md §3).
  * <ul>
  *   <li>하이라이트는 수집(ingest.GameDetailIngest)이 선수 × 경기 상세(player_game_detail)에 받아 둔 것이다. 여기서 MLB를 부르지 않는다.</li>
- *   <li>그 시즌 우리 선수 메이저 기록(정규시즌·포스트시즌)이 있는 경기의 상세만 본다. 마이너 경기는 영상이 없다.</li>
+ *   <li>지금 선수들의 메이저 기록(정규시즌·포스트시즌)이 있는 경기의 상세를 시즌을 가리지 않고 본다(이슈 #594). 지난 시즌 경기는
+ *       수집(ingest.PastSeasonRefresher)이 2019 시즌부터 넣는다. 마이너 경기는 영상이 없다.</li>
  *   <li>한국어 제목은 경기 상세처럼 번역 표에서 응답 때 붙인다(아직 없으면 null).</li>
  *   <li>영상 스위치(korleaguer.videos.enabled)를 끄면 빈 목록이다(경기 상세와 같은 스위치).</li>
  *   <li>순서는 장면 종류 순이다(order, 이슈 #566). 시즌 중인지는 홈과 같은 기준(OffSeasonFinder.inSeason)으로 본다.</li>
@@ -90,7 +92,7 @@ public class VideosService {
         }
         List<Long> playerIds = players.findAll().stream().map(Player::getId).toList();
         Map<PlayerGame, Appearance> played = new HashMap<>();
-        for (Appearance appearance : appearances.findSeason(playerIds, season, SEASON_TYPES)) {
+        for (Appearance appearance : appearances.findAllSeasons(playerIds, SEASON_TYPES)) {
             played.put(new PlayerGame(appearance.getPlayer().getId(), appearance.getGame().getGamePk()), appearance);
         }
         if (played.isEmpty()) {
@@ -110,7 +112,8 @@ public class VideosService {
             }
         }
         // 장면 종류는 한국어 제목으로 나누므로 제목을 붙인 뒤에 순서를 정한다
-        return new VideosResponse(season, order(withKoreanTitles(flatten(found)), offSeasons.inSeason(clock.instant())));
+        return new VideosResponse(season,
+                order(withKoreanTitles(flatten(found)), season, offSeasons.inSeason(clock.instant())));
     }
 
     /**
@@ -129,10 +132,11 @@ public class VideosService {
      * 영상 메뉴 순서(이슈 #566, 재구성 시안 2026-12-13): 장면 종류 순(끝내기 → 홈런 → 안타·타점 → 수비·기타 → 땅볼·희생 → ABS),
      * 같은 종류 안에서는 최신 경기부터. 한 선수 한 경기에서는 장면이 가장 앞인 영상 하나만 제 자리에 두고(같으면 먼저 올라온 것),
      * 나머지는 수비·기타와 땅볼·희생 사이로 보낸다(땅볼·희생과 ABS는 그 종류 맨 뒤). 같은 경기 영상이 앞에 몰리지 않게 한다.
-     * 시즌 중이면 경기 날짜(한국 시각)가 먼저다: 늦은 날부터, 같은 날 안에서만 위 순서. 나머지가 같으면 flatten 순서를 지킨다.
-     * 비시즌 2026 운영 영상 180개로 첫 장이 김하성 8월 27일 끝내기 안타다
+     * 비시즌에는 모든 시즌을 섞어 위 순서로 둔다. 시즌 중이면 이번 시즌(season) 영상이 먼저고 그 안에서는 경기 날짜(한국 시각)가 먼저다:
+     * 늦은 날부터, 같은 날 안에서만 위 순서. 지난 시즌 영상은 그 뒤에 위 순서로 잇는다(개막 직후 새 영상이 적을 때 화면이 비지 않게).
+     * 나머지가 같으면 flatten 순서를 지킨다. 비시즌 2026 운영 영상 180개로 첫 장이 김하성 8월 27일 끝내기 안타다
      */
-    static List<VideosResponse.Video> order(List<VideosResponse.Video> videos, boolean inSeason) {
+    static List<VideosResponse.Video> order(List<VideosResponse.Video> videos, int season, boolean inSeason) {
         Map<PlayerGame, VideosResponse.Video> leads = new HashMap<>();
         for (VideosResponse.Video video : videos) {
             leads.merge(key(video), video, (kept, next) -> next.scene().ordinal() < kept.scene().ordinal() ? next : kept);
@@ -141,12 +145,18 @@ public class VideosService {
         Comparator<VideosResponse.Video> sceneFirst = bySlot
                 .thenComparing(Comparator.comparing((VideosResponse.Video v) -> v.game().startTimeKst()).reversed());
         Comparator<VideosResponse.Video> order = inSeason
-                ? Comparator.comparing((VideosResponse.Video v) -> v.game().startTimeKst().toLocalDate()).reversed()
+                ? Comparator.comparing((VideosResponse.Video v) -> seasonDay(v, season)).reversed()
                         .thenComparing(sceneFirst)
                 : sceneFirst;
         List<VideosResponse.Video> sorted = new ArrayList<>(videos);
         sorted.sort(order); // 안정 정렬이라 같은 자리는 flatten 순서 그대로다
         return List.copyOf(sorted);
+    }
+
+    /** 이번 시즌 영상이면 경기 날짜, 지난 시즌이면 가장 이른 날(모두 같은 자리라 이번 시즌 뒤에서 장면 순으로 선다) */
+    private static LocalDate seasonDay(VideosResponse.Video video, int season) {
+        LocalDate day = video.game().startTimeKst().toLocalDate();
+        return day.getYear() == season ? day : LocalDate.MIN;
     }
 
     /**

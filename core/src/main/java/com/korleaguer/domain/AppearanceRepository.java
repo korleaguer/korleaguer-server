@@ -40,6 +40,17 @@ public interface AppearanceRepository extends JpaRepository<Appearance, Long> {
             """)
     List<Appearance> findSeason(Collection<Long> playerIds, int season, Collection<String> seasonTypes);
 
+    /** 주어진 선수들의 모든 시즌 기록 중 seasonTypes 경기 것(영상 목록). 그 밖은 findSeason과 같다 */
+    @Query("""
+            select a from Appearance a
+            join fetch a.game g
+            join fetch g.homeTeam
+            join fetch g.awayTeam
+            join fetch a.team
+            where a.player.id in :playerIds and g.seasonType in :seasonTypes
+            """)
+    List<Appearance> findAllSeasons(Collection<Long> playerIds, Collection<String> seasonTypes);
+
     /**
      * 한 선수가 그 시즌 seasonTypes 경기에 남긴 기록과, 같은 경기에 다른 선수가 남긴 기록(같은 경기 맞대결, 이슈 #217).
      * 기록은 우리 선수 것만 저장하므로 한 경기에 줄이 둘 이상이면 우리 선수가 같이 나온 경기다
@@ -57,17 +68,17 @@ public interface AppearanceRepository extends JpaRepository<Appearance, Long> {
     List<Appearance> findSeasonInGamesOf(long playerId, int season, Collection<String> seasonTypes);
 
     /**
-     * 선발·교체를 아직 모르는 기록이 있는 굳은(settled) 경기 중, 박스스코어로 채워 보지 않은 경기(최근 경기부터).
+     * 그 시즌의 선발·교체를 아직 모르는 기록이 있는 굳은(settled) 경기 중, 박스스코어로 채워 보지 않은 경기(최근 경기부터).
      * 지난 경기를 뒤에서 천천히 채울 때 쓴다. 굳기 전 경기는 경기 갱신·재확인에서 박스스코어를 받을 때 채운다.
      * 채워 본 경기라도 그 뒤 시즌 백필로 새 기록이 생기면 다시 채워 보지 않은 경기가 된다(GameWriter.saveGameLog).
      */
     @Query("""
             select distinct g from Appearance a
             join a.game g
-            where a.lineup is null and g.settled = true and g.lineupsChecked = false
+            where g.season = :season and a.lineup is null and g.settled = true and g.lineupsChecked = false
             order by g.startTimeUtc desc
             """)
-    List<Game> findGamesMissingLineups(Pageable page);
+    List<Game> findGamesMissingLineups(int season, Pageable page);
 
     /** 주어진 선수들의 기록 중 주어진 경기들 것 */
     @Query("""
