@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,15 +63,18 @@ class ProcessCommandRunnerTest {
     }
 
     @Test
-    @DisplayName("제한 시간 안에 끝나지 않는 명령은 죽이고 시간 초과로 알린다")
-    void aCommandThatRunsOverTheTimeLimitIsKilled() throws IOException {
+    @DisplayName("제한 시간 안에 끝나지 않는 명령은 죽이고, 그때까지 나온 출력과 함께 시간 초과로 알린다")
+    void aCommandThatRunsOverTheTimeLimitIsKilledAndItsOutputSoFarIsKept() throws IOException, InterruptedException {
         // given
         long started = System.nanoTime();
 
-        // when // then
-        assertThatThrownBy(() -> runner.run(List.of("/bin/sh", "-c", "sleep 30"), Map.of("PATH", "/usr/bin:/bin"),
-                directory, "", Duration.ofMillis(300)))
-                .isInstanceOf(TimeoutException.class);
+        // when
+        CommandRunner.Finished finished = runner.run(List.of("/bin/sh", "-c", "echo started; sleep 30; echo done"),
+                Map.of("PATH", "/usr/bin:/bin"), directory, "", Duration.ofSeconds(2));
+
+        // then
+        assertThat(finished.timedOut()).isTrue();
+        assertThat(finished.stdout()).isEqualTo("started\n");
         // 30초를 다 기다리지 않았다
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
         assertThat(filesIn(directory)).isEmpty();

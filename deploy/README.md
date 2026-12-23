@@ -264,14 +264,16 @@ KORLEAGUER_LOGIN_KAKAO_ADMIN_KEY=...      # 카카오 앱 키의 어드민 키. 
 
 기사 요약, 행선지 구단 고르기, 하이라이트 제목 번역은 Claude에 묻는다. 서버 `api.env`에 아래 둘 중 하나가 있어야 켜지고, 둘 다 없으면 이 세 기능만 꺼진다(나머지는 그대로 돈다). 값은 사용자가 직접 넣는다(대화·저장소에 옮기지 않는다). 넣은 뒤 API를 다시 배포해야 읽는다.
 
+**로그인 토큰을 넣기 전에** 서버의 `/srv/korleaguer/compose.yaml`에서 API 컨테이너 상한(`x-api`의 `mem_limit`)이 1280MB인지 먼저 본다. 이 파일은 배포 때 바뀌지 않아서 직접 넣어야 한다(아래 "서버 설정 파일이 바뀌면"). 옛 상한(768MB)인 채로 토큰을 넣으면 CLI가 돌 때 메모리가 모자라 API가 죽을 수 있다.
+
 | 변수 | 무엇 | 쓰는 것 |
 |---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code 로그인 토큰. 내 컴퓨터 터미널에서 `claude setup-token`으로 만든다(1년짜리) | 구독의 사용 한도 |
 | `ANTHROPIC_API_KEY` | Claude Console에서 만든 API 키 | API 크레딧 |
 
 - **고르는 순서:** 로그인 토큰이 있으면 Claude Code CLI로 묻는다(API 키가 함께 있어도). 토큰이 있는데 이미지에 `claude` 명령이 없으면 오류 로그를 남기고 API 키로 묻는다. 어느 쪽인지는 시작 로그 `news: article summaries are on, asking through ClaudeCli`(또는 `ClaudeApi`)로 안다.
-- **로그인 토큰으로 물을 때 도는 것:** 요청마다 `claude -p` 프로세스를 하나 띄운다(`news.ClaudeCli`). 한 번에 하나만 돌고 150~200MB를 쓴다(API 컨테이너 상한이 1024MB인 이유, `compose.yaml`). 기사 본문은 믿을 수 없는 글이라 CLI의 도구·MCP·설정 파일·명령을 모두 끄고, 서버의 다른 환경 변수(DB 비밀번호 등)는 CLI에 넘기지 않는다. Claude Code는 요약 모델(`claude-haiku-5-5`)의 생각(thinking)을 끌 수 없어서, API로 물을 때와 달리 모델이 답하기 전에 생각할 수 있다. 그만큼 느리고 사용량이 더 든다(Mac에서 실제 기사로 잰 값: 요약 한 건 2~10초에 출력 240~2,300토큰이고 생각한 기사에서는 그 대부분이 생각이다. 제목 번역 한 건은 1초에 출력 10토큰 안팎이다. 2026-12-23).
-- **한계:** 구독 사용 한도를 내가 쓰는 Claude Code와 나눠 쓴다. 한도에 걸리면 그 차례를 쉬고 다음 차례에 다시 한다. 토큰이 거절되면(만료, 로그아웃) 오류 로그 `Claude Code rejected CLAUDE_CODE_OAUTH_TOKEN`을 남기고 API를 다시 띄울 때까지 세 기능을 끈다. 토큰은 1년 뒤 만료되므로 그 전에 새로 만들어 넣는다.
+- **로그인 토큰으로 물을 때 도는 것:** 요청마다 `claude -p` 프로세스를 하나 띄운다(`news.ClaudeCli`). 한 번에 하나만 돌고 150~200MB를 쓴다(API 컨테이너 상한이 1280MB인 이유, `compose.yaml`. 리눅스 arm64 이미지에서 상한 160MB로도 돌았다). 기사 본문은 믿을 수 없는 글이라 CLI의 도구·MCP·설정 파일·명령을 모두 끄고, 서버의 다른 환경 변수(DB 비밀번호 등)는 CLI에 넘기지 않는다. Claude Code는 요약 모델(`claude-haiku-5-5`)의 생각(thinking)을 끌 수 없어서, API로 물을 때와 달리 모델이 답하기 전에 생각할 수 있다. 그만큼 느리고 사용량이 더 든다(Mac에서 실제 기사로 잰 값: 요약 한 건 2~10초에 출력 240~2,300토큰이고 생각한 기사에서는 그 대부분이 생각이다. 제목 번역 한 건은 1초에 출력 10토큰 안팎이다. 2026-12-23).
+- **한계:** 구독 사용 한도를 내가 쓰는 Claude Code와 나눠 쓴다. 한도에 걸리면 그 차례를 쉬고 다음 차례에 다시 한다. 행선지 고르기는 밀린 기사가 많으면 한 차례에 120건까지 묻는데, 건마다 프로세스를 띄우므로 API로 물을 때보다 오래 걸린다(Mac에서 건당 1.6초). 토큰이 거절되면(만료, 로그아웃) 오류 로그 `Claude Code rejected CLAUDE_CODE_OAUTH_TOKEN`을 남기고 API를 다시 띄울 때까지 세 기능을 끈다. 토큰은 1년 뒤 만료되므로 그 전에 새로 만들어 넣는다.
 - **API 키로 바꿀 때:** 개인 운영 규모에서 쓰는 방법이다. Anthropic은 서비스를 만드는 개발자에게 API 키를 안내하므로, 규모가 커지면 API 키로 바꾼다. `api.env`에서 토큰 줄을 지우고 `ANTHROPIC_API_KEY`를 넣은 뒤 다시 배포한다. 요약 판(`prompt_version`)이 같아서 다시 요약하지 않는다.
 - **CLI 판 올리기:** `Dockerfile`의 `CLAUDE_CODE_VERSION`을 바꾼다(`apt-cache madison claude-code`로 있는 판을 본다). 그 판에서 `ClaudeCli`가 넘기는 옵션이 그대로 있는지, 출력이 `client/src/test/resources/claude-cli/`의 모양과 같은지 확인한다. `-p`의 기본 동작이 `--bare`로 바뀐 판은 로그인 토큰을 읽지 않으므로 올리지 않는다.
 

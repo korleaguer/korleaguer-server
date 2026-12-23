@@ -60,7 +60,7 @@ COPY --from=app /extracted/application/ ./
 USER app
 # 힙은 576MB까지 쓰고, 메모리가 모자라면 멈춰 다시 띄워지게 한다. 힙을 컨테이너 상한의 비율로 잡지 않는 것은
 # Claude Code CLI 프로세스(한 번에 하나, 150~200MB)가 같은 상한을 나눠 쓰기 때문이다. 컨테이너 상한
-# (deploy/compose.yaml의 x-api mem_limit)은 힙 + JVM의 나머지(약 200MB) + CLI를 담게 잡는다.
+# (deploy/compose.yaml의 x-api mem_limit)은 힙 + JVM의 나머지(200~250MB) + CLI에 여유를 더해 잡는다.
 # JIT은 C1(빠르고 가벼운 컴파일러)만 쓴다(TieredStopAtLevel=1). 서버(Raspberry Pi 4)처럼 CPU가 빠듯하면
 # C2(최적화 컴파일러)가 시동 중 CPU를 크게 잡아 시동이 두 배 넘게 걸린다. 캐시된 응답 위주인 이 API는
 # C1만으로도 데운 뒤 응답이 느려지지 않았다(로컬에서 Pi 흉내로 시동 −55%, 메모리 −90MB, 2026-11-11 실측).

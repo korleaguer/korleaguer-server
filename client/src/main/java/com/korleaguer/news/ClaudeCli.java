@@ -21,7 +21,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -34,6 +33,7 @@ import java.util.stream.StreamSupport;
  *   <li>CLI 프로세스에는 여기서 정한 환경 변수만 준다. 서버의 다른 비밀값(DB 비밀번호 등)은 넘어가지 않는다.</li>
  *   <li>한 번에 하나만 돌린다. 프로세스 하나가 메모리를 150~200MB 쓴다(컨테이너 상한은 deploy/compose.yaml).</li>
  *   <li>API로 물을 때와 달리 모델이 답하기 전에 생각할 수 있다(THINKING_ROOM). 그만큼 느리고 사용량이 더 든다.</li>
+ *   <li>CLI가 답처럼 내놓는 오류 말(사용 한도, 로그인 실패)을 답으로 쓰지 않는다(read).</li>
  * </ul>
  * CLI의 옵션과 출력 모양은 이미지에 넣은 CLI 판(Dockerfile의 CLAUDE_CODE_VERSION)에서 확인한 것이다.
  */
@@ -143,8 +143,6 @@ final class ClaudeCli implements ClaudeBackend {
                     processTimeout);
         } catch (IOException e) {
             throw new Unavailable("Claude Code: could not run (" + e.getMessage() + ")", e);
-        } catch (TimeoutException e) {
-            throw new Unavailable("Claude Code: " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new Unavailable("Claude Code: interrupted", e);
@@ -205,7 +203,10 @@ final class ClaudeCli implements ClaudeBackend {
      *   <li>답이 길이 제한에 걸리면 CLI는 스스로 이어 쓰게 하고(세 번까지), 결과의 글에는 마지막 조각만 담는다.
      *       그래서 이어 썼으면(이어 쓰라는 user 메시지가 있거나 max_output_tokens 오류) 첫 조각만 쓰고 잘렸다고 돌려준다.
      *       API가 길이 제한에서 끊어 준 답과 같은 모양이다. 생각만 하다 제한에 걸렸으면 첫 조각이 빈 글이다.</li>
-     *   <li>오류로 끝났으면(is_error) 결과의 글은 답이 아니라 오류 말이다.</li>
+     *   <li>CLI는 오류를 답 메시지 모양으로 낸다(error에 종류를 적고 글에 오류 말을 담는다). 길이 제한 말고 다른 오류가
+     *       하나라도 있으면, 이어 쓰던 중이었든 결과가 is_error가 아니든 답으로 쓰지 않고 실패로 넘긴다.</li>
+     *   <li>제한 시간을 넘겨 죽였으면(timedOut) 결과가 없다. 이어 쓰던 중이었으면 첫 조각만 쓰고 잘렸다고 돌려준다
+     *       (그 기사의 시도로 세어져 같은 기사를 끝없이 다시 묻지 않는다). 아니면 다음에 다시 물을 실패다.</li>
      * </ul>
      */
     static ClaudeMessages.Reply read(CommandRunner.Finished finished) {
@@ -234,28 +235,47 @@ final class ClaudeCli implements ClaudeBackend {
                 }
             }
         }
+        // 길이 제한은 오류가 아니라 잘린 답이다. errors에는 그 밖의 오류만 남긴다
+        boolean overLimit = errors.remove("max_output_tokens");
+        boolean cutOff = continued || overLimit;
         if (result == null) {
-            throw new Unavailable("Claude Code: ended without a result (exit code " + finished.exitCode() + ")", null);
+            if (!errors.isEmpty()) {
+                throw failure(errors, 0, "");
+            }
+            if (finished.timedOut() && cutOff) {
+                return new ClaudeMessages.Reply(String.join("\n", firstPiece), false, true);
+            }
+            throw new Unavailable(finished.timedOut()
+                    ? "Claude Code: did not finish in time"
+                    : "Claude Code: ended without a result (exit code " + finished.exitCode() + ")", null);
         }
         String stop = result.path("stop_reason").asString("");
         String said = result.path("result").asString("");
         if (stop.equals("refusal")) {
             return new ClaudeMessages.Reply(said, true, false);
         }
-        if (continued || errors.contains("max_output_tokens") || stop.equals("max_tokens")) {
+        cutOff = cutOff || stop.equals("max_tokens");
+        if (!errors.isEmpty() || (result.path("is_error").asBoolean(false) && !cutOff)) {
+            throw failure(errors, result.path("api_error_status").asInt(0), said);
+        }
+        if (cutOff) {
             return new ClaudeMessages.Reply(String.join("\n", firstPiece), false, true);
         }
-        if (result.path("is_error").asBoolean(false)) {
-            int status = result.path("api_error_status").asInt(0);
-            String kind = errors.isEmpty() ? "error" : String.join(",", errors);
-            String reason = "Claude Code: " + kind + ": " + clip(said);
-            if (status == 401 || status == 403 || errors.stream().anyMatch(LOGIN_ERRORS::contains)) {
-                throw new Rejected("Claude Code rejected CLAUDE_CODE_OAUTH_TOKEN (" + (status > 0 ? status : kind) + ")",
-                        reason, null);
-            }
-            throw new Unavailable(reason, null);
-        }
         return new ClaudeMessages.Reply(said, false, false);
+    }
+
+    /**
+     * @param errors 답 메시지에 적힌 오류 종류(길이 제한은 뺀 것). 비어 있으면 종류를 모르는 오류다
+     * @param said   CLI가 남긴 오류 말
+     */
+    private static RuntimeException failure(Set<String> errors, int status, String said) {
+        String kind = errors.isEmpty() ? "error" : String.join(",", errors);
+        String reason = "Claude Code: " + kind + (said.isBlank() ? "" : ": " + clip(said));
+        if (status == 401 || status == 403 || errors.stream().anyMatch(LOGIN_ERRORS::contains)) {
+            return new Rejected("Claude Code rejected CLAUDE_CODE_OAUTH_TOKEN (" + (status > 0 ? status : kind) + ")",
+                    reason, null);
+        }
+        return new Unavailable(reason, null);
     }
 
     /** JSON이 아닌 줄은 빈 객체로 본다(무시된다) */

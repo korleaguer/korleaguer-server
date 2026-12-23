@@ -52,8 +52,9 @@ x-api: &api
     LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
   # 새 요청은 받지 않고 하던 요청을 끝낸 뒤 내려간다(Spring graceful shutdown)
   stop_grace_period: 30s
-  # JVM 힙 576MB(Dockerfile의 -Xmx) + JVM의 나머지 약 200MB + Claude Code CLI 프로세스 하나 150~200MB(README 'AI 요약 자격 증명')
-  mem_limit: 1024m
+  # JVM 힙 576MB(Dockerfile의 -Xmx) + JVM의 나머지 200~250MB + Claude Code CLI 프로세스 하나 150~200MB에 여유 약 250MB
+  # (README 'AI 요약 자격 증명'). 넘으면 커널이 가장 큰 프로세스인 JVM을 죽여 API가 다시 뜬다
+  mem_limit: 1280m
   depends_on:
     mysql:
       condition: service_healthy

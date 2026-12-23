@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 /**
  * 운영에서 쓰는 CommandRunner: 프로세스를 띄운다.
@@ -22,7 +21,7 @@ final class ProcessCommandRunner implements CommandRunner {
 
     @Override
     public Finished run(List<String> command, Map<String, String> environment, Path directory, String stdin,
-                        Duration timeout) throws IOException, TimeoutException, InterruptedException {
+                        Duration timeout) throws IOException, InterruptedException {
         Path in = Files.createTempFile(directory, "stdin", ".txt");
         Path out = Files.createTempFile(directory, "stdout", ".txt");
         try {
@@ -36,14 +35,15 @@ final class ProcessCommandRunner implements CommandRunner {
             builder.environment().clear();
             builder.environment().putAll(environment);
             Process process = builder.start();
+            boolean finished;
             try {
-                if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                    throw new TimeoutException("did not finish in " + timeout.toSeconds() + " seconds");
-                }
-                return new Finished(process.exitValue(), Files.readString(out, StandardCharsets.UTF_8));
+                finished = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
             } finally {
                 kill(process);
             }
+            // 죽인 뒤에 읽는다. 시간 초과면 그때까지 쓴 출력이다
+            String stdout = Files.readString(out, StandardCharsets.UTF_8);
+            return finished ? new Finished(process.exitValue(), stdout) : new Finished(-1, stdout, true);
         } finally {
             Files.deleteIfExists(in);
             Files.deleteIfExists(out);

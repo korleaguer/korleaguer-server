@@ -24,8 +24,8 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -190,6 +190,63 @@ class ClaudeCliTest {
         assertThat(reply.text()).startsWith("1\n2\n3\n").endsWith("19\n20\n").doesNotContain("API Error");
     }
 
+    @Test
+    @DisplayName("이어 쓰다가 제한 시간을 넘겨 죽인 답은 첫 조각만 쓰고 잘렸다고 알린다")
+    void anAnswerKilledWhileBeingContinuedIsTheFirstPieceMarkedCutOff() {
+        // given
+        // continued.jsonl에서 이어 쓰라는 말까지만 남기고, 쓰다 끊긴 줄을 붙였다(결과 줄이 없다)
+        String stdout = saved("continued").lines().limit(4).collect(Collectors.joining("\n"))
+                + "\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"te";
+
+        // when
+        // 실패(Unavailable)로 넘기면 그 기사의 시도로 세지 않아 같은 기사를 수집 때마다 다시 묻는다
+        ClaudeMessages.Reply reply = ClaudeCli.read(new CommandRunner.Finished(-1, stdout, true));
+
+        // then
+        assertThat(reply.truncated()).isTrue();
+        assertThat(reply.text()).startsWith("1\n2\n3\n").endsWith("29\n30\n");
+    }
+
+    @Test
+    @DisplayName("이어 쓰기 전에 제한 시간을 넘겨 죽인 답은 쓰던 글이 있어도 다음에 다시 물을 실패로 알린다")
+    void anAnswerKilledBeforeAnyContinuationIsAFailureEvenWithSomeText() {
+        // given
+        String stdout = saved("continued").lines().limit(3).collect(Collectors.joining("\n"));
+
+        // when // then
+        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(-1, stdout, true)))
+                .isInstanceOf(ClaudeBackend.Unavailable.class)
+                .hasMessage("Claude Code: did not finish in time");
+    }
+
+    @Test
+    @DisplayName("이어 쓰던 중 토큰이 거절되면 잘린 답이 아니라 자격 증명 거절로 알린다")
+    void aTokenRejectedWhileContinuingIsARejectedCredentialNotACutOffAnswer() {
+        // given
+        // 받아 둔 출력이 없어 continued.jsonl의 앞 네 줄에 rejected-token.jsonl의 오류 줄과 결과 줄을 이었다
+        String stdout = saved("continued").lines().limit(4).collect(Collectors.joining("\n")) + "\n"
+                + saved("rejected-token").lines().filter(line -> line.contains("authentication_failed")
+                        || line.contains("\"type\":\"result\"")).collect(Collectors.joining("\n"));
+
+        // when // then
+        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(1, stdout)))
+                .isInstanceOf(ClaudeBackend.Rejected.class);
+    }
+
+    @Test
+    @DisplayName("오류 말이 든 답 메시지가 있으면 결과가 오류로 끝나지 않았어도 그 말을 답으로 쓰지 않는다")
+    void anErrorMessageIsNeverUsedAsTheAnswerEvenWhenTheResultIsNotAnError() {
+        // given
+        // 받아 둔 출력이 없어 만들었다: 사용 한도에 걸린 말을 답 메시지로 내고 결과는 정상으로 끝난 경우
+        String stdout = failure("rate_limit", 0, "You've hit your limit").replace("\"is_error\":true", "\"is_error\":false");
+
+        // when // then
+        assertThat(stdout).contains("\"is_error\":false");
+        assertThatThrownBy(() -> ClaudeCli.read(new CommandRunner.Finished(0, stdout)))
+                .isInstanceOf(ClaudeBackend.Unavailable.class)
+                .hasMessage("Claude Code: rate_limit: You've hit your limit");
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"rejected-token", "not-logged-in"})
     @DisplayName("틀린 토큰(401)과 로그인 없음은 자격 증명 거절로 알린다")
@@ -256,9 +313,9 @@ class ClaudeCliTest {
     @DisplayName("CLI가 제한 시간을 넘기거나 뜨지 못하면 실패로 알린다")
     void aTimeoutOrACliThatCannotStartIsAFailure() {
         // given
-        ClaudeCli slow = cli((command, environment, directory, stdin, timeout) -> {
-            throw new TimeoutException("did not finish in 180 seconds");
-        });
+        // 모델이 한 글자도 쓰기 전에 제한 시간이 지났다
+        ClaudeCli slow = cli((command, environment, directory, stdin, timeout) ->
+                new CommandRunner.Finished(-1, "{\"type\":\"system\",\"subtype\":\"init\"}\n", true));
         ClaudeCli missing = cli((command, environment, directory, stdin, timeout) -> {
             throw new IOException("Cannot run program \"claude\"");
         });
@@ -266,7 +323,7 @@ class ClaudeCliTest {
         // when // then
         assertThatThrownBy(() -> slow.ask(MODEL, SYSTEM, 1500, OutputConfig.Effort.LOW, ARTICLE))
                 .isInstanceOf(ClaudeBackend.Unavailable.class)
-                .hasMessage("Claude Code: did not finish in 180 seconds");
+                .hasMessage("Claude Code: did not finish in time");
         assertThatThrownBy(() -> missing.ask(MODEL, SYSTEM, 1500, OutputConfig.Effort.LOW, ARTICLE))
                 .isInstanceOf(ClaudeBackend.Unavailable.class)
                 .hasMessageContaining("could not run");
