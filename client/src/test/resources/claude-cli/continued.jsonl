@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"text","text":"1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n"}],"stop_reason":null}}
+{"type":"rate_limit_event"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Output token limit hit. (이어 쓰라는 CLI의 말, 줄임)"}]}}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"text","text":"31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45"}],"stop_reason":null}}
+{"type":"result","subtype":"success","is_error":false,"api_error_status":null,"stop_reason":"end_turn","terminal_reason":"completed","num_turns":2,"result":"31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45"}

@@ -1,0 +1,15 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"system","subtype":"thinking_tokens","estimated_tokens":1400}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"thinking","thinking":""}],"stop_reason":null}}
+{"type":"rate_limit_event"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Output token limit hit. (이어 쓰라는 CLI의 말, 줄임)"}]}}
+{"type":"system","subtype":"thinking_tokens","estimated_tokens":1450}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"thinking","thinking":""}],"stop_reason":null}}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Output token limit hit. (이어 쓰라는 CLI의 말, 줄임)"}]}}
+{"type":"system","subtype":"thinking_tokens","estimated_tokens":1350}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"thinking","thinking":""}],"stop_reason":null}}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Output token limit hit. (이어 쓰라는 CLI의 말, 줄임)"}]}}
+{"type":"system","subtype":"thinking_tokens","estimated_tokens":1400}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"thinking","thinking":""}],"stop_reason":null}}
+{"type":"assistant","message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"API Error: Claude's response exceeded the 1500 output token maximum."}],"stop_reason":"stop_sequence"},"error":"max_output_tokens","is_api_error_message":true}
+{"type":"result","subtype":"success","is_error":true,"api_error_status":null,"stop_reason":"stop_sequence","terminal_reason":"api_error","num_turns":4,"result":"API Error: Claude's response exceeded the 1500 output token maximum."}

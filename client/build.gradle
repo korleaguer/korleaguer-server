@@ -30,7 +30,7 @@ dependencies {
 	// MLB Stats API 호출(RestClient)과 응답 읽기
 	implementation 'org.springframework:spring-web'
 	implementation 'tools.jackson.core:jackson-databind'
-	// 기사 요약(Claude API 공식 Java SDK). ANTHROPIC_API_KEY가 있을 때만 쓴다
+	// 기사 요약(Claude API 공식 Java SDK). ANTHROPIC_API_KEY로 물을 때 쓴다(news.ClaudeApi)
 	implementation 'com.anthropic:anthropic-java:3.14.0'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

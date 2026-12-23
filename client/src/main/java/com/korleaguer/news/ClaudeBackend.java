@@ -3,13 +3,14 @@ package com.korleaguer.news;
 import com.anthropic.models.messages.OutputConfig;
 
 /**
- * Claude에 한 번 묻는 길. 누구의 자격으로 어디에 보내는지만 구현마다 다르다(ClaudeApi: API 키로 Claude API).
+ * Claude에 한 번 묻는 길. 누구의 자격으로 어디에 보내는지만 구현마다 다르다(ClaudeApi: API 키로 Claude API,
+ * ClaudeCli: Claude Code 로그인 토큰으로 Claude Code CLI).
  * 무엇을 묻고 답을 어떻게 다루는지는 부르는 쪽(ClaudeMessages와 그것을 쓰는 세 기능)이 정한다.
  */
 interface ClaudeBackend {
 
     /**
-     * 생각(thinking)은 끄고 한 번 묻는다.
+     * 생각(thinking)은 끄고 한 번 묻는다(ClaudeCli는 끌 수 없는 모델에서 답 길이 상한에 생각용 여유를 더한다).
      *
      * @return 모델이 준 글과, 답을 거절했는지·길이 제한에 잘렸는지
      * @throws Rejected    자격 증명이 거절됐다. 다시 물어도 같다

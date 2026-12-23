@@ -1,0 +1,283 @@
+package com.korleaguer.news;
+
+import com.anthropic.models.messages.OutputConfig;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+
+/**
+ * Claude Code 로그인 토큰(CLAUDE_CODE_OAUTH_TOKEN, {@code claude setup-token}으로 만든다)으로 Claude Code CLI를
+ * 한 번 돌려 묻는다({@code claude -p}). API 키와 달리 API 크레딧이 아니라 구독의 사용 한도를 쓴다.
+ * <ul>
+ *   <li>CLI는 글만 쓴다. 도구·MCP·설정 파일·명령·CLAUDE.md를 모두 끈다. 기사 본문은 믿을 수 없는 글이라, 본문에 무엇이
+ *       적혀 있어도 명령을 실행하거나 파일을 읽을 수단이 없어야 한다. {@code --bare}는 쓰지 않는다(로그인 토큰을 읽지 않는다).</li>
+ *   <li>CLI 프로세스에는 여기서 정한 환경 변수만 준다. 서버의 다른 비밀값(DB 비밀번호 등)은 넘어가지 않는다.</li>
+ *   <li>한 번에 하나만 돌린다. 프로세스 하나가 메모리를 150~200MB 쓴다(컨테이너 상한은 deploy/compose.yaml).</li>
+ *   <li>API로 물을 때와 달리 모델이 답하기 전에 생각할 수 있다(THINKING_ROOM). 그만큼 느리고 사용량이 더 든다.</li>
+ * </ul>
+ * CLI의 옵션과 출력 모양은 이미지에 넣은 CLI 판(Dockerfile의 CLAUDE_CODE_VERSION)에서 확인한 것이다.
+ */
+final class ClaudeCli implements ClaudeBackend {
+
+    /** 세 기능이 저마다 ClaudeCli를 갖고 다른 스레드에서 부르므로, 순서 세우기는 클래스에 하나만 둔다 */
+    private static final Semaphore ONE_AT_A_TIME = new Semaphore(1, true);
+
+    /**
+     * 운영에서 쓰는 CLI의 홈·설정·작업 폴더. 처음 물을 때 만들어 서버가 떠 있는 동안 함께 쓴다
+     * (ONE_AT_A_TIME을 잡고만 읽고 쓴다). 지시문 파일과 CLI가 만드는 설정 파일 몇 개가 들어간다.
+     */
+    private static Path sharedHome;
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** 로그인이 되지 않는 오류 종류(CLI가 답 메시지의 error에 적는다). 다시 물어도 같아서 기능을 끈다 */
+    private static final Set<String> LOGIN_ERRORS = Set.of("authentication_failed", "oauth_org_not_allowed");
+
+    /**
+     * 답 길이 상한에 더하는 생각(thinking)용 여유(토큰). Claude Code는 claude-haiku-5-5 같은 요즘 모델의 생각을 끌 수 없고
+     * (code.claude.com/docs/en/model-config 'Where you can't turn thinking off'), 생각도 답 길이 상한에 들어간다.
+     * 여유 없이 기능의 상한(요약 1500)만 주면 생각만 하다 상한을 넘겨 글이 한 자도 없는 답이 나온다
+     * (2026-12-23 운영 기사 4건 시험: 기사마다 생각 1250~2100토큰, 그중 1건이 상한 1500에서 네 번 모두 글 없이 끝났다).
+     */
+    static final long THINKING_ROOM = 8000;
+
+    /** 실패 이유에 옮겨 적는 CLI의 말은 여기까지만 */
+    private static final int MAX_REASON = 200;
+
+    private final Path command;
+    private final String token;
+    private final Duration requestTimeout;
+    private final Duration processTimeout;
+    private final CommandRunner runner;
+    /** 테스트가 정해 준 폴더. 없으면(운영) sharedHome을 쓴다 */
+    private final Path givenHome;
+
+    /**
+     * @param command        claude 실행 파일(find로 찾는다)
+     * @param requestTimeout 요청 한 번이 응답을 시작하기까지 기다리는 시간. 프로세스는 그 세 배까지 기다린다
+     *                       (CLI가 한 번 다시 시도하고, 띄우고 답을 다 받는 시간까지 더해서)
+     */
+    ClaudeCli(Path command, String token, Duration requestTimeout) {
+        this(command, token, requestTimeout, new ProcessCommandRunner(), null);
+    }
+
+    /** @param home CLI의 홈·설정·작업 폴더. 이 서버만 쓰는 폴더여야 한다. null이면 처음 물을 때 임시 폴더를 만든다 */
+    ClaudeCli(Path command, String token, Duration requestTimeout, CommandRunner runner, Path home) {
+        this.command = command;
+        this.token = token;
+        this.requestTimeout = requestTimeout;
+        this.processTimeout = requestTimeout.multipliedBy(3);
+        this.runner = runner;
+        this.givenHome = home;
+    }
+
+    /** PATH에 적힌 폴더에서 claude 실행 파일을 찾는다 */
+    static Optional<Path> find(String pathVariable) {
+        if (pathVariable == null) {
+            return Optional.empty();
+        }
+        for (String directory : pathVariable.split(File.pathSeparator)) {
+            if (directory.isBlank()) {
+                continue;
+            }
+            try {
+                Path candidate = Path.of(directory, "claude");
+                if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+                    return Optional.of(candidate);
+                }
+            } catch (InvalidPathException e) {
+                // PATH에 경로로 읽을 수 없는 항목이 있으면 건너뛴다
+            }
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public ClaudeMessages.Reply ask(String model, String system, long maxTokens, OutputConfig.Effort effort,
+                                    String userMessage) {
+        boolean myTurn;
+        try {
+            myTurn = ONE_AT_A_TIME.tryAcquire(processTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Unavailable("Claude Code: interrupted while waiting for another request", e);
+        }
+        if (!myTurn) {
+            throw new Unavailable("Claude Code: still busy with another request", null);
+        }
+        try {
+            return read(run(model, system, maxTokens, effort, userMessage));
+        } finally {
+            ONE_AT_A_TIME.release();
+        }
+    }
+
+    private CommandRunner.Finished run(String model, String system, long maxTokens, OutputConfig.Effort effort,
+                                       String userMessage) {
+        try {
+            Path home = home();
+            // 지시문은 명령 인자가 아니라 파일로 넘긴다. 인자는 서버 로캘에 따라 한글이 깨질 수 있다
+            Path prompt = home.resolve("system-prompt.txt");
+            Files.writeString(prompt, system, StandardCharsets.UTF_8);
+            return runner.run(command(model, effort, prompt), environment(home, maxTokens), home, userMessage,
+                    processTimeout);
+        } catch (IOException e) {
+            throw new Unavailable("Claude Code: could not run (" + e.getMessage() + ")", e);
+        } catch (TimeoutException e) {
+            throw new Unavailable("Claude Code: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Unavailable("Claude Code: interrupted", e);
+        }
+    }
+
+    /** ask가 ONE_AT_A_TIME을 잡은 채로 부른다. 폴더가 지워졌으면 다시 만든다 */
+    private Path home() throws IOException {
+        if (givenHome != null) {
+            return Files.createDirectories(givenHome);
+        }
+        if (sharedHome == null) {
+            sharedHome = Files.createTempDirectory("korleaguer-claude");
+        }
+        return Files.createDirectories(sharedHome);
+    }
+
+    /** 사용자 메시지는 표준 입력으로 준다 */
+    private List<String> command(String model, OutputConfig.Effort effort, Path prompt) {
+        return List.of(command.toString(), "-p",
+                "--model", model,
+                "--system-prompt-file", prompt.toString(),
+                "--effort", effort.asString(),
+                // 내장 도구를 모두 끄고, MCP 서버·설정 파일·명령(스킬)도 읽지 않는다
+                "--tools", "",
+                "--disallowedTools", "mcp__*",
+                "--strict-mcp-config",
+                "--setting-sources", "",
+                "--disable-slash-commands",
+                "--no-session-persistence",
+                // 한 줄에 JSON 하나씩. 답이 길이 제한에 걸렸는지는 이 모양에서만 알 수 있다(read)
+                "--output-format", "stream-json", "--verbose");
+    }
+
+    /** CLI 프로세스가 받는 환경 변수 전부 */
+    private Map<String, String> environment(Path home, long maxTokens) {
+        Map<String, String> environment = new LinkedHashMap<>();
+        environment.put("HOME", home.toString());
+        environment.put("CLAUDE_CONFIG_DIR", home.resolve(".claude").toString());
+        environment.put("PATH", "/usr/local/bin:/usr/bin:/bin");
+        environment.put("CLAUDE_CODE_OAUTH_TOKEN", token);
+        // API로 물을 때와 같게: 생각 끔(끌 수 있는 모델에서만 듣는다. THINKING_ROOM), 답 길이 상한, 한 번만 다시 시도
+        environment.put("MAX_THINKING_TOKENS", "0");
+        environment.put("CLAUDE_CODE_MAX_OUTPUT_TOKENS", Long.toString(maxTokens + THINKING_ROOM));
+        environment.put("CLAUDE_CODE_MAX_RETRIES", "1");
+        environment.put("API_TIMEOUT_MS", Long.toString(requestTimeout.toMillis()));
+        // 스스로 판을 올리지 않고, 사용 통계 같은 부가 요청을 보내지 않고, 메모리 파일을 읽거나 쓰지 않는다
+        environment.put("DISABLE_AUTOUPDATER", "1");
+        environment.put("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+        environment.put("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
+        environment.put("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
+        return environment;
+    }
+
+    /**
+     * CLI의 출력에서 답을 읽는다. 답 메시지(type이 assistant)와 맨 끝 결과(type이 result)만 본다.
+     * <ul>
+     *   <li>답이 길이 제한에 걸리면 CLI는 스스로 이어 쓰게 하고(세 번까지), 결과의 글에는 마지막 조각만 담는다.
+     *       그래서 이어 썼으면(이어 쓰라는 user 메시지가 있거나 max_output_tokens 오류) 첫 조각만 쓰고 잘렸다고 돌려준다.
+     *       API가 길이 제한에서 끊어 준 답과 같은 모양이다. 생각만 하다 제한에 걸렸으면 첫 조각이 빈 글이다.</li>
+     *   <li>오류로 끝났으면(is_error) 결과의 글은 답이 아니라 오류 말이다.</li>
+     * </ul>
+     */
+    static ClaudeMessages.Reply read(CommandRunner.Finished finished) {
+        JsonNode result = null;
+        // 첫 조각: CLI가 이어 쓰라고 말하기(type이 user) 전까지의 답
+        List<String> firstPiece = new ArrayList<>();
+        boolean continued = false;
+        Set<String> errors = new LinkedHashSet<>();
+        for (String line : finished.stdout().split("\n")) {
+            JsonNode event = event(line);
+            String type = event.path("type").asString("");
+            if (type.equals("result")) {
+                result = event;
+            } else if (type.equals("user")) {
+                continued = true;
+            } else if (type.equals("assistant")) {
+                String error = event.path("error").asString("");
+                if (!error.isEmpty()) {
+                    errors.add(error);
+                } else if (!continued) {
+                    // 생각 블록만 든 메시지는 글이 없다(CLI는 블록마다 assistant 줄을 따로 낸다)
+                    String text = text(event.path("message"));
+                    if (!text.isEmpty()) {
+                        firstPiece.add(text);
+                    }
+                }
+            }
+        }
+        if (result == null) {
+            throw new Unavailable("Claude Code: ended without a result (exit code " + finished.exitCode() + ")", null);
+        }
+        String stop = result.path("stop_reason").asString("");
+        String said = result.path("result").asString("");
+        if (stop.equals("refusal")) {
+            return new ClaudeMessages.Reply(said, true, false);
+        }
+        if (continued || errors.contains("max_output_tokens") || stop.equals("max_tokens")) {
+            return new ClaudeMessages.Reply(String.join("\n", firstPiece), false, true);
+        }
+        if (result.path("is_error").asBoolean(false)) {
+            int status = result.path("api_error_status").asInt(0);
+            String kind = errors.isEmpty() ? "error" : String.join(",", errors);
+            String reason = "Claude Code: " + kind + ": " + clip(said);
+            if (status == 401 || status == 403 || errors.stream().anyMatch(LOGIN_ERRORS::contains)) {
+                throw new Rejected("Claude Code rejected CLAUDE_CODE_OAUTH_TOKEN (" + (status > 0 ? status : kind) + ")",
+                        reason, null);
+            }
+            throw new Unavailable(reason, null);
+        }
+        return new ClaudeMessages.Reply(said, false, false);
+    }
+
+    /** JSON이 아닌 줄은 빈 객체로 본다(무시된다) */
+    private static JsonNode event(String line) {
+        try {
+            JsonNode event = JSON.readTree(line);
+            return event == null ? JSON.createObjectNode() : event;
+        } catch (JacksonException e) {
+            return JSON.createObjectNode();
+        }
+    }
+
+    /** 메시지의 text 블록을 줄바꿈으로 잇는다(ClaudeApi와 같다) */
+    private static String text(JsonNode message) {
+        return StreamSupport.stream(message.path("content").spliterator(), false)
+                .filter(block -> block.path("type").asString("").equals("text"))
+                .map(block -> block.path("text").asString(""))
+                .collect(Collectors.joining("\n"));
+    }
+
+    private static String clip(String text) {
+        String oneLine = text.strip().replaceAll("\\s+", " ");
+        return oneLine.length() <= MAX_REASON ? oneLine : oneLine.substring(0, MAX_REASON) + "…";
+    }
+}

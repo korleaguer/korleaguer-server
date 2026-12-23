@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"system","subtype":"thinking_tokens","estimated_tokens":1650}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"thinking","thinking":""}],"stop_reason":null}}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"text","text":"제목: 김주원 10년 310억 계약…빅리그 가면 파기 조건\nNC가 김주원과 10년 310억원 계약을 맺었으나 빅리그행 시 파기하기로 했다.\n송성문도 키움과 맺은 5년 120억원 계약이 빅리그행으로 무효가 됐다."}],"stop_reason":null}}
+{"type":"rate_limit_event"}
+{"type":"result","subtype":"success","is_error":false,"api_error_status":null,"stop_reason":"end_turn","terminal_reason":"completed","num_turns":1,"result":"제목: 김주원 10년 310억 계약…빅리그 가면 파기 조건\nNC가 김주원과 10년 310억원 계약을 맺었으나 빅리그행 시 파기하기로 했다.\n송성문도 키움과 맺은 5년 120억원 계약이 빅리그행으로 무효가 됐다."}
