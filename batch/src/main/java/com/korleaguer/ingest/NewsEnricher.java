@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>앞부분만 쓰는 출처: 피드가 앞부분이나 사진을 주지 않은 기사(뉴스 사이트맵 등)는 페이지를 한 번 읽어
  *       og:description(앞부분)과 og:image(대표 사진 원본 주소)를 채운다. robots.txt는 우리 수집기 이름으로 본다.</li>
- *   <li>AI 요약 출처(preview: ai): 요약기가 켜져 있으면(ANTHROPIC_API_KEY) 페이지 본문으로 한국어 제목·요약을 만들고
+ *   <li>AI 요약 출처(preview: ai): 요약기가 켜져 있으면(CLAUDE_CODE_OAUTH_TOKEN이나 ANTHROPIC_API_KEY) 페이지 본문으로 한국어 제목·요약을 만들고
  *       대표 사진 주소를 둔다. robots.txt는 Claude 계열 이름까지 본다(aiFetcher). 본문은 요약에만 쓰고 버린다.</li>
  *   <li>한 번에 최근 기사 몇 건만 한다. 기사 탓인 실패(페이지가 없어짐, 본문 없음, 요약 거절)는 세 번까지 다시 해 본다.</li>
  *   <li>요약 지시문을 바꾸면(Summarizer.version) 옛 판으로 만든 요약도 차례로 다시 요약한다. 아직 요약이 없는 기사가 먼저다.

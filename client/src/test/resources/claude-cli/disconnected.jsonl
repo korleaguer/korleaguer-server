@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"text","text":"제목: 가짜 답\n첫 문장이다.\n둘째 문장이다."}],"stop_reason":null}}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Your response above was cut off mid-stream. Resume directly from where it stops — no apology, no recap. If none of it survived, answer the request from the start."}]}}
+{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"text","text":"제목: 둘째 답\n이어 쓴 문장이다."}],"stop_reason":null}}
+{"type":"rate_limit_event"}
+{"type":"result","subtype":"success","is_error":false,"api_error_status":null,"stop_reason":"end_turn","terminal_reason":"completed","num_turns":2,"result":"제목: 둘째 답\n이어 쓴 문장이다."}

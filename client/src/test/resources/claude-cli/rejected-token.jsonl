@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-5-5"}
+{"type":"system","subtype":"api_retry","attempt":1,"error_status":401,"error":"authentication_failed"}
+{"type":"system","subtype":"api_retry","attempt":1,"error_status":401,"error":"authentication_failed"}
+{"type":"assistant","message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"Failed to authenticate. API Error: 401 Invalid bearer token"}],"stop_reason":"stop_sequence"},"error":"authentication_failed","api_error_status":401,"is_api_error_message":true}
+{"type":"result","subtype":"success","is_error":true,"api_error_status":401,"stop_reason":"stop_sequence","terminal_reason":"api_error","num_turns":1,"result":"Failed to authenticate. API Error: 401 Invalid bearer token"}

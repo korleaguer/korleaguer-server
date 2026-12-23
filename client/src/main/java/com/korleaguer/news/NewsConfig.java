@@ -2,20 +2,37 @@ package com.korleaguer.news;
 
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.korleaguer.config.NewsProperties;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 /** 기사 피드·사진을 받는 HTTP 연결(연결 5초·읽기 10초, 본문 2MB까지)과 예의 지키기(PoliteFetcher, 기사용·사진용 따로) */
 @Configuration
 public class NewsConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(NewsConfig.class);
+
     private static final int MAX_FEED_BYTES = 2 * 1024 * 1024;
+
+    /** claude 실행 파일을 찾는 법. 테스트는 있는 것처럼·없는 것처럼 바꾼다 */
+    private final Supplier<Optional<Path>> claudeCommand;
+
+    public NewsConfig() {
+        this(() -> ClaudeCli.find(System.getenv("PATH")));
+    }
+
+    NewsConfig(Supplier<Optional<Path>> claudeCommand) {
+        this.claudeCommand = claudeCommand;
+    }
 
     @Bean
     public HttpGetter newsHttpGetter(NewsProperties properties) {
@@ -25,76 +42,107 @@ public class NewsConfig {
     }
 
     /**
-     * 기사 요약기. 서버 환경 변수 ANTHROPIC_API_KEY(Claude Console에서 만든 키, /srv/korleaguer/api.env)가 있을 때만 켠다.
-     * 없으면 요약도 기사 페이지 받기도 하지 않는다.
-     */
-    /**
-     * 기사에서 행선지로 거론된 구단을 고르는 분류기(이슈 #115). 요약기와 같은 키·모델을 쓰고, 키가 없으면 끈다.
+     * 기사에서 행선지로 거론된 구단을 고르는 분류기(이슈 #115). 요약기와 같은 자격 증명·모델을 쓰고, 없으면 끈다.
      */
     @Bean
-    public DestinationTagger destinationTagger(@Value("${ANTHROPIC_API_KEY:}") String apiKey,
+    public DestinationTagger destinationTagger(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
+                                               @Value("${ANTHROPIC_API_KEY:}") String apiKey,
                                                NewsProperties properties) {
         String model = properties.summaryModel();
-        if (apiKey == null || apiKey.isBlank()) {
+        if (isBlank(token) && isBlank(apiKey)) {
             return DestinationTagger.OFF;
         }
         if (!ClaudeDestinationTagger.fitsRecord(model)) {
-            LoggerFactory.getLogger(NewsConfig.class).error(
-                    "news: korleaguer.news.summary-model '{}' is too long to record, destination tagging is off", model);
+            log.error("news: korleaguer.news.summary-model '{}' is too long to record, destination tagging is off", model);
             return DestinationTagger.OFF;
         }
         // 요약기와 같은 이유로 오래 기다리지 않는다(30분마다 도는 수집 스레드)
-        return new ClaudeDestinationTagger(new ClaudeApi(AnthropicOkHttpClient.builder()
-                .apiKey(apiKey.trim())
-                .timeout(Duration.ofSeconds(30))
-                .maxRetries(1)
-                .build()), model);
+        return backend(token, apiKey, Duration.ofSeconds(30))
+                .<DestinationTagger>map(backend -> new ClaudeDestinationTagger(backend, model))
+                .orElse(DestinationTagger.OFF);
     }
 
     /**
-     * 하이라이트 영상 제목 번역기(이슈 #199). 요약기와 같은 키·모델을 쓰고, 키가 없으면 끈다.
+     * 하이라이트 영상 제목 번역기(이슈 #199). 요약기와 같은 자격 증명·모델을 쓰고, 없으면 끈다.
      * 수집 스레드에서 도는 일이라(ingest.HighlightTitleIngest, 이슈 #237) 30초만 기다리고 한 번만 다시 해 본다.
      */
     @Bean
-    public HighlightTitleTranslator highlightTitleTranslator(@Value("${ANTHROPIC_API_KEY:}") String apiKey,
+    public HighlightTitleTranslator highlightTitleTranslator(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
+                                                             @Value("${ANTHROPIC_API_KEY:}") String apiKey,
                                                              NewsProperties properties) {
         String model = properties.summaryModel();
-        if (apiKey == null || apiKey.isBlank()) {
+        if (isBlank(token) && isBlank(apiKey)) {
             return HighlightTitleTranslator.OFF;
         }
         if (!ClaudeHighlightTitleTranslator.fitsRecord(model)) {
-            LoggerFactory.getLogger(NewsConfig.class).error(
-                    "news: korleaguer.news.summary-model '{}' is too long to record, highlight title translation is off", model);
+            log.error("news: korleaguer.news.summary-model '{}' is too long to record, highlight title translation is off",
+                    model);
             return HighlightTitleTranslator.OFF;
         }
-        return new ClaudeHighlightTitleTranslator(new ClaudeApi(AnthropicOkHttpClient.builder()
-                .apiKey(apiKey.trim())
-                .timeout(Duration.ofSeconds(30))
-                .maxRetries(1)
-                .build()), model);
+        return backend(token, apiKey, Duration.ofSeconds(30))
+                .<HighlightTitleTranslator>map(backend -> new ClaudeHighlightTitleTranslator(backend, model))
+                .orElse(HighlightTitleTranslator.OFF);
     }
 
+    /**
+     * 기사 요약기. 서버 환경 변수(/srv/korleaguer/api.env)에 Claude에 물을 자격 증명이 있을 때만 켠다.
+     * 없으면 요약도 기사 페이지 받기도 하지 않는다. 어느 자격 증명으로 묻는지는 backend가 정한다.
+     */
     @Bean
-    public Summarizer summarizer(@Value("${ANTHROPIC_API_KEY:}") String apiKey,
+    public Summarizer summarizer(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
+                                 @Value("${ANTHROPIC_API_KEY:}") String apiKey,
                                  NewsProperties properties) {
         String model = properties.summaryModel();
-        if (apiKey == null || apiKey.isBlank()) {
-            LoggerFactory.getLogger(NewsConfig.class).info("news: ANTHROPIC_API_KEY is not set, article summaries are off");
+        if (isBlank(token) && isBlank(apiKey)) {
+            log.info("news: neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set, article summaries are off");
             return Summarizer.OFF;
         }
         // 요약에 적을 판(모델/지시문 판)이 DB 칸에 들어가지 않으면 요약만 끈다(API 전체가 뜨지 않게 하지는 않는다)
         if (!ClaudeSummarizer.fitsRecord(model)) {
-            LoggerFactory.getLogger(NewsConfig.class).error(
-                    "news: korleaguer.news.summary-model '{}' is too long to record with the prompt version, article summaries are off",
+            log.error("news: korleaguer.news.summary-model '{}' is too long to record with the prompt version, article summaries are off",
                     model);
             return Summarizer.OFF;
         }
         // SDK 기본(10분 기다림, 두 번 다시 시도)은 30분마다 도는 수집 스레드를 너무 오래 잡는다
-        return new ClaudeSummarizer(new ClaudeApi(AnthropicOkHttpClient.builder()
+        Optional<ClaudeBackend> backend = backend(token, apiKey, Duration.ofSeconds(60));
+        if (backend.isEmpty()) {
+            return Summarizer.OFF;
+        }
+        log.info("news: article summaries are on, asking through {}", backend.get().getClass().getSimpleName());
+        return new ClaudeSummarizer(backend.get(), model);
+    }
+
+    /**
+     * Claude에 묻는 길을 고른다.
+     * <ol>
+     *   <li>CLAUDE_CODE_OAUTH_TOKEN(Claude Code 로그인 토큰)이 있고 claude 명령이 있으면 Claude Code CLI로 묻는다.</li>
+     *   <li>아니고 ANTHROPIC_API_KEY(Claude Console에서 만든 키)가 있으면 Claude API로 묻는다.</li>
+     *   <li>둘 다 안 되면 비어 있다(기능을 끈다).</li>
+     * </ol>
+     *
+     * @param timeout 요청 한 번을 기다리는 시간. 어느 길이든 한 번만 다시 시도한다
+     */
+    Optional<ClaudeBackend> backend(String token, String apiKey, Duration timeout) {
+        if (!isBlank(token)) {
+            Optional<Path> command = claudeCommand.get();
+            if (command.isPresent()) {
+                return Optional.of(new ClaudeCli(command.get(), token.trim(), timeout));
+            }
+            log.error("news: CLAUDE_CODE_OAUTH_TOKEN is set but the claude command is not on PATH{}",
+                    isBlank(apiKey) ? "" : ", asking through ANTHROPIC_API_KEY instead");
+        }
+        if (isBlank(apiKey)) {
+            return Optional.empty();
+        }
+        return Optional.of(new ClaudeApi(AnthropicOkHttpClient.builder()
                 .apiKey(apiKey.trim())
-                .timeout(Duration.ofSeconds(60))
+                .timeout(timeout)
                 .maxRetries(1)
-                .build()), model);
+                .build()));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     /** 앞부분만 쓰는 출처(AI에 보내지 않음)용. robots.txt는 우리 수집기 이름으로 본다 */

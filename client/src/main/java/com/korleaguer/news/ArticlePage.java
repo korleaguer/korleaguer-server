@@ -386,7 +386,7 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
             }
         }
         String out = text.toString().trim();
-        return out.length() > MAX_TEXT ? out.substring(0, MAX_TEXT) : out;
+        return Texts.cut(out, MAX_TEXT);
     }
 
     /**
@@ -456,6 +456,6 @@ public record ArticlePage(String imageUrl, String text, String description, Stri
             }
         }
         String out = text.toString().trim();
-        return out.length() > MAX_TEXT ? out.substring(0, MAX_TEXT) : out;
+        return Texts.cut(out, MAX_TEXT);
     }
 }

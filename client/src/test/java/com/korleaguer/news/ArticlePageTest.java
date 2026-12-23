@@ -348,4 +348,18 @@ class ArticlePageTest {
         // then
         assertThat(page.text()).doesNotContain("관련 기사");
     }
+
+    @Test
+    @DisplayName("긴 본문을 한도에서 자를 때 이모지를 반으로 자르지 않는다")
+    void aLongTextIsNotCutInTheMiddleOfAnEmoji() {
+        // given
+        String fits = "가".repeat(ArticlePage.MAX_TEXT - 1);
+
+        // when
+        ArticlePage page = ArticlePage.parse(("<html><body><article><p>" + fits + "😀 뒤에 남은 말</p></article></body></html>")
+                .getBytes(StandardCharsets.UTF_8));
+
+        // then
+        assertThat(page.text()).isEqualTo(fits);
+    }
 }

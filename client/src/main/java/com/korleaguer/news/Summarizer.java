@@ -3,7 +3,7 @@ package com.korleaguer.news;
 import java.time.LocalDate;
 import java.util.Optional;
 
-/** 기사 본문을 한국어로 요약한다(길이는 기사 분량을 따른다). API 키가 없으면 OFF(아무것도 하지 않음)다. */
+/** 기사 본문을 한국어로 요약한다(길이는 기사 분량을 따른다). Claude에 물을 자격 증명이 없으면 OFF(아무것도 하지 않음)다. */
 public interface Summarizer {
 
     Summarizer OFF = new Summarizer() {

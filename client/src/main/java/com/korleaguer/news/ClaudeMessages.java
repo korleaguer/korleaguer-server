@@ -8,9 +8,10 @@ import org.slf4j.LoggerFactory;
  * Claude에 한 번 묻고 답의 글을 받는다. 기사 요약(ClaudeSummarizer)·행선지 구단 고르기(ClaudeDestinationTagger)·
  * 하이라이트 제목 번역(ClaudeHighlightTitleTranslator)이 같은 방침을 쓴다. 실제로 보내는 일은 ClaudeBackend가 한다.
  * <ul>
- *   <li>생각(thinking)은 끄고, 지시문·답 길이·노력 정도는 기능마다 정한다.</li>
- *   <li>API 키가 거절되면(401·403) 서버를 다시 띄울 때까지 그 기능을 끈다(enabled가 false).</li>
- *   <li>키 거절을 포함한 모든 API 오류(결제·모델 설정, 사용량 제한 429, 서버 문제 5xx·529, 연결 실패, 요청 거절 400)는
+ *   <li>생각(thinking)은 끄고(Claude Code CLI로 물을 때는 끌 수 없는 모델이 있다, ClaudeCli), 지시문·답 길이·노력 정도는
+ *       기능마다 정한다.</li>
+ *   <li>자격 증명(API 키나 로그인 토큰)이 거절되면(401·403) 서버를 다시 띄울 때까지 그 기능을 끈다(enabled가 false).</li>
+ *   <li>자격 증명 거절을 포함한 모든 오류(결제·모델 설정, 사용량 제한 429, 서버 문제 5xx·529, 연결 실패, 요청 거절 400)는
  *       Summarizer.Failure로 넘긴다. 부르는 쪽은 그 기사·제목의 시도로 세지 않고 다음 차례에 다시 한다.</li>
  * </ul>
  * 모델이 답을 거절했는지, 길이 제한에 잘렸는지는 Reply에 담아 돌려주고, 어떻게 다룰지는 기능마다 정한다.

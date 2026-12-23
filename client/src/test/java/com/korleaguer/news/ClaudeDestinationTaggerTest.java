@@ -168,6 +168,17 @@ class ClaudeDestinationTaggerTest {
     }
 
     @Test
+    @DisplayName("본문을 한도에서 자를 때 이모지를 반으로 자르지 않는다")
+    void theTextIsNotCutInTheMiddleOfAnEmoji() {
+        // when
+        String message = ClaudeDestinationTagger.userMessage("노시환", "t",
+                "가".repeat(ClaudeDestinationTagger.MAX_TEXT - 1) + "😀 뒤에 남은 말");
+
+        // then
+        assertThat(message).endsWith("\n" + "가".repeat(ClaudeDestinationTagger.MAX_TEXT - 1));
+    }
+
+    @Test
     @DisplayName("분류 버전에 모델과 종류별 지시문 버전을 적고 너무 긴 모델 이름은 거른다")
     void theVersionFitsTheRecordColumn() {
         // when // then
