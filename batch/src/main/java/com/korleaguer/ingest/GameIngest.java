@@ -334,6 +334,14 @@ public class GameIngest {
                 throw e;
             } catch (MlbApiException e) {
                 log.warn("[mlb] game detail {} failed, will retry next ingest ({})", game.getGamePk(), e.getMessage());
+            } catch (RuntimeException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    // 서버가 내려가며 끊긴 것이다. 이 경기의 잘못이 아니라 그대로 올린다
+                    throw e;
+                }
+                // 응답을 읽거나 상세를 만들다 난 예상 못 한 오류. 던지면 남은 경기의 박스스코어와 따라잡기의 뒤 단계가 돌지 않는다.
+                // 박스스코어는 이미 저장했다. 상세만 다음 수집으로 미룬다
+                log.error("[mlb] game detail {} could not be built, will retry next ingest", game.getGamePk(), e);
             }
         }
         return new Fetched(fetched, details);
