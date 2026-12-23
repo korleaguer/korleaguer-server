@@ -82,6 +82,7 @@ KORLEAGUER_DATA_SOURCE=sample ./gradlew bootRun
 - **선수 정보·이동 기록(하루 한 번):** `people?personIds=…&hydrate=currentTeam` 1번(명단 전원), `transactions?playerId=…` 선수마다 1번, 마이너 경기별 기록 `people/{id}/stats?stats=gameLog&group=hitting,pitching&leagueListId=milb_all` 선수마다 1번(그 시즌 전체를 받아 `minor_game_log`를 통째로 바꾸고, 마이너 경기 수도 여기서 센다), 그 경기들의 시작 시각·점수·팀 지명 `schedule?gamePks=…&hydrate=team`(선수 화면 마이너 경기 줄, 40경기씩 묶어서. 끝나 점수를 받은 경기는 다시 묻지 않아 보통 선수마다 하루 0~1번), 마이너 팀 단계 `teams/{id}`(한 번 물으면 기억).
 - **시즌 백필(선수·시즌마다 한 번):** `people/{id}/stats?stats=gameLog&group=hitting|pitching&season=Y` 2번 + 그 선수의 지금 팀·뛴 팀 시즌 일정 `schedule?sportId=1&teamId=…&season=Y` 1번(여러 팀 한 번에) + 끝난 포스트시즌 경기 박스스코어(gameLog는 정규시즌만 준다). 다 받으면 선수·시즌별 "받았음" 표시(`player_season`)를 남기고 다시 받지 않는다.
   - 앱 시작 때, 그리고 명단에 새로 들어온 선수가 있으면 스케줄이 받는다.
+  - 지난 시즌(이슈 #594): 영상 목록(`GET /api/videos`)에 쓰려고 명단 선수가 메이저에서 뛴 2019~지난 시즌도 같은 요청으로 받는다(`ingest.PastSeasonRefresher`). 뛴 시즌은 `korean_mlb_season`에서 알고, 따라잡기 한 번에 한 시즌씩 최근 시즌부터 받는다. 실패했거나 빈 답이 온 선수·시즌은 그날 다시 묻지 않고 다음 시즌으로 넘어간다. 못 받은 지난 포스트시즌 박스스코어는 하루 한 번 다시 받는다. 일정은 그해 뛴 팀 것만 받는다. 하이라이트는 아래 '경기 상세' 채우기가 최근 경기부터 10경기씩 받는다. 2019보다 앞은 MLB 영상 목록에 선수 번호가 없어 우리 선수 영상을 고를 수 없다. 샘플 모드에서는 받지 않는다.
   - 선수 페이지(`GET /api/players/{id}`)는 그 선수 시즌이 비어 있어도 그 자리에서 받지 않는다(이슈 #231). DB에 있는 것만 주고 다음 스케줄 수집이 받는다.
 - **MLB 안 위치·시즌별 기록(하루 한 번, 시즌 중·비시즌 모두):** 리그 전체 `stats?stats=season|sabermetrics&group=hitting|pitching&season=Y&sportIds=1&playerPool=ALL&limit=2000` 묶음마다 2번(우리 선수에 투수가 없으면 타격만), `people/{id}/stats?stats=yearByYear` 선수마다 1번, 지난 시즌 지표 `people/{id}/stats?stats=sabermetrics&season=Y`는 선수·시즌마다 처음 한 번만. 아래 "MLB 안 위치와 지난 시즌 표".
 - **한국인 메이저리거 역대 기록(이슈 #177):** `people/{id}/stats?stats=yearByYear` 선수마다 1번. 명단 선수는 하루 한 번, 명단 밖 선수(`roster/korean-mlb.yml`, 은퇴·국내 복귀 24명)는 저장한 줄이 없을 때 서버가 켜져 있는 동안 한 번. 아래 "한국인 메이저리거 역대 기록".
@@ -111,7 +112,7 @@ KORLEAGUER_DATA_SOURCE=sample ./gradlew bootRun
   - 서버가 멈췄거나 MLB가 막아(403/429) 며칠 갱신을 못 했으면, 결과를 못 받은 경기(시작했는데 끝남·연기·취소가 아님)나 마지막으로 끝난 경기가 있는 날부터 오늘까지를 한 번에 받는다(일정 요청은 그대로 1번, 최대 14일 전까지). 그보다 오래 멈췄으면 `/admin/ingest/season`으로 시즌을 다시 받는다.
   - 끝난 경기는 끝난 직후 한 번, 그 뒤 하루(UTC 날짜)에 한 번 다시 받는다. 시작한 지 3일이 지나면 `settled`로 두고 다시 받지 않는다(기록 정정 대비).
   - 시즌 중 판단: 우리 팀 경기가 앞뒤 3일 안에 있으면 시즌 중이다(DB만 본다). 비시즌에는 선수 정보·이동 기록과 앞으로 7일 일정(`schedule?…&startDate=오늘&endDate=7일 뒤` 1번)만 하루(UTC 날짜) 한 번 받는다. 포스트시즌 경기는 그날 일정을 받을 때에야 DB에 들어오므로, 라운드 사이 쉬는 날이 길어 비시즌으로 넘어가도 이 일정으로 다음 경기를 보고 시즌 중으로 돌아온다.
-- **선발·교체(`lineup`):** 박스스코어를 받는 경기(진행 중·최근·재확인)는 그때 같이 채운다. 지난 경기(settled)는 따라잡기 한 번에 최근 것부터 20경기씩(1초에 1회라 약 20초) 박스스코어로 채우고, 한 경기는 한 번만 받는다(기록 숫자는 건드리지 않는다). 단 그 뒤 시즌 백필로 그 경기에 새 기록이 생기면(나중에 명단에 들어온 선수 등) 한 번 더 받는다.
+- **선발·교체(`lineup`):** 박스스코어를 받는 경기(진행 중·최근·재확인)는 그때 같이 채운다. 이번 시즌의 지난 경기(settled)는 따라잡기 한 번에 최근 것부터 20경기씩(1초에 1회라 약 20초) 박스스코어로 채우고, 한 경기는 한 번만 받는다(기록 숫자는 건드리지 않는다). 단 그 뒤 시즌 백필로 그 경기에 새 기록이 생기면(나중에 명단에 들어온 선수 등) 한 번 더 받는다.
   - 타자: 타순(`battingOrder`)이 `00`으로 끝나면(100~900) `STARTER`, 그 밖의 타순(301 등)은 `SUB`. 투수: 그 편 `pitchers`의 첫 번째면 `STARTER`, 그 밖은 `SUB`. 투타겸업은 타석에 섰으면 타자 규칙. 타순도 투수 기록도 없고 `isSubstitute`면 `SUB`.
 - **경기 상태 값(`gameStatus`, DB `status_state`):** MLB `abstractGameState`/`codedGameState`/`detailedState`를 `scheduled`·`in_progress`·`final`·`postponed`·`canceled`·`delayed`·`suspended`로 바꾼다(`support.GameStatus.fromMlb`). 그 밖은 MLB 값을 소문자로. 코드에서는 enum `GameStatus`로 읽어 비교한다(표에 없는 값은 `OTHER`).
 - **받는 경기:** 정규시즌(R)과 포스트시즌(F·D·L·W)만 저장한다. 시범경기·올스타·마이너 경기는 받지 않는다. 연기된 경기는 같은 gamePk가 두 번 오므로 다시 잡힌 쪽을 쓴다.
@@ -339,7 +340,7 @@ com.korleaguer
 │            응답 캐시 비우기(ResponseCaches·DataChanges), 모듈 사이 이벤트(CatchUpFinished·ResponseCachesCleared)
 ├── client   (client) MLB 공식 API 호출(HttpMlbClient)과 샘플(SampleMlbClient), 응답 record, 데이터 출처에 맞는 클라이언트 고르기(ClientConfig), 요청 제한(RateLimiter),
 │            공 하나 영상 주소(SavantClips, Baseball Savant)와 그 조립(VideoConfig)
-├── ingest   (batch) 선수 정보·이동 기록(PlayerRefresher), 시즌 백필·경기 갱신(GameIngest), 진입점·단계 순서(IngestService), 실행 틀·기록(IngestRunner), 잠금(IngestLock),
+├── ingest   (batch) 선수 정보·이동 기록(PlayerRefresher), 시즌 백필·경기 갱신(GameIngest), 지난 시즌 백필(PastSeasonRefresher), 진입점·단계 순서(IngestService), 실행 틀·기록(IngestRunner), 잠금(IngestLock),
 │            스케줄(IngestScheduler), 앱 시작 때 따라잡기(StartupIngest), 경기 상세 받기(GameDetailIngest),
 │            하이라이트 제목 번역(HighlightTitleIngest), 리그 평균 받기(LeagueAverageRefresher), 팀 칸 받기(TeamSeasonRefresher),
 │            DB 저장(PlayerWriter·MinorGameWriter·GameWriter·SeasonStatWriter·SeasonDatesWriter·TeamSeasonWriter),
