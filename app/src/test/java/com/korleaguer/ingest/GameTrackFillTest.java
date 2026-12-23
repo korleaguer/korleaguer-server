@@ -5,11 +5,13 @@ import com.korleaguer.domain.IngestLog;
 import com.korleaguer.domain.MlbAsk;
 import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.PlayTrack;
+import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
 import com.korleaguer.domain.PlayerGameTrack;
 import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.ingest.GameDetailIngestTest.DetailClient;
 import com.korleaguer.support.MutableClock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 공 기록 줄을 만들고 상세는 건드리지 않는다.
  * 선수·경기는 GameDetailIngestTest와 같다(김하성은 7001~7012 모두, 이정후는 7012만). 테스트마다 상세를 모두 받아 굳혀 두고
  * (앱 시작 때 받다 실패한 7010만 굳지 않은 채 남는다) 공 기록 줄을 모두 지워 '예전에 받은 상세'로 만든 뒤 시작한다.
+ * 같은 준비를 쓰는 새 경기 상세 받기(fill)의 예상 못 한 오류 처리(이슈 #610)도 여기서 본다.
  */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:game-track-fill-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -113,6 +116,13 @@ class GameTrackFillTest {
         client.garbled.clear();
         client.interrupting = false;
         client.blocked = false;
+    }
+
+    /** 테스트가 굳지 않은 채 남긴 상세는 지운다(앱 시작 때 실패한 7010은 그대로). 다음 준비가 다시 받아 굳힌다 */
+    @AfterEach
+    void dropUnfinishedDetails() {
+        details.deleteAll(details.findAll().stream()
+                .filter(d -> !d.isComplete() && d.getGamePk() != 7010L).toList());
     }
 
     @Test
@@ -250,6 +260,60 @@ class GameTrackFillTest {
         }
         assertThat(client.playByPlayAsked).containsExactly(7012L);
         assertThat(asks.findKeys(MlbAsk.Subject.GAME_TRACK_FAILED)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("새 경기 상세를 받다가 예상 못 한 오류가 나면 그 경기만 건너뛰고 '받아 봤음'을 남긴다")
+    void unexpectedErrorWhileFetchingADetailSkipsOnlyThatGame() {
+        // given
+        // 7009·7008을 아직 받지 않은 경기로 되돌린다. 7009는 받는 중에 MLB 오류가 아닌 예외가 난다
+        details.deleteAll(List.of(details.findByPlayerIdAndGamePk(KIM, 7009).orElseThrow(),
+                details.findByPlayerIdAndGamePk(KIM, 7008).orElseThrow()));
+        client.garbled.add(7009L);
+
+        // when
+        String message = gameDetailIngest.fill(10);
+
+        // then
+        // 던지면 따라잡기의 뒤 단계가 돌지 않고, 7009가 실행마다 맨 앞에 다시 잡혀 계속 막는다
+        assertThat(client.playByPlayAsked).containsExactly(7009L, 7008L);
+        assertThat(message).isEqualTo("경기 상세 1개(경기 1개)");
+        assertThat(details.findByPlayerIdAndGamePk(KIM, 7008).orElseThrow().isComplete()).isTrue();
+        // 7009에는 '받아 봤음'(굳지 않은 없음)을 지금 시각으로 남긴다. 다시 묻는 것은 이 시각에서 6시간 뒤다
+        // (그 간격은 GameDetailIngestTest가 MLB 오류로 실패한 경기로 본다. 남기는 방법이 같다)
+        PlayerGameDetail tried = details.findByPlayerIdAndGamePk(KIM, 7009).orElseThrow();
+        assertThat(tried.isComplete()).isFalse();
+        assertThat(tried.getFetchedAt()).isEqualTo(START);
+
+        // given
+        client.forget();
+
+        // when
+        gameDetailIngest.fill(10);
+
+        // then
+        // 다음 실행에서 7009가 다시 맨 앞에 잡히지 않는다
+        assertThat(client.playByPlayAsked).isEmpty();
+    }
+
+    @Test
+    @DisplayName("새 경기 상세를 받다가 서버가 내려가며 끊기면(인터럽트) 그 경기를 받아 봤다고 적지 않고 실행을 끝낸다")
+    void interruptedDetailFetchStopsWithoutMarkingTheGameTried() {
+        // given
+        details.deleteAll(List.of(details.findByPlayerIdAndGamePk(KIM, 7009).orElseThrow(),
+                details.findByPlayerIdAndGamePk(KIM, 7008).orElseThrow()));
+        client.interrupting = true;
+
+        try {
+            // when // then
+            assertThatThrownBy(() -> gameDetailIngest.fill(10)).isInstanceOf(IllegalStateException.class);
+        } finally {
+            // 인터럽트 표시가 아래 DB 조회와 다음 테스트로 넘어가지 않게 지운다
+            Thread.interrupted();
+        }
+        assertThat(client.playByPlayAsked).containsExactly(7009L);
+        assertThat(details.findByPlayerIdAndGamePk(KIM, 7009)).isEmpty();
+        assertThat(details.findByPlayerIdAndGamePk(KIM, 7008)).isEmpty();
     }
 
     @Test
