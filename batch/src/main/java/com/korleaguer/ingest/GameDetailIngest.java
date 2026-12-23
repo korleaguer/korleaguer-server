@@ -162,6 +162,15 @@ public class GameDetailIngest {
                 log.warn("[mlb] game detail {} failed, will retry in {} ({})", game.gamePk(), RETRY_AFTER,
                         e.getMessage());
                 targets.forEach(p -> markTried(p, game.gamePk(), now));
+            } catch (RuntimeException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    // 서버가 내려가며 끊긴 것이다. 이 경기의 잘못이 아니라 적지 않고 올린다(fillTracks와 같다)
+                    throw e;
+                }
+                // 응답을 읽거나 상세를 만들다 난 예상 못 한 오류. 던지면 따라잡기의 뒤 단계가 돌지 않고,
+                // 이 경기가 실행마다 맨 앞에 다시 잡혀 계속 막는다. 이 경기만 건너뛴다
+                log.error("[mlb] game detail {} could not be built, will retry in {}", game.gamePk(), RETRY_AFTER, e);
+                targets.forEach(p -> markTried(p, game.gamePk(), now));
             }
         }
         return saved == 0 ? "" : "경기 상세 " + saved + "개(경기 " + games + "개)";
