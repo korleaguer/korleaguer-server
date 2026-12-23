@@ -170,7 +170,10 @@ public class GameDetailIngest {
                 // 응답을 읽거나 상세를 만들다 난 예상 못 한 오류. 던지면 따라잡기의 뒤 단계가 돌지 않고,
                 // 이 경기가 실행마다 맨 앞에 다시 잡혀 계속 막는다. 이 경기만 건너뛴다
                 log.error("[mlb] game detail {} could not be built, will retry in {}", game.gamePk(), RETRY_AFTER, e);
-                targets.forEach(p -> markTried(p, game.gamePk(), now));
+                // 상세는 선수마다 따로 저장한다. 앞 선수는 이미 굳었을 수 있어(다른 실행이 그사이 굳혔을 수도 있다) 굳은 상세는 그대로 둔다.
+                // '받아 봤음'은 굳은 상세도 굳지 않은 것으로 되돌린다
+                targets.stream().filter(p -> notComplete(p, game.gamePk()))
+                        .forEach(p -> markTried(p, game.gamePk(), now));
             }
         }
         return saved == 0 ? "" : "경기 상세 " + saved + "개(경기 " + games + "개)";
