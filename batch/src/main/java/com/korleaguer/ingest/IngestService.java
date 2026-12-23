@@ -32,6 +32,11 @@ public class IngestService {
     /** 따라잡기 한 번에 경기 상세(타석별 기록·하이라이트)를 채우는 지난 경기 수(경기당 요청 1~2번이라 많아야 20번, 약 20초) */
     static final int DETAIL_GAMES_PER_RUN = 10;
     /**
+     * 따라잡기 한 번에 공 기록을 채우는 지난 경기 수(경기당 요청 1번이라 20번, 약 20초. 경기 상세 채우기와 같은 요청 수).
+     * 12분마다 20경기면 한 시간에 100경기라, 처음 채울 천 경기쯤이 반나절이면 끝난다. 다 채우면 이 단계는 MLB를 부르지 않는다
+     */
+    static final int TRACK_GAMES_PER_RUN = 20;
+    /**
      * 따라잡기 한 번에 하이라이트 제목을 옮기려고 AI를 부르는 횟수. 제목 하나에 1~2초라 보통 20초 안쪽이다
      * (선발·교체 채우기, 경기 상세 채우기와 같은 크기). 그동안 수집 잠금을 잡고 뒤 단계가 기다린다.
      * 12분마다 10개면 한 시간에 50개, 하루 1,200개까지 옮긴다
@@ -117,6 +122,8 @@ public class IngestService {
      *   <li>refreshGames면: 우리 팀의 오늘·어제(미국 날짜) 경기 갱신(갱신이 밀렸으면 밀린 날부터), 끝난 경기 재확인</li>
      *   <li>선발·교체를 모르는 이번 시즌 지난 경기를 최근 것부터 조금씩(LINEUP_GAMES_PER_RUN) 채우기</li>
      *   <li>경기 상세가 없거나 굳힐 때가 된 끝난 경기(메이저·마이너)를 최근 것부터 조금씩(DETAIL_GAMES_PER_RUN) 받기</li>
+     *   <li>굳은 경기 상세는 있는데 공 기록이 없는 지난 경기를 최근 것부터 조금씩(TRACK_GAMES_PER_RUN) 채우기(이슈 #601).
+     *       다 채우면 MLB를 부르지 않는다</li>
      *   <li>저장된 경기 상세의 하이라이트 영어 제목 가운데 한국어 번역이 없거나 번역 규칙 판이 낡은 것을 조금씩(TITLES_PER_RUN) 옮기기
      *       (HighlightTitleIngest. MLB가 아니라 AI를 부른다. 실패해도 수집을 멈추지 않는다)</li>
      *   <li>오늘 아직 안 받은 선수의 MLB 안 위치·시즌별 기록(하루 한 번, LeaguePositionRefresher. lookAhead 단계보다도 뒤)</li>
@@ -152,6 +159,7 @@ public class IngestService {
             }
             steps.add(() -> gameIngest.fillLineups(LINEUP_GAMES_PER_RUN));
             steps.add(() -> gameDetailIngest.fill(DETAIL_GAMES_PER_RUN));
+            steps.add(() -> gameDetailIngest.fillTracks(TRACK_GAMES_PER_RUN));
             steps.add(() -> highlightTitleIngest.translate(TITLES_PER_RUN));
             if (lookAhead) {
                 steps.add(gameIngest::lookAhead);

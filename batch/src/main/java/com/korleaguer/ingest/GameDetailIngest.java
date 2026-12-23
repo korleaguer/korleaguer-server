@@ -12,9 +12,13 @@ import com.korleaguer.domain.Game;
 import com.korleaguer.domain.GameDetail;
 import com.korleaguer.domain.MinorGameLog;
 import com.korleaguer.domain.MinorGameLogRepository;
+import com.korleaguer.domain.MlbAsk;
+import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.PlayerGameKey;
+import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.domain.PlayerGameTrack;
 import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.domain.Role;
@@ -33,7 +37,11 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 경기 상세(선수 한 명 · 경기 한 개의 타석별 기록·하이라이트)를 MLB에서 받아 player_game_detail에 둔다(이슈 #229).
@@ -52,6 +60,8 @@ import java.util.Optional;
  *   <li>상세를 저장하면 그 하이라이트 제목을 번역 대기 줄에 넣는다(HighlightTitleIngest.offer. 번역은 그 단계가 한다).</li>
  *   <li>상세를 저장할 때 같은 타석별 기록에서 타석마다 들어온 공 기록(PlayTrack)도 만들어 player_game_track에 둔다(이슈 #598).
  *       MLB 요청은 늘지 않는다. 상세와 따로 두는 까닭은 PlayerGameTrack 설명에 있다.</li>
+ *   <li>공 기록을 저장하기 전에 받아 굳은 상세는 다시 받지 않아 공 기록이 없다. 그런 지난 경기는 타석별 기록만 다시 받아
+ *       공 기록 줄을 채운다(fillTracks, 이슈 #601). 다 채우면 이 단계는 MLB를 부르지 않는다.</li>
  * </ul>
  * 403/429(MlbBlockedException)는 그대로 던져 그 실행을 멈추게 한다. 다른 오류는 그 경기만 건너뛴다.
  * 채우기에서 실패한 경기는 '받아 봤음'(굳지 않은 available=false)을 남기고 RETRY_AFTER 뒤에 다시 받는다.
@@ -72,6 +82,8 @@ public class GameDetailIngest {
     private final MinorGameLogRepository minorGames;
     private final PlayerGameDetailRepository details;
     private final PlayerGameTrackRepository tracks;
+    private final PlayerRepository players;
+    private final MlbAskRepository asks;
     private final HighlightTitleIngest highlightTitles;
     private final JsonMapper json;
     /**
@@ -83,12 +95,15 @@ public class GameDetailIngest {
 
     public GameDetailIngest(MlbClient client, AppearanceRepository appearances, MinorGameLogRepository minorGames,
                             PlayerGameDetailRepository details, PlayerGameTrackRepository tracks,
+                            PlayerRepository players, MlbAskRepository asks,
                             HighlightTitleIngest highlightTitles, JsonMapper json, Clock clock) {
         this.client = client;
         this.appearances = appearances;
         this.minorGames = minorGames;
         this.details = details;
         this.tracks = tracks;
+        this.players = players;
+        this.asks = asks;
         this.highlightTitles = highlightTitles;
         this.json = json;
         this.detailJson = json.rebuild().addMixIn(GameDetail.GamePlay.class, StoredPlay.class).build();
@@ -152,6 +167,74 @@ public class GameDetailIngest {
         return saved == 0 ? "" : "경기 상세 " + saved + "개(경기 " + games + "개)";
     }
 
+    /**
+     * 굳은 상세는 있는데 공 기록 줄이 없는 (선수, 경기)를 경기 번호가 큰 것(대체로 최근 경기)부터 limit경기까지 채운다(이슈 #601).
+     * 타석별 기록만 다시 받아(경기당 요청 1번. 영상 목록은 묻지 않는다) 공 기록 줄만 만들고, 저장된 상세는 건드리지 않는다.
+     * 같은 경기에 우리 선수가 둘이면 한 번 받은 것으로 둘 다 만든다. 다 채우면 MLB를 부르지 않는다.
+     * MLB에 타석별 기록이 없는 경기(404)는 빈 줄을 남겨 다시 묻지 않는다. 받다 실패했거나 받은 기록으로 공 기록을 만들지 못한 경기는
+     * RETRY_AFTER가 지날 때까지 건너뛰고(그러지 않으면 그 경기가 맨 앞에 남아 실행마다 다시 묻거나 따라잡기를 막는다),
+     * 그런 경기도 limit에 센다.
+     *
+     * @throws MlbBlockedException 403/429
+     */
+    public String fillTracks(int limit) {
+        Instant now = clock.instant();
+        Set<String> failed = Set.copyOf(asks.findKeysAskedSince(MlbAsk.Subject.GAME_TRACK_FAILED, now.minus(RETRY_AFTER)));
+        Map<Long, List<Long>> playersByGame = new LinkedHashMap<>();
+        for (PlayerGameKey key : details.findCompleteWithoutTrack()) {
+            if (!failed.contains(String.valueOf(key.gamePk()))) {
+                playersByGame.computeIfAbsent(key.gamePk(), pk -> new ArrayList<>()).add(key.playerId());
+            }
+        }
+        if (playersByGame.isEmpty()) {
+            return "";
+        }
+        Map<Long, Player> byId = players.findByMlbIdIsNotNull().stream()
+                .collect(Collectors.toMap(Player::getId, Function.identity()));
+        int asked = 0;
+        int games = 0;
+        int saved = 0;
+        for (Map.Entry<Long, List<Long>> game : playersByGame.entrySet()) {
+            long gamePk = game.getKey();
+            List<Player> targets = game.getValue().stream().map(byId::get).filter(Objects::nonNull).toList();
+            if (targets.isEmpty()) {
+                continue;
+            }
+            if (asked == limit) {
+                break;
+            }
+            asked++;
+            try {
+                MlbPlayByPlay pbp = client.getPlayByPlay(gamePk);
+                for (Player player : targets) {
+                    if (pbp == null) {
+                        storeNoTracks(player.getId(), gamePk, now);
+                    } else {
+                        storeTracks(player, gamePk, pbp, now);
+                    }
+                }
+                games++;
+                saved += targets.size();
+            } catch (MlbBlockedException e) {
+                throw e;
+            } catch (MlbApiException e) {
+                log.warn("[mlb] game track {} failed, will retry in {} ({})", gamePk, RETRY_AFTER, e.getMessage());
+                asks.markAsked(MlbAsk.Subject.GAME_TRACK_FAILED, String.valueOf(gamePk), now);
+            } catch (RuntimeException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    // 서버가 내려가며 끊긴 것이다(요청 간격을 기다리던 RateLimiter가 인터럽트 표시를 다시 세우고 던진다).
+                    // 이 경기의 잘못이 아니라 적지 않고 올린다. 적으면 남은 경기마다 같은 예외가 나 한도만큼 6시간 건너뛴다
+                    throw e;
+                }
+                // 응답을 읽거나 공 기록을 만들다 난 예상 못 한 오류. 여러 해 전 경기까지 처음 읽는 단계라 그런 경기가 있을 수 있다.
+                // 던지면 따라잡기의 뒤 단계가 돌지 않고, 이 경기가 실행마다 맨 앞에 다시 잡혀 계속 막는다. 이 경기만 건너뛴다
+                log.error("[mlb] game track {} could not be built, will retry in {}", gamePk, RETRY_AFTER, e);
+                asks.markAsked(MlbAsk.Subject.GAME_TRACK_FAILED, String.valueOf(gamePk), now);
+            }
+        }
+        return saved == 0 ? "" : "지난 경기 공 기록 " + saved + "개(경기 " + games + "개)";
+    }
+
     // 굳은 상세가 없는 끝난 경기와 그 경기의 우리 선수들, 최근 경기부터(시작 시각을 모르는 경기는 맨 뒤)
     private List<Pending> pending() {
         Map<Long, Pending> byGame = new LinkedHashMap<>();
@@ -208,7 +291,11 @@ public class GameDetailIngest {
         boolean complete = isFinal && completesAt(start, now);
         if (pbp == null) {
             if (complete) {
-                targets.forEach(p -> store(GameDetail.unavailable(p.getId(), gamePk, p.role().name()), true, now));
+                // 빈 공 기록 줄도 함께 남긴다. 줄이 없으면 지난 경기 공 기록 채우기(fillTracks)가 이 경기를 한 번 더 묻는다
+                targets.forEach(p -> {
+                    storeNoTracks(p.getId(), gamePk, now);
+                    store(GameDetail.unavailable(p.getId(), gamePk, p.role().name()), true, now);
+                });
             }
             return 0;
         }
@@ -234,6 +321,14 @@ public class GameDetailIngest {
         PlayerGameTrack row = tracks.findByPlayerIdAndGamePk(player.getId(), gamePk)
                 .orElseGet(() -> new PlayerGameTrack(player.getId(), gamePk));
         row.update(json.writeValueAsString(GameDetails.tracks(pbp, player.getMlbId(), player.role())), now);
+        tracks.save(row);
+    }
+
+    // MLB에 타석별 기록이 없는 경기: 빈 줄을 둬서 다시 묻지 않는다
+    private void storeNoTracks(long playerId, long gamePk, Instant now) {
+        PlayerGameTrack row = tracks.findByPlayerIdAndGamePk(playerId, gamePk)
+                .orElseGet(() -> new PlayerGameTrack(playerId, gamePk));
+        row.update(PlayerGameTrack.NO_TRACKS, now);
         tracks.save(row);
     }
 

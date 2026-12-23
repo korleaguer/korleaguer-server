@@ -64,6 +64,8 @@ class AdminIngestApiTest {
     private static final String MARK = "수집관리시험";
     /** 이 클래스가 만드는 MLB 물음 표시의 열쇠(샘플 시즌 2026과 겹치지 않는 연도) */
     private static final String ASK_KEY = "1999";
+    /** 종류마다 표시를 하나씩 넣는 테스트의 열쇠 */
+    private static final String EVERY_SUBJECT_KEY = "spec-1999";
 
     private final ObjectMapper json = new ObjectMapper();
     private final List<Long> ownRunIds = new ArrayList<>();
@@ -116,6 +118,7 @@ class AdminIngestApiTest {
         ownRunIds.forEach(ingestLogs::deleteById);
         ownRunIds.clear();
         jdbc.update("delete from mlb_ask where subject = ? and ask_key = ?", MlbAsk.Subject.SEASON_DATES.name(), ASK_KEY);
+        jdbc.update("delete from mlb_ask where ask_key = ?", EVERY_SUBJECT_KEY);
     }
 
     @Test
@@ -309,6 +312,30 @@ class AdminIngestApiTest {
         assertThat(cacheManager.getCache(ResponseCaches.PLAYER_CACHE).get("시험")).isNull();
         assertThat(body.path("caches").size()).isEqualTo(ResponseCaches.ALL.size());
         assertThat(firstAudit().getDetail()).isEqualTo("화면 응답 캐시 비우기");
+    }
+
+    @Test
+    @DisplayName("MLB 물음 표시의 모든 종류가 응답 명세의 값 목록에 있다")
+    void everyAskSubjectIsListedInTheSpec() throws Exception {
+        // given
+        // 명세의 값 목록은 손으로 적는다(AdminIngest.MlbAsk). 종류를 더하고 목록을 빠뜨리면 명세에 없는 값이 응답에 나온다
+        Cookie admin = admin();
+        for (MlbAsk.Subject subject : MlbAsk.Subject.values()) {
+            mlbAsks.markAsked(subject, EVERY_SUBJECT_KEY, Instant.parse("2099-01-01T00:00:00Z"));
+        }
+
+        // when
+        JsonNode listed = read(get("/api/admin/ingest/mlb-asks").cookie(admin), 200);
+
+        // then
+        List<String> subjects = new ArrayList<>();
+        listed.path("asks").forEach(ask -> {
+            if (EVERY_SUBJECT_KEY.equals(ask.path("askKey").asText())) {
+                subjects.add(ask.path("subject").asText());
+            }
+        });
+        assertThat(subjects).hasSize(MlbAsk.Subject.values().length);
+        assertThat(mismatches("/api/admin/ingest/mlb-asks", "get", 200, listed)).isEmpty();
     }
 
     @Test

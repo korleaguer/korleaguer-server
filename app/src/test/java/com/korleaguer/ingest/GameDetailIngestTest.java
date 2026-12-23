@@ -16,6 +16,7 @@ import com.korleaguer.domain.IngestStatus;
 import com.korleaguer.domain.PlayTrack;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.PlayerGameTrack;
 import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.DisplayName;
@@ -101,7 +102,11 @@ class GameDetailIngestTest {
         final Set<Long> broken = new HashSet<>(Set.of(BROKEN_GAME));
         /** MLB에 타석별 기록이 없는 경기(404 → null) */
         final Set<Long> missing = new HashSet<>();
+        /** 받는 중에 MLB 오류(MlbApiException)가 아닌 예외가 나는 경기. 응답을 읽거나 공 기록을 만들다 나는 예상 못 한 오류를 대신한다 */
+        final Set<Long> garbled = new HashSet<>();
         volatile boolean blocked;
+        /** 요청 간격을 기다리다 서버가 내려가며 끊긴 경우(RateLimiter처럼 인터럽트 표시를 다시 세우고 던진다) */
+        volatile boolean interrupting;
 
         DetailClient(SampleMlbClient.Data data) {
             super(data);
@@ -111,6 +116,10 @@ class GameDetailIngestTest {
         public MlbPlayByPlay getPlayByPlay(long gamePk) {
             requests++;
             playByPlayAsked.add(gamePk);
+            if (interrupting) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted while waiting: test");
+            }
             if (blocked) {
                 throw new MlbBlockedException("MLB refused: test", null);
             }
@@ -119,6 +128,9 @@ class GameDetailIngestTest {
             }
             if (missing.contains(gamePk)) {
                 return null;
+            }
+            if (garbled.contains(gamePk)) {
+                throw new IllegalStateException("unexpected response shape: test");
             }
             return read("playbyplay-823898.json", MlbPlayByPlay.class);
         }
@@ -227,6 +239,9 @@ class GameDetailIngestTest {
         assertThat(saved(KIM, 7001).isComplete()).isTrue();
         assertThat(detail(KIM, 7001).available()).isFalse();
         assertThat(details.count()).isEqualTo(13);
+        // '없음'으로 굳힐 때 빈 공 기록 줄도 남긴다. 줄이 없으면 지난 경기 공 기록 채우기가 같은 실행에서 7001을 한 번 더 묻는다
+        assertThat(trackRows.findByPlayerIdAndGamePk(KIM, 7001).orElseThrow().getPayload())
+                .isEqualTo(PlayerGameTrack.NO_TRACKS);
 
         // given
         // 다 받은 뒤에는 MLB를 부르지 않는다
@@ -350,7 +365,7 @@ class GameDetailIngestTest {
                 .toList();
     }
 
-    private static MlbScheduleGame scheduled7020() {
+    static MlbScheduleGame scheduled7020() {
         return game(7020, NYM, ATL, "2026-08-10T23:10:00Z", "R", "Preview", "S", "Scheduled", null, null);
     }
 
@@ -367,7 +382,7 @@ class GameDetailIngestTest {
                 homeRuns);
     }
 
-    private static SampleMlbClient.Data data(MlbScheduleGame game7020, Map<Long, MlbBoxscore> boxscores) {
+    static SampleMlbClient.Data data(MlbScheduleGame game7020, Map<Long, MlbBoxscore> boxscores) {
         List<MlbScheduleGame> past = pastGames();
         List<MlbScheduleGame> schedule = new ArrayList<>(past);
         schedule.add(game7020);
