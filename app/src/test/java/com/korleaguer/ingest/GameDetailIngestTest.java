@@ -16,6 +16,7 @@ import com.korleaguer.domain.IngestStatus;
 import com.korleaguer.domain.PlayTrack;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.PlayerGameTrack;
 import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.DisplayName;
@@ -227,6 +228,9 @@ class GameDetailIngestTest {
         assertThat(saved(KIM, 7001).isComplete()).isTrue();
         assertThat(detail(KIM, 7001).available()).isFalse();
         assertThat(details.count()).isEqualTo(13);
+        // '없음'으로 굳힐 때 빈 공 기록 줄도 남긴다. 줄이 없으면 지난 경기 공 기록 채우기가 같은 실행에서 7001을 한 번 더 묻는다
+        assertThat(trackRows.findByPlayerIdAndGamePk(KIM, 7001).orElseThrow().getPayload())
+                .isEqualTo(PlayerGameTrack.NO_TRACKS);
 
         // given
         // 다 받은 뒤에는 MLB를 부르지 않는다
@@ -350,7 +354,7 @@ class GameDetailIngestTest {
                 .toList();
     }
 
-    private static MlbScheduleGame scheduled7020() {
+    static MlbScheduleGame scheduled7020() {
         return game(7020, NYM, ATL, "2026-08-10T23:10:00Z", "R", "Preview", "S", "Scheduled", null, null);
     }
 
@@ -367,7 +371,7 @@ class GameDetailIngestTest {
                 homeRuns);
     }
 
-    private static SampleMlbClient.Data data(MlbScheduleGame game7020, Map<Long, MlbBoxscore> boxscores) {
+    static SampleMlbClient.Data data(MlbScheduleGame game7020, Map<Long, MlbBoxscore> boxscores) {
         List<MlbScheduleGame> past = pastGames();
         List<MlbScheduleGame> schedule = new ArrayList<>(past);
         schedule.add(game7020);
