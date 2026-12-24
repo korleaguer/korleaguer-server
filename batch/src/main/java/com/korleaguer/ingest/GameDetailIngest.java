@@ -24,6 +24,7 @@ import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.domain.Role;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -170,10 +171,7 @@ public class GameDetailIngest {
                 // 응답을 읽거나 상세를 만들다 난 예상 못 한 오류. 던지면 따라잡기의 뒤 단계가 돌지 않고,
                 // 이 경기가 실행마다 맨 앞에 다시 잡혀 계속 막는다. 이 경기만 건너뛴다
                 log.error("[mlb] game detail {} could not be built, will retry in {}", game.gamePk(), RETRY_AFTER, e);
-                // 상세는 선수마다 따로 저장한다. 앞 선수는 이미 굳었을 수 있어(다른 실행이 그사이 굳혔을 수도 있다) 굳은 상세는 그대로 둔다.
-                // '받아 봤음'은 굳은 상세도 굳지 않은 것으로 되돌린다
-                targets.stream().filter(p -> notComplete(p, game.gamePk()))
-                        .forEach(p -> markTried(p, game.gamePk(), now));
+                targets.forEach(p -> markTried(p, game.gamePk(), now));
             }
         }
         return saved == 0 ? "" : "경기 상세 " + saved + "개(경기 " + games + "개)";
@@ -287,14 +285,28 @@ public class GameDetailIngest {
                 && !now.isBefore(saved.get().getFetchedAt().plus(RETRY_AFTER)));
     }
 
-    // 받다 실패한 경기: 저장된 상세가 있으면 받은 시각만 지금으로, 없으면 굳지 않은 '없음'을 남긴다
+    // 받다 실패한 경기에 '받아 봤음'을 남긴다: 굳지 않은 상세가 있으면 받은 시각만 지금으로, 없으면 굳지 않은 '없음'을 넣는다.
+    // 이미 굳은 상세는 그대로 둔다. 상세는 선수마다 따로 저장해 앞 선수는 굳었을 수 있고, 다른 실행이 그사이 굳혔을 수도 있다
+    // ('받아 봤음'으로 덮으면 굳지 않은 것으로 되돌아가 6시간마다 다시 받는다)
     private void markTried(Player player, long gamePk, Instant now) {
         Optional<PlayerGameDetail> saved = details.findByPlayerIdAndGamePk(player.getId(), gamePk);
         if (saved.isPresent()) {
-            saved.get().update(saved.get().getPayload(), false, now);
-            details.save(saved.get());
-        } else {
-            store(GameDetail.unavailable(player.getId(), gamePk, player.role().name()), false, now);
+            if (!saved.get().isComplete()) {
+                saved.get().update(saved.get().getPayload(), false, now);
+                details.save(saved.get());
+            }
+            return;
+        }
+        // 다시 찾지 않고 바로 넣는다. 찾아서 덮으면 그사이 다른 실행이 넣은 상세를 '없음'으로 바꾼다
+        PlayerGameDetail row = new PlayerGameDetail(player.getId(), gamePk);
+        row.update(detailJson.writeValueAsString(GameDetail.unavailable(player.getId(), gamePk, player.role().name())),
+                false, now);
+        try {
+            details.save(row);
+        } catch (DataIntegrityViolationException e) {
+            // 배포 중 겹쳐 뜬 다른 서버가 같은 선수·경기의 상세를 방금 넣었다. 그쪽이 받은 것을 그대로 둔다.
+            // 바깥 트랜잭션이 없어야 잡고 끝난다(DuplicateKeyOutsideTransactionTest)
+            log.debug("game detail {} for player {} saved by another server", gamePk, player.getId());
         }
     }
 
