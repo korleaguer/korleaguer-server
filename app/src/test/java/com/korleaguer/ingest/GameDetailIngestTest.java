@@ -102,6 +102,8 @@ class GameDetailIngestTest {
         final Set<Long> broken = new HashSet<>(Set.of(BROKEN_GAME));
         /** MLB에 타석별 기록이 없는 경기(404 → null) */
         final Set<Long> missing = new HashSet<>();
+        /** garbled 경기가 예외를 던지기 직전에 한 번 돌린다(받는 사이 DB가 바뀐 경우를 만든다). 돌리고 나면 비운다 */
+        Runnable beforeGarbled;
         /** 받는 중에 MLB 오류(MlbApiException)가 아닌 예외가 나는 경기. 응답을 읽거나 공 기록을 만들다 나는 예상 못 한 오류를 대신한다 */
         final Set<Long> garbled = new HashSet<>();
         volatile boolean blocked;
@@ -130,6 +132,11 @@ class GameDetailIngestTest {
                 return null;
             }
             if (garbled.contains(gamePk)) {
+                if (beforeGarbled != null) {
+                    Runnable once = beforeGarbled;
+                    beforeGarbled = null;
+                    once.run();
+                }
                 throw new IllegalStateException("unexpected response shape: test");
             }
             return read("playbyplay-823898.json", MlbPlayByPlay.class);
@@ -278,6 +285,20 @@ class GameDetailIngestTest {
         // then
         assertThat(client.playByPlayAsked).containsExactly(7020L, 7020L);
         assertThat(client.contentAsked).isEmpty();
+
+        // given
+        // 받은 타석별 기록을 읽다가 예상 못 한 오류가 나도(MLB 오류가 아닌 예외) 수집은 끝까지 돈다.
+        // 박스스코어는 저장하고 이 경기의 상세만 다음 수집으로 미룬다
+        client.garbled.add(7020L);
+
+        // when
+        IngestLog garbled = ingestService.catchUp(true);
+
+        // then
+        assertThat(garbled.getStatus()).isEqualTo(IngestStatus.SUCCESS);
+        assertThat(garbled.getMessage()).contains("박스스코어 1개").doesNotContain("경기 상세");
+        assertThat(client.playByPlayAsked).containsExactly(7020L, 7020L, 7020L);
+        client.garbled.clear();
 
         // given
         // 8/11 02:30Z: 7020이 끝남 → 박스스코어와 같이 한 번 더 받지만 시작 하루가 안 지나 굳히지 않는다.
