@@ -1,7 +1,9 @@
 package com.korleaguer.ingest;
 
 import com.korleaguer.client.MlbBlockedException;
+import com.korleaguer.domain.AppearanceRepository;
 import com.korleaguer.domain.IngestLog;
+import com.korleaguer.domain.MinorGameLogRepository;
 import com.korleaguer.domain.MlbAsk;
 import com.korleaguer.domain.MlbAskRepository;
 import com.korleaguer.domain.PlayTrack;
@@ -9,6 +11,7 @@ import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
 import com.korleaguer.domain.PlayerGameTrack;
 import com.korleaguer.domain.PlayerGameTrackRepository;
+import com.korleaguer.domain.PlayerRepository;
 import com.korleaguer.ingest.GameDetailIngestTest.DetailClient;
 import com.korleaguer.support.MutableClock;
 import org.junit.jupiter.api.AfterEach;
@@ -32,6 +35,10 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 
 /**
  * 지난 경기의 공 기록 채우기(이슈 #601): 공 기록을 저장하기 전에 받아 굳은 상세에는 공 기록 줄이 없다. 그 경기의 타석별 기록만 다시 받아
@@ -76,6 +83,21 @@ class GameTrackFillTest {
 
     @Autowired
     private MlbAskRepository asks;
+
+    @Autowired
+    private AppearanceRepository appearances;
+
+    @Autowired
+    private MinorGameLogRepository minorGames;
+
+    @Autowired
+    private PlayerRepository players;
+
+    @Autowired
+    private HighlightTitleIngest highlightTitles;
+
+    @Autowired
+    private JsonMapper appJson;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -346,6 +368,39 @@ class GameTrackFillTest {
         assertThat(kept.getFetchedAt()).isEqualTo(fetchedEarlier);
         // 상세가 아직 없는 이정후에게만 '받아 봤음'을 남긴다
         assertThat(details.findByPlayerIdAndGamePk(LEE, 7012).orElseThrow().isComplete()).isFalse();
+    }
+
+    @Test
+    @DisplayName("'받아 봤음'을 넣으려는 순간 다른 서버가 같은 상세를 먼저 넣었으면 그쪽 것을 두고 다음 경기로 넘어간다")
+    void detailSavedByAnotherServerWhileMarkingIsKept() {
+        // given
+        // 7009·7008을 아직 받지 않은 경기로 되돌린다. 7009는 받는 중에 예상 못 한 오류가 난다
+        String payload = details.findByPlayerIdAndGamePk(KIM, 7009).orElseThrow().getPayload();
+        details.deleteAll(List.of(details.findByPlayerIdAndGamePk(KIM, 7009).orElseThrow(),
+                details.findByPlayerIdAndGamePk(KIM, 7008).orElseThrow()));
+        client.garbled.add(7009L);
+        // 배포로 서버가 바뀌는 순간 옛 서버와 겹치는 경우다. 찾기와 넣기 사이에 끼어드는 것은 실제 DB만으로 만들 수 없어,
+        // 첫 저장 직전에 다른 서버의 저장을 끼워 넣는다(그 밖의 조회와 저장은 실제 저장소 그대로이고 키 중복도 DB가 낸다)
+        PlayerGameDetailRepository racing = mock(PlayerGameDetailRepository.class, delegatesTo(details));
+        doAnswer(saving -> {
+            PlayerGameDetail other = new PlayerGameDetail(KIM, 7009);
+            other.update(payload, true, START);
+            details.save(other);
+            return details.save(saving.<PlayerGameDetail>getArgument(0));
+        }).doAnswer(delegatesTo(details)).when(racing).save(any());
+        GameDetailIngest overlapping = new GameDetailIngest(client, appearances, minorGames, racing, trackRows, players,
+                asks, highlightTitles, appJson, clock);
+
+        // when
+        String message = overlapping.fill(10);
+
+        // then
+        // 키 중복을 던지면 따라잡기가 실패로 끝나고 뒤 단계가 돌지 않는다
+        assertThat(client.playByPlayAsked).containsExactly(7009L, 7008L);
+        assertThat(message).isEqualTo("경기 상세 1개(경기 1개)");
+        PlayerGameDetail kept = details.findByPlayerIdAndGamePk(KIM, 7009).orElseThrow();
+        assertThat(kept.isComplete()).isTrue();
+        assertThat(kept.getPayload()).isEqualTo(payload);
     }
 
     @Test
