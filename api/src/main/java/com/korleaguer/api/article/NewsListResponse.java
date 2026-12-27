@@ -18,7 +18,10 @@ import java.util.List;
  *                있어도 검색어와 상관없이 센다), 아니면 빈 목록. 선수를 고르면 그 선수의 지금 구단 이름은 뺀다
  * @param queryCount 이 검색으로 나오는 줄 수(끝까지 넘겨 본 줄 수, 같은 기사는 한 줄, 이슈 #183). 알약 숫자(NewsTopic.count)와
  *                   같은 셈이라 알약 'FA 21'을 눌러 연 검색(q=FA)도 21이다. query가 있는 첫 쪽에만 있고, 검색어가 없거나
- *                   둘째 쪽부터는 null(웹은 첫 쪽 값을 그대로 둔다)
+ *                   둘째 쪽부터는 null(웹은 첫 쪽 값을 그대로 둔다). 이야기로 거른 첫 쪽에도 같은 셈으로 있다
+ * @param story   이 쪽을 거른 이야기 이름(앞뒤 공백을 뗀 것, 이슈 #618). 없으면 null
+ * @param stories 지금 범위(전체·선수)에서 최근 7일에 여러 기사가 따라간 이야기(많은 순, 이슈 #618). 첫 쪽에만(검색어나 이야기로
+ *                걸렀어도 상관없이 센다), 아니면 빈 목록
  */
 public record NewsListResponse(
         List<Subject> players,
@@ -27,16 +30,19 @@ public record NewsListResponse(
         @Nullable String next,
         @Nullable String query,
         List<NewsTopic> topics,
-        @Nullable Integer queryCount) {
+        @Nullable Integer queryCount,
+        @Nullable String story,
+        List<NewsStory> stories) {
 
     public NewsListResponse {
         players = List.copyOf(players);
         items = List.copyOf(items);
         topics = topics == null ? List.of() : List.copyOf(topics);
+        stories = List.copyOf(stories);
     }
 
     NewsListResponse(List<Subject> players, String player, List<Item> items, String next) {
-        this(players, player, items, next, null, List.of(), null);
+        this(players, player, items, next, null, List.of(), null, null, List.of());
     }
 
     /**

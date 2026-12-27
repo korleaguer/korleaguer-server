@@ -2175,6 +2175,14 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "story",
+            "in" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "responses" : {
@@ -5595,6 +5603,18 @@
               "null"
             ],
             "format" : "int32"
+          },
+          "story" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "stories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NewsStory"
+            }
           }
         },
         "required" : [
@@ -5604,7 +5624,9 @@
           "next",
           "query",
           "topics",
-          "queryCount"
+          "queryCount",
+          "story",
+          "stories"
         ]
       },
       "NewsListResponseItem" : {
@@ -5800,6 +5822,22 @@
           "lead",
           "more",
           "alsoBy"
+        ]
+      },
+      "NewsStory" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "name",
+          "count"
         ]
       },
       "NewsTopic" : {

@@ -93,19 +93,23 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
                                     @Param("from") Instant from, Pageable page);
 
     /**
-     * findPage와 같되 제목(원제·한국어 제목)에 검색어가 있는 기사만(뉴스 탭 검색, 이슈 #158). 요약은 보지 않는다:
+     * findPage와 같되 제목(원제·한국어 제목)에 검색어가 있고, story를 주면 그 이야기 이름(이슈 #618)이 붙은 기사만(뉴스 탭
+     * 검색, 이슈 #158). 요약은 보지 않는다:
      * 목록에는 제목만 보여서, 요약에만 있는 기사는 왜 나왔는지 알 수 없었다(운영 '계약' 45건 중 37건, 이슈 #161).
-     * pattern은 소문자로 바꾸고 '%'·'_'·'!'를 '!'로 막은 뒤 앞뒤에 '%'를 붙인 값이다(NewsListFinder.likePattern)
+     * pattern은 소문자로 바꾸고 '%'·'_'·'!'를 '!'로 막은 뒤 앞뒤에 '%'를 붙인 값이다(NewsListFinder.likePattern).
+     * 검색어 없이 이야기로만 거르면 '%'다
      */
     @Query("select a from NewsArticle a where a.subject in :subjects and a.publisher in :publishers"
             + " and " + SHOWN
             + " and (lower(a.title) like :pattern escape '!' or lower(coalesce(a.titleKo, '')) like :pattern escape '!')"
+            + " and (:story is null or a.story = :story)"
             + " and (a.publishedAt < :before or (a.publishedAt = :before and a.id < :beforeId))"
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findPageMatching(@Param("subjects") Collection<String> subjects,
                                        @Param("publishers") Collection<String> publishers,
                                        @Param("before") Instant before, @Param("beforeId") long beforeId,
-                                       @Param("pattern") String pattern, Pageable page);
+                                       @Param("pattern") String pattern, @Param("story") String story,
+                                       Pageable page);
 
     /**
      * subjects 선수마다 그 언론사들의, 선수가 주인공인 기사 중 가장 최근 발행 시각(뉴스 탭 선수 고르기의 새 기사 표시).
@@ -187,6 +191,30 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
                                                    @Param("summaryGiveUp") int summaryGiveUp,
                                                    @Param("summaryWaitUntil") Instant summaryWaitUntil,
                                                    @Param("since") Instant since, Pageable page);
+
+    /**
+     * 이야기 이름(이슈 #618)을 붙일 기사: 아직 보지 않았거나 지금과 다른 판(version)으로 본 것, 답에서 읽지 못했고 시도가 남은 것.
+     * since 뒤에 나온 것만, 낸 순(앞 기사에 붙은 이름을 뒤 기사가 이어 쓴다). 화면에 보이지 않는 기사는 뺀다. 주인공이 아닌
+     * 기사에 이름을 붙이지 않게, 그 판단(거론 구단 고르기)이 끝났거나 tagGiveUp번 실패해 포기한 기사만 본다
+     */
+    @Query("select a from NewsArticle a where " + SHOWN + " and a.publishedAt >= :since"
+            + " and (a.destinationsAt is not null or a.destinationAttempts >= :tagGiveUp)"
+            + " and (a.storyModel is null or a.storyModel <> :version"
+            + " or (a.storyAttempts > 0 and a.storyAttempts < :maxAttempts))"
+            + " order by a.publishedAt, a.id")
+    List<NewsArticle> findToNameStory(@Param("version") String version, @Param("maxAttempts") int maxAttempts,
+                                      @Param("tagGiveUp") int tagGiveUp, @Param("since") Instant since, Pageable page);
+
+    /** 이 판이 어느 이야기에도 묶지 않은 since 뒤의 기사(늦은 순). 같은 사건의 둘째 기사가 나오면 이야기가 될 수 있다 */
+    @Query("select a from NewsArticle a where " + SHOWN + " and a.publishedAt >= :since"
+            + " and a.story is null and a.storyModel = :version and a.storyAttempts = 0"
+            + " order by a.publishedAt desc, a.id desc")
+    List<NewsArticle> findWithoutStory(@Param("version") String version, @Param("since") Instant since, Pageable page);
+
+    /** 이 판으로 이야기 이름이 붙은 since 뒤의 기사(낸 순) */
+    @Query("select a from NewsArticle a where " + SHOWN + " and a.publishedAt >= :since"
+            + " and a.story is not null and a.storyModel = :version order by a.publishedAt, a.id")
+    List<NewsArticle> findWithStory(@Param("version") String version, @Param("since") Instant since);
 
     /** since 뒤(같은 시각 포함)에 받은 기사 수(관리자 대시보드). 화면에 보이는지와 관계없이 모두 센다 */
     long countByFetchedAtGreaterThanEqual(Instant since);

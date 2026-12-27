@@ -131,7 +131,7 @@ KORLEAGUER_DATA_SOURCE=sample ./gradlew bootRun
 | `GET /api/players/{id}/games/{gamePk}/clips/{playId}` | 그 경기 상세에 나온 공 하나의 영상 주소(`mp4Url`, Baseball Savant). 저장된 상세에 있는 공 번호만 묻고 한 번 받으면 저장한다. 없으면 404 |
 | `HEAD /api/players/{id}`, `HEAD /api/news/{id}` | 있는지만: 있으면 200, 없으면 404(GET과 같은 기준, 본문 없음). 웹이 선수·기사 화면을 열 때마다 먼저 물어 없는 주소에 HTTP 404를 준다(korleaguer-web `src/proxy.ts`). GET의 화면 계산은 하지 않는다 |
 | `GET /api/my?ids=1,2,5&days=7` | 내 선수: 고른 선수마다 기간 합계 + 시즌 타율·평균자책점 + 연속 기록 + 경기 기록(최신순) |
-| `GET /api/news?player=이정후&before=…` | 뉴스 탭 한 쪽: 선수 고르기 목록(`players`, 기사가 있는 선수만, 포스팅 선수 먼저·명단 순, 선수마다 가장 최근 기사 시각 `latestAt`) + 기사 20줄(늦은 순, 같은 기사는 한 줄·`alsoBy`, 누구 기사인지 `who`) + 다음 쪽 커서(`next`, `before`로 그대로 넘긴다). `player`가 없으면 전체, 모르는 선수면 빈 목록. `q`를 주면 제목(원제·한국어 제목)에 그 말이 있는 기사만(30자까지). 첫 쪽이면 최근 기사에 많이 나온 말 `topics`(`{word, count}`, 최대 6개, `q`가 있어도 `q`와 상관없이 센다. `count`는 그 말로 검색하면 나오는 줄 수). `q`가 있는 첫 쪽이면 그 검색의 줄 수 `queryCount`(끝까지 넘겨 본 줄 수, 같은 기사는 한 줄. `topics`의 `count`와 같은 셈이라 알약 'FA 21'을 눌러 연 검색도 21, 이슈 #183), 둘째 쪽부터나 `q`가 없으면 null. DB에서 제목에 그 글자가 든 기사(영문 말은 낱말로 거르기 전이라 'FA'면 fans·DFA도 든다)가 2,000건을 넘으면 둘 다 최근 2,000건으로 센 값이다. 커서 모양이 틀리면 400 |
+| `GET /api/news?player=이정후&before=…` | 뉴스 탭 한 쪽: 선수 고르기 목록(`players`, 기사가 있는 선수만, 포스팅 선수 먼저·명단 순, 선수마다 가장 최근 기사 시각 `latestAt`) + 기사 20줄(늦은 순, 같은 기사는 한 줄·`alsoBy`, 누구 기사인지 `who`) + 다음 쪽 커서(`next`, `before`로 그대로 넘긴다). `player`가 없으면 전체, 모르는 선수면 빈 목록. `q`를 주면 제목(원제·한국어 제목)에 그 말이 있는 기사만(30자까지). 첫 쪽이면 최근 기사에 많이 나온 말 `topics`(`{word, count}`, 최대 6개, `q`가 있어도 `q`와 상관없이 센다. `count`는 그 말로 검색하면 나오는 줄 수). `q`가 있는 첫 쪽이면 그 검색의 줄 수 `queryCount`(끝까지 넘겨 본 줄 수, 같은 기사는 한 줄. `topics`의 `count`와 같은 셈이라 알약 'FA 21'을 눌러 연 검색도 21, 이슈 #183), 둘째 쪽부터나 `q`가 없으면 null. DB에서 제목에 그 글자가 든 기사(영문 말은 낱말로 거르기 전이라 'FA'면 fans·DFA도 든다)가 2,000건을 넘으면 둘 다 최근 2,000건으로 센 값이다. `story`를 주면 그 이야기 이름이 붙은 기사만(30자까지, `q`와 함께 주면 둘 다 맞는 것). 첫 쪽이면 최근 7일에 세 건 이상 나온 이야기 `stories`(`{name, count}`, 많은 순 최대 6개, `q`·`story`와 상관없이 센다. `count`는 최근 7일 줄 수, 이슈 #618). `story`로 거른 첫 쪽에도 `queryCount`를 준다. 커서 모양이 틀리면 400 |
 | `GET /api/news/{id}` | 관련 기사 한 건: 제목(영어 기사는 한국어 제목도)·대표 사진 주소·AI 요약·원문 주소 + 같은 글을 실은 다른 언론사(`alsoBy`, 낸 순, 선수를 고른 뉴스 탭 목록 한 줄과 같은 규칙, 없으면 빈 목록. 검색(`q`) 줄은 제목에 검색어가 있는 사본만 묶어 이보다 적을 수 있다) + 같은 선수의 다른 기사 5건. 없거나 뺀 언론사의 기사면 404 |
 | `GET /api/records` | 한국인 메이저리거 역대 기록: 통산 순위(`categories`), 현역의 다음 선배(`next`), 이번 시즌 넘은 선배(`passed`) |
 | `GET /actuator/health` | 상태 확인 |
@@ -292,6 +292,10 @@ curl -X POST -H "X-Admin-Token: $KORLEAGUER_ADMIN_TOKEN" localhost:8080/admin/in
   - 같은 호출이 첫 줄에 '이 선수가 주인공인 기사인지'(주인공: 예/아니오)도 적는다(이슈 #129). 다른 이야기에 이름만 곁들여 나온 기사('노시환→미국행…KBO 최고 3루수 자리' 등)는 `off_topic`으로 적어 홈 기사 목록·거론 수·기사 페이지 다른 기사·성적표 이번 겨울 기사에서 뺀다. 판단 전(null)이면 보인다.
   - 지시문을 바꾸면 `ClaudeDestinationTagger.PROMPT_VERSION`을 올린다. 기사마다 적은 판(`destinations_model`)과 다르면 다시 고른다.
   - 홈은 포스팅 선수마다 최근 7일(한국 날짜, 오늘 포함) 구단별 거론 수·반대 전망 수·오늘 거론 여부를 준다(`linkedTeams`) 같은 글을 여러 언론사가 실은 기사(`SameArticles` 묶음)는 묶음·구단마다 한 번만 세고, 묶음 안에서 방향이 갈리면 많은 쪽(같으면 거론)으로 센다(이슈 #125).
+- 이야기 이름(이슈 #618): 며칠 동안 여러 기사가 따라가는 사건('키움 복귀설', '다저스 토로 영입')의 이름을 같은 Claude 모델이 붙인다(`NewsStoryTagger`, `ClaudeStoryNamer`, `news_article.story`). 뉴스 탭 맨 위 알약이 쓴다.
+  - 30분마다 거론 구단 고르기 다음에, 새 기사가 있을 때만 제목 40건씩 묶어 한 번에 묻는다. 최근 10일 안에 쓴 이름을 함께 주고 오래된 기사부터 붙여야 이름이 이어진다. 한 건뿐인 일은 '없음'이고, 사흘 안의 '없음' 기사는 새 기사와 함께 다시 묻는다.
+  - 주인공이 아닌 기사와 숨긴 기사는 묻지 않는다. 이름은 한글이 든 4~14자만 받는다.
+  - 지시문을 바꾸면 `ClaudeStoryNamer.PROMPT_VERSION`을 올린다. 기사마다 적은 판(`story_model`)과 다르면 최근 14일 기사를 다시 붙인다. 바꾸기 전에 운영 기사 묶음으로 두 번 넘게 돌려 상위 이름이 같은지 본다.
 - 홈(`GET /api/home`)은 선수마다 최근 기사 12건(제목과 기사 번호 `id`)을, 기사 페이지(`GET /api/news/{id}`)는 한 건의 사진·요약·원문 주소, 같은 글을 실은 다른 언론사(`alsoBy`)와 같은 선수의 다른 기사 5건을 준다. `sources.yml`에서 뺀 언론사의 기사는 둘 다 내지 않는다.
   - 언론사만 다른 같은 기사(전재)는 한 줄로 묶어 서로 다른 기사 12건을 준다(`SameArticles`, 이슈 #113). 발행 시각이 이틀 안이고, 제목 글자(한글·영문·숫자)가 같거나 기사 첫머리(맨 앞 통신사·기자 표시를 뗀 것)의 3글자 조각이 45% 넘게 겹치면 같은 기사다. 이틀 넘게 떨어지면 묶지 않는다(연재 제목처럼 다른 날 같은 제목으로 나온 새 기사가 옛 기사 뒤에 숨지 않게). 대표는 요약이 있는 기사 가운데 가장 먼저 낸 것(대개 원문을 쓴 언론사)이고, 같은 글을 실은 다른 언론사는 `alsoBy`로 준다. 기사 페이지 '다른 기사'에는 지금 보는 기사와 같은 글을 넣지 않는다. 홈에 요약 기사를 끼워 넣을 때도 최근 기사와 함께 묶어, 그 사본이 따로 한 줄로 남지 않는다.
   - 기사 페이지의 `alsoBy`는 목록 한 줄과 같은 계산(`SameArticles.Group.alsoBy`)이다: 낸 순, 겹치면 한 번, 지금 보는 기사의 언론사는 뺀다. 대표가 아닌 사본(옛 링크, 나중에 요약이 붙어 대표가 바뀐 묶음)을 열면 대표 언론사가 들어간다. 묶을 기사는 그 선수 목록과 같은 기준(지금 받는 언론사, 선수가 주인공인 기사, 포스팅 선수의 국내 기사는 MLB 이야기)으로 고른다. 최근 기사가 아니라 그 기사 앞뒤 이틀을 읽어 묶으므로 뉴스 탭을 넘겨 연 오래된 기사도 사본을 찾고, 사본을 이어 주는 기사로 묶음이 읽은 범위 끝에 걸리면 목록처럼 넓혀 다시 읽는다(4번까지, 이슈 #180). 그 묶음의 사본은 '다른 기사'에도 넣지 않는다. 뉴스 탭 전체 보기는 다른 선수로 모은 사본(제목에 든 선수가 다르다)도 한 줄로 묶지만, 기사 페이지는 그 선수의 기사만 본다('다른 기사'와 같은 선수). 검색(`q`) 목록 줄은 제목에 검색어가 있는 기사만 읽어 묶으므로, 제목을 바꿔 실은 사본은 그 줄의 `alsoBy`에서 빠져 기사 페이지보다 적을 수 있다.
@@ -344,7 +348,7 @@ com.korleaguer
 │            하이라이트 제목 번역(HighlightTitleIngest), 리그 평균 받기(LeagueAverageRefresher), 팀 칸 받기(TeamSeasonRefresher),
 │            DB 저장(PlayerWriter·MinorGameWriter·GameWriter·SeasonStatWriter·SeasonDatesWriter·TeamSeasonWriter),
 │            사진 한 번 받아 저장·재확인(PhotoStore)·주기 작업(PhotoScheduler),
-│            관련 기사 수집(NewsCollector)·기사 페이지 읽어 요약(NewsEnricher)·행선지 구단 고르기(NewsTagger)·스케줄(NewsScheduler),
+│            관련 기사 수집(NewsCollector)·기사 페이지 읽어 요약(NewsEnricher)·행선지 구단 고르기(NewsTagger)·이야기 이름 붙이기(NewsStoryTagger)·스케줄(NewsScheduler),
 │            관리용 수집 엔드포인트(AdminController, /admin/**, 토큰 검사 AdminTokenInterceptor)
 ├── domain   (core) JPA 엔티티와 리포지토리, 우리 팀 경기가 있나(TrackedTeamGames)
 ├── api      (api) 화면용 API. 주제 패키지로 나뉘고 아래 방향으로만 안다(ARCHITECTURE.md §3)
@@ -361,7 +365,7 @@ com.korleaguer
 ├── video    (core) 공 하나 영상 주소를 찾는 문(PlayVideoFinder). 화면용 API가 요청 중에 밖을 부르는 단 하나의 예외
 ├── photo    (core) 선수 사진 호스팅: 이름·원본 목록과 주소 버전(PhotoSources), 사진 꺼내기 인터페이스(PhotoLoader)
 ├── news     (client) 기사·사진 가져오기와 AI: 피드 읽기(FeedParser), 기사 페이지 읽기(ArticlePage), robots.txt(RobotsTxt), 요청 예절(PoliteFetcher),
-│            Claude 요약(ClaudeSummarizer)·행선지 구단 고르기(ClaudeDestinationTagger)·하이라이트 제목 번역(ClaudeHighlightTitleTranslator), 연결 조립(NewsConfig)
+│            Claude 요약(ClaudeSummarizer)·행선지 구단 고르기(ClaudeDestinationTagger)·이야기 이름(ClaudeStoryNamer)·하이라이트 제목 번역(ClaudeHighlightTitleTranslator), 연결 조립(NewsConfig)
 └── support  (core) 한국 시간·미국 동부 시간, 야구 계산(타율·ERA·이닝, wOBA 가중치), 팀 한글 이름·MLB 팀 번호, 경기 상태 값, 포지션·생년월일 변환, 내용 해시, 기사 제목이 MLB 이야기인지(MlbContext)
 ```
 

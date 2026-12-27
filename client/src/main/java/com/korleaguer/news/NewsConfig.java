@@ -62,6 +62,25 @@ public class NewsConfig {
                 .orElse(DestinationTagger.OFF);
     }
 
+    /** 기사 묶음에 이야기 이름을 붙이는 분류기(이슈 #618). 요약기와 같은 자격 증명·모델을 쓰고, 없으면 끈다 */
+    @Bean
+    public StoryNamer storyNamer(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
+                                 @Value("${ANTHROPIC_API_KEY:}") String apiKey,
+                                 NewsProperties properties) {
+        String model = properties.summaryModel();
+        if (isBlank(token) && isBlank(apiKey)) {
+            return StoryNamer.OFF;
+        }
+        if (!ClaudeStoryNamer.fitsRecord(model)) {
+            log.error("news: korleaguer.news.summary-model '{}' is too long to record, story naming is off", model);
+            return StoryNamer.OFF;
+        }
+        // 한 번에 40건을 물어 답이 길다(시험에서 길면 80초). 요약기와 같은 60초를 준다(ClaudeCli는 세 배까지 기다린다)
+        return backend(token, apiKey, Duration.ofSeconds(60))
+                .<StoryNamer>map(backend -> new ClaudeStoryNamer(backend, model))
+                .orElse(StoryNamer.OFF);
+    }
+
     /**
      * 하이라이트 영상 제목 번역기(이슈 #199). 요약기와 같은 자격 증명·모델을 쓰고, 없으면 끈다.
      * 수집 스레드에서 도는 일이라(ingest.HighlightTitleIngest, 이슈 #237) 30초만 기다리고 한 번만 다시 해 본다.

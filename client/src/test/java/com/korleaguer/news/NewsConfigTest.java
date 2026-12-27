@@ -26,11 +26,12 @@ class NewsConfigTest {
     private final NewsConfig withoutClaude = new NewsConfig(Optional::empty);
 
     @Test
-    @DisplayName("로그인 토큰도 API 키도 없으면 기사 요약·행선지 고르기·제목 번역을 모두 끈다")
+    @DisplayName("로그인 토큰도 API 키도 없으면 기사 요약·행선지 고르기·이야기 이름·제목 번역을 모두 끈다")
     void withoutAnyCredentialEveryFeatureIsOff() {
         // when // then
         assertThat(withClaude.summarizer("", " ", model("claude-haiku-5-5"))).isSameAs(Summarizer.OFF);
         assertThat(withClaude.destinationTagger("", null, model("claude-haiku-5-5"))).isSameAs(DestinationTagger.OFF);
+        assertThat(withClaude.storyNamer("", null, model("claude-haiku-5-5"))).isSameAs(StoryNamer.OFF);
         assertThat(withClaude.highlightTitleTranslator(null, "", model("claude-haiku-5-5")))
                 .isSameAs(HighlightTitleTranslator.OFF);
     }
@@ -48,12 +49,13 @@ class NewsConfigTest {
     }
 
     @Test
-    @DisplayName("로그인 토큰만 주어도 세 기능을 켜고, 요약 버전은 API 키로 물을 때와 같다")
+    @DisplayName("로그인 토큰만 주어도 네 기능을 켜고, 요약 버전은 API 키로 물을 때와 같다")
     void aLoginTokenAloneTurnsEveryFeatureOnWithTheSameSummaryVersion() {
         // when
         // 토큰으로 요청하지는 않는다(만들기만 한다)
         Summarizer summarizer = withClaude.summarizer("test-token", "", model("claude-haiku-5-5"));
         DestinationTagger tagger = withClaude.destinationTagger("test-token", "", model("claude-haiku-5-5"));
+        StoryNamer namer = withClaude.storyNamer("test-token", "", model("claude-haiku-5-5"));
         HighlightTitleTranslator translator = withClaude.highlightTitleTranslator("test-token", "",
                 model("claude-haiku-5-5"));
 
@@ -61,6 +63,7 @@ class NewsConfigTest {
         assertThat(summarizer.enabled()).isTrue();
         assertThat(summarizer.version()).isEqualTo("claude-haiku-5-5/v6");
         assertThat(tagger.enabled()).isTrue();
+        assertThat(namer.enabled()).isTrue();
         assertThat(translator.enabled()).isTrue();
     }
 
@@ -89,16 +92,18 @@ class NewsConfigTest {
         assertThat(withoutClaude.summarizer("test-token", "", model("claude-haiku-5-5"))).isSameAs(Summarizer.OFF);
         assertThat(withoutClaude.destinationTagger("test-token", "", model("claude-haiku-5-5")))
                 .isSameAs(DestinationTagger.OFF);
+        assertThat(withoutClaude.storyNamer("test-token", "", model("claude-haiku-5-5"))).isSameAs(StoryNamer.OFF);
         assertThat(withoutClaude.highlightTitleTranslator("test-token", "", model("claude-haiku-5-5")))
                 .isSameAs(HighlightTitleTranslator.OFF);
     }
 
     @Test
-    @DisplayName("모델 이름이 너무 길면 기사 요약을 끈다")
+    @DisplayName("모델 이름이 너무 길면 기사 요약과 이야기 이름을 끈다")
     void aModelNameTooLongToRecordTurnsSummariesOffInsteadOfStoppingTheApi() {
         // when // then
         assertThat(withoutClaude.summarizer("", "test-key", model("m".repeat(48)))).isSameAs(Summarizer.OFF);
         assertThat(withClaude.summarizer("test-token", "", model("m".repeat(48)))).isSameAs(Summarizer.OFF);
+        assertThat(withoutClaude.storyNamer("", "test-key", model("m".repeat(48)))).isSameAs(StoryNamer.OFF);
     }
 
     @Test
