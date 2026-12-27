@@ -30,12 +30,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Claude를 부르는 세 기능(기사 요약, 행선지 구단 고르기, 하이라이트 제목 번역)이 API의 답과 오류를 다루는 법.
+ * Claude를 부르는 네 기능(기사 요약, 행선지 구단 고르기, 이야기 이름 붙이기, 하이라이트 제목 번역)이 API의 답과 오류를 다루는 법.
  * API는 부르지 않고 가짜 클라이언트가 답한다.
  */
 class ClaudeCallsTest {
 
-    /** 세 기능을 같은 모양으로 부르기 위한 틀 */
+    /** 네 기능을 같은 모양으로 부르기 위한 틀 */
     enum Feature {
         SUMMARY("제목: 노시환 포스팅\n노시환이 포스팅됐다.") {
             @Override
@@ -51,6 +51,14 @@ class ClaudeCallsTest {
                 ClaudeDestinationTagger tagger = new ClaudeDestinationTagger(new ClaudeApi(client), "claude-haiku-5-5");
                 return new Caller(tagger::enabled,
                         () -> tagger.tag("노시환", DestinationTagger.Kind.POSTING, "노시환 메츠행?", "메츠가 관심을 보였다."));
+            }
+        },
+        STORY("1: 토로와 계약 → 다저스 토로 영입") {
+            @Override
+            Feature.Caller caller(AnthropicClient client) {
+                ClaudeStoryNamer namer = new ClaudeStoryNamer(new ClaudeApi(client), "claude-haiku-5-5");
+                return new Caller(namer::enabled, () -> Optional.of(namer.name(List.of(),
+                        List.of(new StoryNamer.Headline(List.of("김혜성"), "다저스, 토로 영입")))).filter(named -> !named.isEmpty()));
             }
         },
         HIGHLIGHT_TITLE("이정후의 2루타") {
@@ -131,8 +139,8 @@ class ClaudeCallsTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @EnumSource(value = Feature.class, names = {"DESTINATION", "HIGHLIGHT_TITLE"})
-    @DisplayName("행선지와 제목 번역은 길이 제한에 잘린 답을 버린다")
+    @EnumSource(value = Feature.class, names = {"DESTINATION", "STORY", "HIGHLIGHT_TITLE"})
+    @DisplayName("행선지, 이야기 이름, 제목 번역은 길이 제한에 잘린 답을 버린다")
     void aCutOffAnswerIsDroppedForTagsAndTitles(Feature feature) {
         // given
         Feature.Caller caller = feature.caller(answering(StopReason.MAX_TOKENS, feature.goodAnswer));
@@ -181,7 +189,7 @@ class ClaudeCallsTest {
     }
 
     /**
-     * SDK 클라이언트는 메서드가 많은 인터페이스라 손으로 구현하지 않고, 세 기능이 쓰는 messages().create 하나만 바꾼다.
+     * SDK 클라이언트는 메서드가 많은 인터페이스라 손으로 구현하지 않고, 네 기능이 쓰는 messages().create 하나만 바꾼다.
      * 그 밖의 메서드를 부르면 null이 돌아와 테스트가 바로 깨진다
      */
     private static AnthropicClient clientWith(MessageService messages) {
