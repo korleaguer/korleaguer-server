@@ -52,6 +52,12 @@ class OpenApiSpecTest {
                 at.minusSeconds(600), at.plusSeconds(60));
         enriched.enriched("https://img.example/2.jpg", "김하성 홈런", "김하성이 홈런을 쳤다.", "test-model", at);
         news.save(enriched);
+        for (int i = 0; i < 3; i++) { // 이야기 알약(stories)이 비지 않게 세 건
+            NewsArticle rumor = new NewsArticle("김혜성", "https://news.example/story" + i, "hs" + i, "김혜성 트레이드 전망 " + i,
+                    "마이데일리", at.minusSeconds(60L * i), at);
+            rumor.storyNamed("claude-haiku-5-5/s1", "김혜성 트레이드설");
+            news.save(rumor);
+        }
     }
 
     // 2026-11-01: 비시즌. 홈이 비시즌 칸(포스팅·이동)을 채운다

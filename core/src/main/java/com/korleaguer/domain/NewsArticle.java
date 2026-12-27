@@ -64,6 +64,11 @@ public class NewsArticle {
     /** 이적 소식 종류(이슈 #504). 이적 소식이 아니거나 아직 고르지 않았으면 null */
     @Enumerated(EnumType.STRING)
     private MoveKind moveKind;
+    /** 이야기 이름(이슈 #618, 예: '키움 복귀설'). 묶이는 이야기가 없거나 아직 붙이지 않았으면 null */
+    private String story;
+    /** 이야기를 본 모델과 지시문 판. 아직 보지 않았으면 null */
+    private String storyModel;
+    private int storyAttempts;
     /** 관리자가 숨긴 시각(이슈 #530). 숨기지 않았으면 null */
     // 기사를 저장할 때는 쓰지 않는다(updatable = false). 수집은 기사를 읽어 두고 몇십 초 뒤에 저장하므로, 그 사이 관리자가
     // 숨기면 읽어 둔 빈 값으로 덮어쓴다. 숨기기·되살리기는 이 칸만 바꾸는 NewsArticleRepository.hide·unhide로 한다
@@ -251,6 +256,33 @@ public class NewsArticle {
             this.destinationAttempts = 0;
         }
         this.destinationAttempts++;
+    }
+
+    public String getStory() {
+        return story;
+    }
+
+    public String getStoryModel() {
+        return storyModel;
+    }
+
+    public int getStoryAttempts() {
+        return storyAttempts;
+    }
+
+    /** 이야기를 봤다. story가 null이면 어느 이야기에도 묶이지 않은 것이다. model은 붙인 모델과 지시문 판이다 */
+    public void storyNamed(String model, String story) {
+        this.story = story;
+        this.storyModel = model;
+        this.storyAttempts = 0;
+    }
+
+    /** 답에서 이 기사 줄을 읽지 못했다(몇 번까지만 다시 해 본다). 판이 바뀌었으면 횟수를 처음부터 센다. 옛 판 이름은 새 이름을 받을 때까지 그대로 둔다 */
+    public void storyFailed(String model) {
+        if (!Objects.equals(model, storyModel)) {
+            storyNamed(model, story);
+        }
+        this.storyAttempts++;
     }
 
     public Instant getHiddenAt() {
