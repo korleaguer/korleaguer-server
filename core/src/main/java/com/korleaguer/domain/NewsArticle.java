@@ -277,10 +277,10 @@ public class NewsArticle {
         this.storyAttempts = 0;
     }
 
-    /** 답에서 이 기사 줄을 읽지 못했다(몇 번까지만 다시 해 본다). 판이 바뀌었으면 횟수를 처음부터 세고 옛 판 이름은 지운다 */
+    /** 답에서 이 기사 줄을 읽지 못했다(몇 번까지만 다시 해 본다). 판이 바뀌었으면 횟수를 처음부터 센다. 옛 판 이름은 새 이름을 받을 때까지 그대로 둔다 */
     public void storyFailed(String model) {
         if (!Objects.equals(model, storyModel)) {
-            storyNamed(model, null);
+            storyNamed(model, story);
         }
         this.storyAttempts++;
     }

@@ -13,8 +13,10 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +33,8 @@ import java.util.Optional;
  *   <li>지시문 판이 바뀌면 최근 OLDEST 기사를 오래된 것부터 다시 붙인다. 새 이름을 받을 때까지 옛 이름을 그대로 둔다.</li>
  *   <li>AI 서비스가 답하지 못하면 이번 차례를 멈추고 다음 차례에 다시 한다(세지 않는다). 답에 줄이 없는 기사는 MAX_ATTEMPTS번까지만
  *       다시 해 본다.</li>
+ *   <li>묶음 답을 통째로 읽지 못하면(거절, 길이 제한에 잘림) 반씩 나눠 다시 묻는다. 제목 하나 탓에 함께 물은 기사들까지 실패로
+ *       세지 않는다.</li>
  *   <li>주인공이 아닌 기사와 숨긴 기사는 붙이지 않는다. 샘플 모드에서는 하지 않는다.</li>
  * </ul>
  */
@@ -52,6 +56,12 @@ public class NewsStoryTagger {
     static final int MAX_KNOWN = 30;
     /** 이 안에 나온 '없음' 기사는 새 기사와 함께 다시 본다 */
     static final Duration RECONSIDER = Duration.ofDays(3);
+
+    /**
+     * 묶음 하나에서 통째로 읽지 못한 답이 이보다 많으면 제목 탓이 아니라고 보고 이번 차례를 멈춘다(남은 기사는 세지 않는다).
+     * 40줄 가운데 한 줄 탓이면 40·20·10·5·3·2줄에서 여섯 번 만에 그 줄만 남는다
+     */
+    static final int MAX_UNREAD = 6;
 
     private final NewsArticleRepository articles;
     private final StoryNamer namer;
@@ -112,13 +122,43 @@ public class NewsStoryTagger {
         // 여러 선수에 걸린 같은 기사(주소가 같다)는 한 줄로 묻고 같은 이름을 붙인다
         Map<String, List<NewsArticle>> byUrl = new LinkedHashMap<>();
         batch.forEach(a -> byUrl.computeIfAbsent(a.getUrl(), k -> new ArrayList<>()).add(a));
-        List<List<NewsArticle>> lines = List.copyOf(byUrl.values());
+        Deque<List<List<NewsArticle>>> toAsk = new ArrayDeque<>();
+        toAsk.add(List.copyOf(byUrl.values()));
+        int done = 0;
+        int unread = 0;
+        while (!toAsk.isEmpty()) {
+            List<List<NewsArticle>> lines = toAsk.pop();
+            if (lines.stream().flatMap(List::stream).noneMatch(fresh::contains)) {
+                continue; // 나눈 반쪽에 새 기사가 없다
+            }
+            Map<Integer, Optional<String>> named = ask(lines, version);
+            if (named.isEmpty() && lines.size() > 1) {
+                if (++unread > MAX_UNREAD) {
+                    throw new Summarizer.Failure("the answers could not be read", null);
+                }
+                int half = (lines.size() + 1) / 2;
+                toAsk.push(lines.subList(half, lines.size()));
+                toAsk.push(lines.subList(0, half)); // 오래된 쪽부터
+                continue;
+            }
+            done += save(lines, named, fresh, version);
+        }
+        return done;
+    }
+
+    /** 한 줄에 기사 하나(같은 주소의 기사들)씩 묻는다. 줄 번호(0부터) → 이름. 답을 통째로 읽지 못하면 비어 있다 */
+    private Map<Integer, Optional<String>> ask(List<List<NewsArticle>> lines, String version) {
         List<StoryNamer.Headline> headlines = lines.stream()
                 .map(same -> new StoryNamer.Headline(same.stream().map(NewsArticle::getSubject).distinct().toList(),
                         title(same.getFirst())))
                 .toList();
-        List<StoryNamer.KnownStory> known = known(version, batch.getLast().getPublishedAt().minus(KNOWN_WINDOW));
-        Map<Integer, Optional<String>> named = namer.name(known, headlines);
+        List<StoryNamer.KnownStory> known = known(version, lines.getLast().getFirst().getPublishedAt().minus(KNOWN_WINDOW));
+        return namer.name(known, headlines);
+    }
+
+    /** 답을 저장한다. 답을 읽은 새 기사 수 */
+    private int save(List<List<NewsArticle>> lines, Map<Integer, Optional<String>> named, List<NewsArticle> fresh,
+                     String version) {
         List<NewsArticle> changed = new ArrayList<>();
         int done = 0;
         for (int i = 0; i < lines.size(); i++) {

@@ -49,6 +49,8 @@ class NewsStoryTaggerTest {
         final Map<String, String> stories = new HashMap<>();
         /** 답에서 줄이 빠지는 제목 */
         final Set<String> missing = new HashSet<>();
+        /** 함께 물으면 답을 통째로 읽지 못하게 만드는 제목 */
+        final Set<String> poison = new HashSet<>();
         final List<List<KnownStory>> known = new ArrayList<>();
         final List<List<Headline>> asked = new ArrayList<>();
         String version = "fake/s1";
@@ -68,6 +70,9 @@ class NewsStoryTaggerTest {
             this.known.add(known);
             asked.add(headlines);
             Map<Integer, Optional<String>> out = new HashMap<>();
+            if (headlines.stream().anyMatch(h -> poison.contains(h.title()))) {
+                return out;
+            }
             for (int i = 0; i < headlines.size(); i++) {
                 String title = headlines.get(i).title();
                 if (!missing.contains(title)) {
@@ -312,6 +317,66 @@ class NewsStoryTaggerTest {
 
         // then
         assertThat(namer.asked).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("답을 통째로 읽지 못하면 반씩 나눠 물어, 탓인 기사 하나만 실패로 세고 나머지 39건은 이름을 받는다")
+    void anUnreadableAnswerIsAskedAgainInHalves() {
+        // given
+        NewsArticle poison = tagged("김혜성", "거절되는 기사", NOW.minusSeconds(7000));
+        for (int i = 0; i < 39; i++) {
+            tagged("김혜성", "기사 " + i, NOW.minusSeconds(6000 - i));
+            namer.stories.put("기사 " + i, "키움 복귀설");
+        }
+        namer.poison.add("거절되는 기사");
+
+        // when
+        int done = tag();
+
+        // then
+        assertThat(done).isEqualTo(39);
+        assertThat(stored(poison).getStoryAttempts()).isEqualTo(1);
+        assertThat(articles.findAll()).filteredOn(a -> "키움 복귀설".equals(a.getStory())).hasSize(39);
+    }
+
+    @Test
+    @DisplayName("나눠 물어도 계속 읽지 못하면 열 번 묻고 멈추며, 한 건씩 물은 세 건만 실패로 센다")
+    void stopsWhenEveryAnswerIsUnreadable() {
+        // given
+        for (int i = 0; i < 41; i++) {
+            tagged("김혜성", "기사 " + i, NOW.minusSeconds(6000 - i));
+            namer.poison.add("기사 " + i);
+        }
+
+        // when
+        int done = tag();
+
+        // then
+        assertThat(done).isZero();
+        assertThat(namer.asked).extracting(List::size).containsExactly(40, 20, 10, 5, 3, 2, 1, 1, 1, 2);
+        assertThat(articles.findAll()).filteredOn(a -> a.getStoryAttempts() > 0).extracting(NewsArticle::getTitle)
+                .containsExactlyInAnyOrder("기사 0", "기사 1", "기사 2");
+    }
+
+    @Test
+    @DisplayName("지시문 버전이 바뀐 뒤 답에 줄이 없으면 옛 이름을 그대로 두되, 이미 있는 이야기로는 주지 않는다")
+    void theOldNameStaysUntilTheNewVersionAnswers() {
+        // given
+        NewsArticle article = tagged("김혜성", "다저스, 토로 영입", NOW);
+        namer.stories.put("다저스, 토로 영입", "다저스 보강");
+        tag();
+        namer.version = "fake/s2";
+        namer.missing.add("다저스, 토로 영입");
+        tagged("김혜성", "다른 기사", NOW);
+
+        // when
+        tag();
+        tag();
+
+        // then
+        assertThat(stored(article).getStory()).isEqualTo("다저스 보강");
+        assertThat(stored(article).getStoryAttempts()).isEqualTo(2);
+        assertThat(namer.known.get(2)).isEmpty();
     }
 
     @Test

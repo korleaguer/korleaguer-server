@@ -211,9 +211,9 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
             + " order by a.publishedAt desc, a.id desc")
     List<NewsArticle> findWithoutStory(@Param("version") String version, @Param("since") Instant since, Pageable page);
 
-    /** 이 판으로 이야기 이름이 붙은 since 뒤의 기사(낸 순) */
+    /** 이 판으로 이야기 이름이 붙은 since 뒤의 기사(낸 순). 이 판이 답을 읽지 못해 옛 판 이름이 남은 기사(시도 횟수가 있다)는 뺀다 */
     @Query("select a from NewsArticle a where " + SHOWN + " and a.publishedAt >= :since"
-            + " and a.story is not null and a.storyModel = :version order by a.publishedAt, a.id")
+            + " and a.story is not null and a.storyModel = :version and a.storyAttempts = 0 order by a.publishedAt, a.id")
     List<NewsArticle> findWithStory(@Param("version") String version, @Param("since") Instant since);
 
     /** since 뒤(같은 시각 포함)에 받은 기사 수(관리자 대시보드). 화면에 보이는지와 관계없이 모두 센다 */
