@@ -4,8 +4,6 @@ import com.korleaguer.api.BadRequestException;
 
 import com.korleaguer.config.NewsProperties;
 import com.korleaguer.config.RosterProperties;
-import com.korleaguer.domain.Affiliation;
-import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.NewsArticle;
 import com.korleaguer.domain.NewsArticleRepository;
 import com.korleaguer.domain.Player;
@@ -66,8 +64,6 @@ public class NewsListFinder {
     static final int MAX_QUERY = 30;
     /** 이야기 이름 길이 상한(news_article.story 칸 길이, V42) */
     static final int MAX_STORY = 30;
-    /** 많이 나온 말을 셀 최근 기사 수(운영 규모에서 2~3주치) */
-    public static final int TOPIC_ROWS = 300;
     /** 새 기사 수를 세는 가장 먼 과거(이슈 #560). 기기에 둔 마지막 방문 시각이 이보다 오래면 지금에서 이만큼 전으로 자른다 */
     public static final Duration NEW_COUNT_WINDOW = Duration.ofDays(30);
     /** 새 기사 수를 한 번에 물을 수 있는 선수 수(내 선수 목록의 상한과 같다) */
@@ -77,7 +73,6 @@ public class NewsListFinder {
     private final Postings postings;
     private final RosterProperties roster;
     private final PlayerRepository players;
-    private final AffiliationRepository affiliations;
     private final PhotoSources photos;
     private final Clock clock;
     /** 지금 news/sources.yml에 있는 언론사 */
@@ -86,13 +81,12 @@ public class NewsListFinder {
     private final Set<String> aiPublishers;
 
     public NewsListFinder(NewsArticleRepository news, Postings postings, RosterProperties roster,
-                          PlayerRepository players, AffiliationRepository affiliations, PhotoSources photos,
+                          PlayerRepository players, PhotoSources photos,
                           NewsProperties newsProperties, Clock clock) {
         this.news = news;
         this.postings = postings;
         this.roster = roster;
         this.players = players;
-        this.affiliations = affiliations;
         this.photos = photos;
         this.clock = clock;
         this.publishers = newsProperties.publishers();
@@ -144,20 +138,11 @@ public class NewsListFinder {
         chips.stream().filter(NewsListResponse.Subject::posting).forEach(s -> postingOnly.add(s.nameKo()));
         Page page = page(scope, postingOnly, cursor, filter);
         boolean top = cursor.equals(Cursor.TOP);
-        // 알약 숫자와 검색 줄 수는 같은 셈(searchRows)이다. 한 요청 안에서 같은 말은 한 번만 센다: 알약을 눌러 연 첫 쪽은
-        // 그 말을 알약 숫자로 이미 셌으니 다시 읽지 않고, 두 숫자가 어긋날 틈도 없다
-        Map<Filter, Integer> counted = new HashMap<>();
-        // 많이 나온 말은 첫 쪽에만(뉴스 탭 맨 위 알약 줄). 검색어가 있어도 준다: 알약을 눌러 거른 채로도 줄이 그대로 보여야
-        // 한다(이슈 #165). 그래서 검색어와 상관없이, 이 쪽을 만들며 읽은 기사와 별개로 범위의 최근 기사만 센다
-        List<NewsTopic> topics = top
-                ? withSearchCounts(NewsTopics.count(recentGroups(scope, postingOnly), ownTeamWords(wanted, all)),
-                        scope, postingOnly, counted)
-                : List.of();
-        // 이야기도 첫 쪽에만, 검색어나 고른 이야기와 상관없이 센다(알약을 눌러 거른 채로도 줄이 그대로 보인다)
+        // 이야기는 첫 쪽에만(뉴스 탭 맨 위 알약 줄), 검색어나 고른 이야기와 상관없이 센다(알약을 눌러 거른 채로도 줄이 그대로 보인다)
         List<NewsStory> stories = top ? NewsStories.top(recentArticles(scope, postingOnly)) : List.of();
         // 거른 줄 수도 첫 쪽에만(이슈 #183). 웹은 둘째 쪽부터 첫 쪽 값을 그대로 쓴다
-        Integer queryCount = top && !filter.isEmpty() ? filteredRows(scope, postingOnly, filter, counted) : null;
-        return new NewsListResponse(chips, wanted, page.items(), page.next(), q, topics, queryCount, wantedStory, stories);
+        Integer queryCount = top && !filter.isEmpty() ? filteredRows(scope, postingOnly, filter) : null;
+        return new NewsListResponse(chips, wanted, page.items(), page.next(), q, queryCount, wantedStory, stories);
     }
 
     /**
@@ -251,49 +236,16 @@ public class NewsListFinder {
     }
 
     /**
-     * 고른 선수의 지금 구단 이름들(자주 나온 말에서 뺀다, 이슈 #165). 전체 보기, 선수 번호가 없는 포스팅 선수, 소속을 모르는
-     * 선수면 없다. 소속이 끝난 선수(FA)도 없다: 마지막 구단도 행선지 후보라 그 이름이 나온 기사는 걸러 볼 만하다
-     */
-    private List<String> ownTeamWords(String wanted, Map<String, NewsListResponse.Subject> all) {
-        NewsListResponse.Subject subject = wanted == null ? null : all.get(wanted);
-        if (subject == null || subject.playerId() == null) {
-            return List.of();
-        }
-        return players.findById(subject.playerId())
-                .flatMap(affiliations::findByPlayer)
-                .filter(a -> !a.isEnded() && a.getTeam() != null)
-                .map(Affiliation::getTeam)
-                .map(team -> NewsTopics.teamWords(team.getAbbreviation()))
-                .orElse(List.of());
-    }
-
-    /**
-     * 최근 기사에서 고른 말의 숫자를 그 말로 검색하면 나오는 줄 수로 바꾼다(이슈 #167). 말은 요즘 화제라 최근 기사에서 고르지만,
-     * 알약을 누르면 기사 전체에서 찾으므로 숫자도 전체에서 센다(최근 수만 보이면 기사가 TOPIC_ROWS를 넘은 뒤 'FA 17'을 눌러
-     * 25줄이 나오는 식으로 어긋난다). 순서는 보이는 숫자 순(같으면 최근 순)
-     */
-    private List<NewsTopic> withSearchCounts(List<NewsTopic> recent, List<String> scope,
-                                                          Set<String> postingOnly, Map<Filter, Integer> counted) {
-        return recent.stream()
-                .map(t -> new NewsTopic(t.word(), filteredRows(scope, postingOnly, new Filter(t.word(), null), counted)))
-                .sorted(Comparator.comparingInt(NewsTopic::count).reversed())
-                .toList();
-    }
-
-    /**
-     * 이렇게 거르면 나오는 줄 수: 결과를 끝까지 넘겨 본 줄 수(같은 기사는 한 줄)다. 알약 숫자(withSearchCounts)와 검색
-     * 줄 수(queryCount)를 이 하나로 세서, 알약 'FA 21'을 눌러 연 검색(q=FA)도 21이다(이슈 #183). counted는 한 요청 안에서 센
-     * 값(소문자 말과 이야기 → 줄 수)이다. 검색은 대소문자를 가리지 않으므로(likePattern·NewsTopics.mentions) 'FA'와 'fa'는 같은 값이다.
+     * 이렇게 거르면 나오는 줄 수: 결과를 끝까지 넘겨 본 줄 수(같은 기사는 한 줄, 이슈 #183).
      * <p>
      * matching이 읽는 MAX_ROWS 상한에 걸리면(범위에서 DB가 제목에 이 글자가 든다고 고른 기사가 MAX_ROWS건보다 많으면. 영문 말은
      * 낱말 단위로 거르기 전이라 'FA'면 fans·DFA 같은 제목도 상한 숫자에 든다) 최근 MAX_ROWS건만
      * 묶어 센 값이 된다. 쪽 넘기기는 쪽마다 커서에서 다시 읽어 끝까지 가므로, 그때는 끝까지 넘겨 본 줄 수보다 적다(읽은 끝에
-     * 걸친 묶음은 사본을 이어 주던 기사가 빠져 두 줄로 셀 수도 있다). 알약과 검색 줄 수는 그래도 같은 값이다.
+     * 걸친 묶음은 사본을 이어 주던 기사가 빠져 두 줄로 셀 수도 있다).
      * 운영은 아직 멀었다: 11-18 뉴스 탭 전체(검색어 없음)가 123줄(사본까지 135건)이다.
      */
-    private int filteredRows(List<String> scope, Set<String> postingOnly, Filter filter, Map<Filter, Integer> counted) {
-        Filter key = filter.q() == null ? filter : new Filter(filter.q().toLowerCase(Locale.ROOT), filter.story());
-        return counted.computeIfAbsent(key, k -> SameArticles.group(matching(scope, postingOnly, filter)).size());
+    private int filteredRows(List<String> scope, Set<String> postingOnly, Filter filter) {
+        return SameArticles.group(matching(scope, postingOnly, filter)).size();
     }
 
     /**
@@ -327,16 +279,6 @@ public class NewsListFinder {
                 .toList();
     }
 
-    /** 범위의 최근 기사(최대 TOPIC_ROWS건, 목록과 같은 규칙으로 거른 것)를 같은 기사끼리 묶은 것 */
-    private List<SameArticles.Group> recentGroups(List<String> scope, Set<String> postingOnly) {
-        List<NewsArticle> recent = news.findPage(scope, publishers, Cursor.TOP.at(), Cursor.TOP.id(),
-                        PageRequest.of(0, TOPIC_ROWS))
-                .stream()
-                .filter(a -> kept(a, postingOnly))
-                .toList();
-        return SameArticles.group(recent);
-    }
-
     /** 검색어 → LIKE 패턴: 소문자로, '!'·'%'·'_'는 '!'로 막아 글자 그대로 찾게 하고 앞뒤에 '%' */
     static String likePattern(String q) {
         String escaped = q.toLowerCase(Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_");
@@ -357,9 +299,9 @@ public class NewsListFinder {
             return q == null ? "%" : likePattern(q);
         }
 
-        /** 이 기사의 제목(원제·한국어 제목)에 검색어가 있나(NewsTopics.mentions 규칙). 요약은 보지 않는다(목록에 안 보인다) */
+        /** 이 기사의 제목(원제·한국어 제목)에 검색어가 있나(TitleWords.mentions 규칙). 요약은 보지 않는다(목록에 안 보인다) */
         boolean matches(NewsArticle a) {
-            return q == null || NewsTopics.mentions(a.getTitle(), q) || NewsTopics.mentions(a.getTitleKo(), q);
+            return q == null || TitleWords.mentions(a.getTitle(), q) || TitleWords.mentions(a.getTitleKo(), q);
         }
     }
 
@@ -367,7 +309,7 @@ public class NewsListFinder {
     }
 
     private Page page(List<String> scope, Set<String> postingOnly, Cursor cursor, Filter filter) {
-        // 검색어는 DB에서 글자 포함(LIKE)으로 먼저 고르고, 영문 말(FA 등)은 낱말 단위로 한 번 더 거른다(NewsTopics.mentions)
+        // 검색어는 DB에서 글자 포함(LIKE)으로 먼저 고르고, 영문 말(FA 등)은 낱말 단위로 한 번 더 거른다(TitleWords.mentions)
         // 첫 쪽이 아니면 커서보다 NEAR만큼 늦은 데서부터 다시 읽는다(앞 쪽에서 안 보인 묶음의, 커서보다 늦은 사본까지 묶으려고)
         Cursor read = cursor.equals(Cursor.TOP) ? cursor : new Cursor(cursor.at().plus(SameArticles.NEAR), Long.MAX_VALUE);
         List<NewsArticle> kept = new ArrayList<>();
