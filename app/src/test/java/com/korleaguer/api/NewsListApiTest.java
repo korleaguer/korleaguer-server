@@ -2,14 +2,8 @@ package com.korleaguer.api;
 
 import com.korleaguer.api.article.NewsListFinder;
 
-import com.korleaguer.domain.Affiliation;
-import com.korleaguer.domain.AffiliationRepository;
 import com.korleaguer.domain.NewsArticle;
 import com.korleaguer.domain.NewsArticleRepository;
-import com.korleaguer.domain.Player;
-import com.korleaguer.domain.PlayerRepository;
-import com.korleaguer.domain.Team;
-import com.korleaguer.domain.TeamRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +17,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -53,15 +46,6 @@ class NewsListApiTest {
 
     @Autowired
     private NewsArticleRepository news;
-
-    @Autowired
-    private PlayerRepository players;
-
-    @Autowired
-    private TeamRepository teams;
-
-    @Autowired
-    private AffiliationRepository affiliations;
 
     private final JsonMapper json = JsonMapper.builder().build();
     private int seq;
@@ -342,10 +326,6 @@ class NewsListApiTest {
         // then
         assertThat(titles(all)).containsExactly("이정후 계약 소식", "Lee extension talk", "김하성 FA 계약 임박");
         assertThat(all.get("query").asString()).isEqualTo("계약");
-        // 검색할 때도 많이 나온 말을 검색어와 상관없이 준다(알약을 눌러 거른 채로도 줄이 보이게, 이슈 #165). 여기는 3번 넘게 나온 말이 '계약'뿐
-        assertThat(all.get("topics").size()).isEqualTo(1);
-        assertThat(all.get("topics").get(0).get("word").asString()).isEqualTo("계약");
-        assertThat(all.get("topics").get(0).get("count").asInt()).isEqualTo(3);
 
         // when // then
         // 선수 거르기와 함께
@@ -392,38 +372,6 @@ class NewsListApiTest {
     }
 
     @Test
-    @DisplayName("최근 기사에 세 번 이상 나온 말이 자주 나온 말 버튼에 많은 순으로 나온다")
-    void topicsAreWordsThatRecentArticlesMentionOften() throws Exception {
-        // given
-        for (int i = 0; i < 4; i++) {
-            save("김하성", "김하성 FA 시장 " + i, "마이데일리", T0.minusSeconds(60L * i));
-        }
-        for (int i = 0; i < 3; i++) {
-            save("김혜성", "다저스 김혜성 이야기 " + i, "마이데일리", T0.minusSeconds(600 + 60L * i));
-        }
-        save("이정후", "메츠 관심 " + 1, "마이데일리", T0.minusSeconds(1200));
-        save("이정후", "메츠 관심 " + 2, "마이데일리", T0.minusSeconds(1260)); // 2번뿐: 빠진다
-
-        // when
-        JsonNode all = page(null, null, null);
-
-        // then
-        assertThat(all.get("topics").size()).isEqualTo(2);
-        assertThat(all.get("topics").get(0).get("word").asString()).isEqualTo("FA");
-        assertThat(all.get("topics").get(0).get("count").asInt()).isEqualTo(4);
-        assertThat(all.get("topics").get(1).get("word").asString()).isEqualTo("다저스");
-        assertThat(all.get("topics").get(1).get("count").asInt()).isEqualTo(3);
-
-        // when
-        // 선수로 거르면 그 선수 기사에서만 센다
-        JsonNode kim = page("김하성", null, null);
-
-        // then
-        assertThat(kim.get("topics").size()).isEqualTo(1);
-        assertThat(kim.get("topics").get(0).get("word").asString()).isEqualTo("FA");
-    }
-
-    @Test
     @DisplayName("영어 검색어는 낱말이 통째로 같아야, 한글 검색어는 일부만 있어도 찾는다")
     void latinWordsMatchWholeWordsOnly() throws Exception {
         // given
@@ -437,106 +385,9 @@ class NewsListApiTest {
         // when // then
         assertThat(titles(page(null, null, "FA"))).containsExactly("김하성 FA 시장 1위", "김하성 FA 소식 0", "김하성 FA 소식 1");
 
-        // when
-        JsonNode first = page(null, null, null);
-
-        // then
-        assertThat(first.get("topics").get(0).get("word").asString()).isEqualTo("FA");
-        assertThat(first.get("topics").get(0).get("count").asInt()).isEqualTo(3);
-
         // when // then
         // 한글 말은 글자 포함 그대로
         assertThat(titles(page(null, null, "처리"))).containsExactly("다저스, 김혜성 DFA 처리할 수도");
-    }
-
-    @Test
-    @DisplayName("DFA·fans처럼 영어 낱말 속에 든 fa는 자주 나온 말 FA로 세지 않는다")
-    void latinTopicsCountWholeWordsOnly() throws Exception {
-        // given
-        // FA는 두 번뿐이다. 낱말 속 fa(DFA·Fans)까지 세면 세 번을 넘어 버튼에 오른다
-        save("김하성", "김하성 FA 시장 1위", "마이데일리", T0);
-        save("김하성", "김하성 FA 소식", "마이데일리", T0.minusSeconds(60));
-        save("김혜성", "다저스, 김혜성 DFA 처리할 수도", "마이데일리", T0.minusSeconds(120));
-        save("이정후", "Fans love Lee", "MLB Trade Rumors", T0.minusSeconds(180));
-
-        // when
-        JsonNode first = page(null, null, null);
-
-        // then
-        assertThat(first.get("topics")).extracting(t -> t.get("word").asString()).doesNotContain("FA");
-    }
-
-    @Test
-    @DisplayName("한 구단의 두 이름이 함께 나와도 자주 나온 말 버튼은 하나만 나온다")
-    void oneTeamTakesOneTopicEvenWithTwoNames() throws Exception {
-        // given
-        for (int i = 0; i < 4; i++) {
-            save("이정후", "샌프란시스코 자이언츠 이정후 소식 " + i, "마이데일리", T0.minusSeconds(60L * i));
-        }
-        save("이정후", "샌프란시스코 이야기", "마이데일리", T0.minusSeconds(600));
-
-        // when
-        // 전체 보기로 본다(이정후를 고르면 그 선수의 지금 구단이라 둘 다 빠진다, ownTeamIsNotATopicForThatPlayer)
-        JsonNode page = page(null, null, null);
-
-        // then
-        List<String> words = new ArrayList<>();
-        page.get("topics").forEach(t -> words.add(t.get("word").asString()));
-        assertThat(words).contains("샌프란시스코").doesNotContain("자이언츠");
-    }
-
-    @Test
-    @DisplayName("검색 중에도 많이 나온 말이 첫 쪽에 나오고 다음 쪽에는 없다")
-    void topicsStayWhileSearching() throws Exception {
-        // given
-        for (int i = 0; i < 3; i++) {
-            save("김하성", "김하성 FA 시장 " + i, "마이데일리", T0.minusSeconds(60L * i));
-            save("김하성", "김하성 영입 경쟁 " + i, "마이데일리", T0.minusSeconds(600 + 60L * i));
-        }
-
-        // when
-        JsonNode searching = page("김하성", null, "FA");
-
-        // then
-        assertThat(titles(searching)).hasSize(3);
-        List<String> words = new ArrayList<>();
-        searching.get("topics").forEach(t -> words.add(t.get("word").asString()));
-        // 검색어(FA)와 상관없이 그 선수의 최근 기사에서 센다. 같은 수면 정해 둔 순서(WORDS)
-        assertThat(words).containsExactly("FA", "영입");
-
-        // when // then
-        // 다음 쪽에는 주지 않는다
-        assertThat(page("김하성", "2026-11-14T11:00:00Z_1", "FA").get("topics")).isEmpty();
-    }
-
-    @Test
-    @DisplayName("자주 나온 말의 숫자는 오래된 기사까지 센 검색 결과 줄 수와 같다")
-    void topicCountIsTheNumberOfSearchRowsBeyondRecentArticles() throws Exception {
-        // given
-        // 최근 TOPIC_ROWS건: 그중 FA가 3건. 그보다 오래된 FA 기사 5건은 말을 고를 때는 안 보지만 검색에는 나온다
-        for (int i = 0; i < NewsListFinder.TOPIC_ROWS; i++) {
-            String title = i < 3 ? "김하성 FA 최근 소식 " + i : "김하성 겨울 소식 " + i;
-            save("김하성", title, "마이데일리", T0.minus(Duration.ofMinutes(i)));
-        }
-        for (int i = 0; i < 5; i++) {
-            save("김하성", "김하성 FA 지난 소식 " + i, "마이데일리", T0.minus(Duration.ofDays(30 + i)));
-        }
-
-        // when
-        JsonNode first = page("김하성", null, null);
-
-        // then
-        assertThat(first.get("topics").get(0).get("word").asString()).isEqualTo("FA");
-        // 숫자는 알약을 눌렀을 때 나오는 줄 수(최근 3건만 세면 3이었다)
-        assertThat(first.get("topics").get(0).get("count").asInt()).isEqualTo(8);
-
-        // when
-        JsonNode searched = page("김하성", null, "FA");
-
-        // then
-        assertThat(titles(searched)).hasSize(8);
-        // 알약을 눌러 연 검색의 줄 수도 같은 8(이슈 #183)
-        assertThat(queryCount(searched)).isEqualTo(8);
     }
 
     @Test
@@ -576,8 +427,8 @@ class NewsListApiTest {
     }
 
     @Test
-    @DisplayName("선수를 고르면 검색 결과 수는 그 선수 기사만 세고 자주 나온 말 숫자와 같다")
-    void queryCountInAPlayerScopeCountsThatPlayersRowsLikeThePill() throws Exception {
+    @DisplayName("선수를 고르면 검색 결과 수는 그 선수 기사만 센다")
+    void queryCountInAPlayerScopeCountsThatPlayersRows() throws Exception {
         // given
         for (int i = 0; i < 4; i++) {
             save("김하성", "김하성 FA 시장 " + i, "마이데일리", T0.minusSeconds(60L * i));
@@ -594,112 +445,20 @@ class NewsListApiTest {
 
         // then
         assertThat(titles(kim)).hasSize(4);
-        assertThat(queryCount(kim)).isEqualTo(4).isEqualTo(topicCount(page("김하성", null, null), "FA"));
+        assertThat(queryCount(kim)).isEqualTo(4);
 
         // when
-        // 전체 보기는 두 선수 기사 모두. 알약을 누른 채로 받은 첫 쪽의 알약 숫자와도 같다(같은 셈)
+        // 전체 보기는 두 선수 기사 모두
         JsonNode all = page(null, null, "FA");
 
         // then
         assertThat(titles(all)).hasSize(7);
-        assertThat(queryCount(all)).isEqualTo(7).isEqualTo(topicCount(all, "FA"));
+        assertThat(queryCount(all)).isEqualTo(7);
 
         // when // then
         // 대소문자는 가리지 않는다(검색과 같다)
         assertThat(queryCount(page(null, null, "fa"))).isEqualTo(7);
-        // 알약에 없는 말도 센다
         assertThat(queryCount(page("김하성", null, "훈련"))).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("자주 나온 말은 최근 횟수가 아니라 보이는 숫자가 큰 순으로 놓인다")
-    void topicsAreOrderedByShownCount() throws Exception {
-        // given
-        // 최근엔 '영입'이 더 많지만(4 대 3), 전체로 세면 'FA'가 더 많다(3 + 오래된 3 = 6). 보이는 숫자 순으로 FA가 앞
-        for (int i = 0; i < 4; i++) {
-            save("김하성", "김하성 영입 경쟁 " + i, "마이데일리", T0.minus(Duration.ofMinutes(i)));
-        }
-        for (int i = 0; i < 3; i++) {
-            save("김하성", "김하성 FA 시장 " + i, "마이데일리", T0.minus(Duration.ofMinutes(10 + i)));
-        }
-        for (int i = 0; i < NewsListFinder.TOPIC_ROWS; i++) {
-            save("김하성", "김하성 겨울 소식 " + i, "마이데일리", T0.minus(Duration.ofHours(1)).minus(Duration.ofMinutes(i)));
-        }
-        for (int i = 0; i < 3; i++) {
-            save("김하성", "김하성 FA 지난 소식 " + i, "마이데일리", T0.minus(Duration.ofDays(30 + i)));
-        }
-
-        // when
-        List<String> shown = new ArrayList<>();
-        page("김하성", null, null).get("topics").forEach(t -> shown.add(t.get("word").asString() + " " + t.get("count").asInt()));
-
-        // then
-        assertThat(shown).containsExactly("FA 6", "영입 4");
-    }
-
-    @Test
-    @DisplayName("선수를 고르면 그 선수의 지금 구단은 자주 나온 말에서 빠진다")
-    void ownTeamIsNotATopicForThatPlayer() throws Exception {
-        // given
-        inDodgers(null);
-        for (int i = 0; i < 4; i++) {
-            save("김혜성", "다저스 김혜성 이야기 " + i, "마이데일리", T0.minusSeconds(60L * i));
-        }
-        for (int i = 0; i < 3; i++) {
-            save("김혜성", "김혜성 트레이드설 " + i, "마이데일리", T0.minusSeconds(600 + 60L * i));
-        }
-
-        // when
-        // 그 선수 기사에선 지금 구단(다저스)을 세지 않는다: 거의 모든 기사에 나와 눌러도 걸러지지 않는다
-        JsonNode kimPage = page("김혜성", null, null);
-
-        // then
-        assertThat(kimPage.get("topics").size()).isEqualTo(1);
-        assertThat(kimPage.get("topics").get(0).get("word").asString()).isEqualTo("트레이드");
-
-        // when
-        // 전체 보기에선 그대로 센다(어느 선수 이야기인지 고르는 바로가기)
-        List<String> words = new ArrayList<>();
-        page(null, null, null).get("topics").forEach(t -> words.add(t.get("word").asString()));
-
-        // then
-        assertThat(words).containsExactly("다저스", "트레이드");
-    }
-
-    @Test
-    @DisplayName("FA 선수를 고르면 마지막 구단도 자주 나온 말에 남는다")
-    void lastTeamStaysATopicForAFreeAgent() throws Exception {
-        // given
-        inDodgers(LocalDate.of(2026, 11, 1));
-        for (int i = 0; i < 3; i++) {
-            save("김혜성", "다저스 김혜성 복귀설 " + i, "마이데일리", T0.minusSeconds(60L * i));
-        }
-
-        // when
-        // FA면 마지막 구단도 행선지 후보라 뺄 까닭이 없다
-        JsonNode kimPage = page("김혜성", null, null);
-
-        // then
-        assertThat(kimPage.get("topics").size()).isEqualTo(1);
-        assertThat(kimPage.get("topics").get(0).get("word").asString()).isEqualTo("다저스");
-    }
-
-    /** 김혜성의 소속 줄을 다저스로(시험 DB에 이미 있으면 고친다). ended가 있으면 그날 소속이 끝난 것(FA)으로 */
-    private void inDodgers(LocalDate ended) {
-        Team dodgers = teams.findById(119L).orElseGet(() -> new Team(119L));
-        dodgers.update("LAD", "Los Angeles Dodgers");
-        teams.save(dodgers);
-        Player kim = players.findByMlbId(808975L).orElseGet(() -> {
-            Player p = new Player("김혜성");
-            p.changeMlbId(808975L);
-            return players.save(p);
-        });
-        Affiliation affiliation = affiliations.findByPlayer(kim).orElseGet(() -> new Affiliation(kim, dodgers, LocalDate.of(2025, 1, 4)));
-        affiliation.changeTeam(dodgers);
-        if (ended != null) {
-            affiliation.end(ended);
-        }
-        affiliations.save(affiliation);
     }
 
     @Test
@@ -780,16 +539,6 @@ class NewsListApiTest {
     private static Integer queryCount(JsonNode page) {
         JsonNode count = page.get("queryCount");
         return count == null || count.isNull() ? null : count.asInt();
-    }
-
-    /** 알약 줄에서 그 말의 숫자. 없으면 null */
-    private static Integer topicCount(JsonNode page, String word) {
-        for (JsonNode topic : page.get("topics")) {
-            if (topic.get("word").asString().equals(word)) {
-                return topic.get("count").asInt();
-            }
-        }
-        return null;
     }
 
     private NewsArticle save(String subject, String title, String publisher, Instant publishedAt) {

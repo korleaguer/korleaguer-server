@@ -5591,12 +5591,6 @@
               "null"
             ]
           },
-          "topics" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/NewsTopic"
-            }
-          },
           "queryCount" : {
             "type" : [
               "integer",
@@ -5623,7 +5617,6 @@
           "items",
           "next",
           "query",
-          "topics",
           "queryCount",
           "story",
           "stories"
@@ -5837,22 +5830,6 @@
         },
         "required" : [
           "name",
-          "count"
-        ]
-      },
-      "NewsTopic" : {
-        "type" : "object",
-        "properties" : {
-          "word" : {
-            "type" : "string"
-          },
-          "count" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        },
-        "required" : [
-          "word",
           "count"
         ]
       },
