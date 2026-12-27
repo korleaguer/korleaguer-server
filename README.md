@@ -352,7 +352,7 @@ com.korleaguer
 ├── domain   (core) JPA 엔티티와 리포지토리, 우리 팀 경기가 있나(TrackedTeamGames)
 ├── api      (api) 화면용 API. 주제 패키지로 나뉘고 아래 방향으로만 안다(ARCHITECTURE.md §3)
 │   ├── web       컨트롤러, 예외 처리, CORS(WebConfig)
-│   ├── screen    화면 조립: 홈·선수 페이지(BaseballQueryService), 이동 연표, 비교, 같은 경기, 최근 경기, 캐시 채우기(CacheWarmer)
+│   ├── screen    화면 조립: 홈·선수 페이지(BaseballQueryService), 비교, 같은 경기, 최근 경기, 캐시 채우기(CacheWarmer)
 │   ├── card      내 선수 카드(MyPlayersService)
 │   ├── offseason 포스팅·비시즌 묶음(PostingFinder·OffSeasonFinder)
 │   ├── records   한국인 역대 기록(RecordsService), 화제 문구(GameBuzz)

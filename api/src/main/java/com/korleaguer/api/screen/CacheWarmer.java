@@ -6,7 +6,6 @@ import com.korleaguer.api.player.PlayerSummary;
 import com.korleaguer.api.records.RecordsService;
 
 import com.korleaguer.config.CatchUpFinished;
-import com.korleaguer.config.CurrentSeason;
 import com.korleaguer.config.KorleaguerProperties;
 import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.config.ResponseCachesCleared;
@@ -36,7 +35,6 @@ import java.util.stream.Collectors;
  *   <li>홈(GET /api/home)</li>
  *   <li>선수 페이지 전부(GET /api/players/{id}).</li>
  *   <li>내 선수 카드: 명단 전원 × 7·14·30일(MyPlayersService.card). 어떤 '내 선수' 조합이든 이 카드를 모아 바로 답한다.</li>
- *   <li>선수 이동 연표(GET /api/players/timeline) 지금 시즌.</li>
  *   <li>비시즌 홈의 선수 카드(GET /api/my, 명단 전원·7일). 웹(OffseasonPlayers)이 부르는 ids 순서·days와 같아야 캐시가 맞는다.</li>
  * </ul>
  * 언제 채우나:
@@ -67,9 +65,7 @@ public class CacheWarmer {
     private final BaseballQueryService queryService;
     private final MyPlayersService myPlayers;
     private final RecordsService records;
-    private final PlayerTimelineService timelines;
     private final VideosService videos;
-    private final CurrentSeason currentSeason;
     private final ResponseCaches responseCaches;
     private final Postings postings;
     private final ExecutorService executor;
@@ -83,16 +79,13 @@ public class CacheWarmer {
     private String seenPostingKey;
 
     public CacheWarmer(BaseballQueryService queryService, MyPlayersService myPlayers, RecordsService records,
-                       PlayerTimelineService timelines, VideosService videos, CurrentSeason currentSeason,
-                       ResponseCaches responseCaches,
+                       VideosService videos, ResponseCaches responseCaches,
                        Postings postings, @Qualifier("ingestExecutor") ExecutorService executor, Clock clock,
                        KorleaguerProperties properties) {
         this.queryService = queryService;
         this.myPlayers = myPlayers;
         this.records = records;
-        this.timelines = timelines;
         this.videos = videos;
-        this.currentSeason = currentSeason;
         this.responseCaches = responseCaches;
         this.postings = postings;
         this.executor = executor;
@@ -232,14 +225,6 @@ public class CacheWarmer {
             filled++;
         } catch (RuntimeException e) {
             log.warn("cache warm: records failed", e);
-        }
-
-        // 선수 탭의 이동 연표(이슈 #203): 지금 시즌. 다른 시즌은 처음 부를 때 만든다
-        try {
-            timelines.timeline(currentSeason.current());
-            filled++;
-        } catch (RuntimeException e) {
-            log.warn("cache warm: player timeline failed", e);
         }
 
         // 영상 메뉴 목록(이슈 #516)

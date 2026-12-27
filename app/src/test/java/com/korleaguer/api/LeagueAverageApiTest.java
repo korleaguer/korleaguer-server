@@ -158,8 +158,6 @@ class LeagueAverageApiTest {
 
         // when
         mockMvc.perform(get("/api/home"));
-        mockMvc.perform(get("/api/players/timeline"));
-        mockMvc.perform(get("/api/players/timeline").param("season", "2025"));
         mockMvc.perform(get("/api/my").param("ids", "1,2,3,4,5,6").param("days", "30"));
 
         // then

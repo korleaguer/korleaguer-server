@@ -266,7 +266,6 @@ public final class OpenApiSpec {
         Set<String> answered = new LinkedHashSet<>();
         JsonNode home = call(mvc, spec, "/api/home", "/api/home", 200, errors, answered);
         JsonNode players = call(mvc, spec, "/api/players", "/api/players", 200, errors, answered);
-        call(mvc, spec, "/api/players/timeline", "/api/players/timeline", 200, errors, answered);
         call(mvc, spec, "/api/records", "/api/records", 200, errors, answered);
         call(mvc, spec, "/api/videos", "/api/videos", 200, errors, answered);
         List<String> ids = new ArrayList<>();

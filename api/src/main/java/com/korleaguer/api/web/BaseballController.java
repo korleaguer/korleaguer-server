@@ -8,8 +8,6 @@ import com.korleaguer.api.screen.CompareResponse;
 import com.korleaguer.api.screen.CompareService;
 import com.korleaguer.api.screen.HomeResponse;
 import com.korleaguer.api.screen.PlayerPageResponse;
-import com.korleaguer.api.screen.PlayerTimelineResponse;
-import com.korleaguer.api.screen.PlayerTimelineService;
 import com.korleaguer.api.screen.PlayersResponse;
 import com.korleaguer.api.screen.SameGamesResponse;
 import com.korleaguer.api.screen.SameGamesService;
@@ -34,19 +32,17 @@ public class BaseballController {
     private final BaseballQueryService queryService;
     private final MyPlayersService myPlayers;
     private final GameDetailService gameDetails;
-    private final PlayerTimelineService timelines;
     private final SameGamesService sameGames;
     private final CompareService compare;
     private final VideosService videos;
 
     public BaseballController(BaseballQueryService queryService, MyPlayersService myPlayers,
                               GameDetailService gameDetails,
-                              PlayerTimelineService timelines, SameGamesService sameGames,
+                              SameGamesService sameGames,
                               CompareService compare, VideosService videos) {
         this.queryService = queryService;
         this.myPlayers = myPlayers;
         this.gameDetails = gameDetails;
-        this.timelines = timelines;
         this.sameGames = sameGames;
         this.compare = compare;
         this.videos = videos;
@@ -60,16 +56,6 @@ public class BaseballController {
     @GetMapping("/players")
     public PlayersResponse players() {
         return new PlayersResponse(queryService.players());
-    }
-
-    /**
-     * 선수별 시즌 이동 연표(웹 선수 탭): 등록 선수 전원의 띠 구간·이동·시즌 숫자를 한 번에 준다. season이 없으면 홈과 같은
-     * 지금 시즌이고, 숫자가 아니면 400이다. 없는 시즌은 기록이 빈 채로 200이다. DB만 읽는다(MLB를 부르지 않는다).
-     * 경로의 {id}보다 이 글자 그대로의 경로가 먼저 잡힌다
-     */
-    @GetMapping("/players/timeline")
-    public PlayerTimelineResponse timeline(@RequestParam(required = false) Integer season) {
-        return timelines.timeline(timelines.resolveSeason(season));
     }
 
     /** 선수 화면. DB만 읽는다(그 선수 시즌을 아직 받지 않았으면 있는 것만 준다. 스케줄 수집이 받는다) */
