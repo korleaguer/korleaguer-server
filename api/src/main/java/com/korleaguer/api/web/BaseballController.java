@@ -4,13 +4,9 @@ import com.korleaguer.api.card.MyPlayersResponse;
 import com.korleaguer.api.card.MyPlayersService;
 import com.korleaguer.api.game.GameDetailService;
 import com.korleaguer.api.screen.BaseballQueryService;
-import com.korleaguer.api.screen.CompareResponse;
-import com.korleaguer.api.screen.CompareService;
 import com.korleaguer.api.screen.HomeResponse;
 import com.korleaguer.api.screen.PlayerPageResponse;
 import com.korleaguer.api.screen.PlayersResponse;
-import com.korleaguer.api.screen.SameGamesResponse;
-import com.korleaguer.api.screen.SameGamesService;
 import com.korleaguer.api.screen.VideosResponse;
 import com.korleaguer.api.screen.VideosService;
 
@@ -32,19 +28,13 @@ public class BaseballController {
     private final BaseballQueryService queryService;
     private final MyPlayersService myPlayers;
     private final GameDetailService gameDetails;
-    private final SameGamesService sameGames;
-    private final CompareService compare;
     private final VideosService videos;
 
     public BaseballController(BaseballQueryService queryService, MyPlayersService myPlayers,
-                              GameDetailService gameDetails,
-                              SameGamesService sameGames,
-                              CompareService compare, VideosService videos) {
+                              GameDetailService gameDetails, VideosService videos) {
         this.queryService = queryService;
         this.myPlayers = myPlayers;
         this.gameDetails = gameDetails;
-        this.sameGames = sameGames;
-        this.compare = compare;
         this.videos = videos;
     }
 
@@ -71,24 +61,6 @@ public class BaseballController {
     @RequestMapping(value = "/players/{id}", method = RequestMethod.HEAD)
     public ResponseEntity<Void> playerExists(@PathVariable long id) {
         return queryService.playerExists(id) ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
-    }
-
-    /**
-     * 같은 경기에 나온 우리 선수(이슈 #217): 그 시즌 메이저 경기 중 이 선수와 다른 우리 선수가 모두 뛴 경기를 상대 선수별로
-     * 묶어 준다(경기 수·이 선수 팀 전적·경기마다 두 사람 한 줄). 없으면 빈 목록, 없는 선수면 404. DB만 읽는다
-     */
-    @GetMapping("/players/{id}/same-games")
-    public SameGamesResponse sameGames(@PathVariable long id) {
-        return sameGames.find(id);
-    }
-
-    /**
-     * 두 선수 비교에 쓸 타자 시즌 성적 묶음(이슈 #221): 이 선수(me)와 견줄 수 있는 다른 우리 타자들(others)의 그 시즌 메이저 성적과
-     * wRC+. 투수거나 메이저 타석이 없으면 me가 null, 없는 선수면 404. DB만 읽는다
-     */
-    @GetMapping("/players/{id}/compare")
-    public CompareResponse compare(@PathVariable long id) {
-        return compare.find(id);
     }
 
     /**
