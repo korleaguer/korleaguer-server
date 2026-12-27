@@ -27,22 +27,22 @@ final class KoreanRecords {
     }
 
     /**
-     * 순위를 매기는 기록. singleSeason이면 한 시즌 최다도 낸다. 화제 문구(GameBuzz)도 이 key·unit·badge를 쓴다.
+     * 순위를 매기는 기록. 화제 문구(GameBuzz)도 이 key·unit·badge를 쓴다.
      * 선언 순서가 화면 순서다: 순위표 묶음은 이 순서로 나가고, 같은 날 넘은 기록도 이 순서(ordinal)로 정렬한다.
      * 순서를 바꾸면 /records 화면의 순서가 바뀐다.
      */
     enum Stat {
-        HITS("hits", "안타", "개", true, PlayerSeasonMetric.Group.HITTING, true, KoreanMlbSeason.Counts::hits),
-        HOME_RUNS("homeRuns", "홈런", "개", true, PlayerSeasonMetric.Group.HITTING, true,
+        HITS("hits", "안타", "개", true, PlayerSeasonMetric.Group.HITTING, KoreanMlbSeason.Counts::hits),
+        HOME_RUNS("homeRuns", "홈런", "개", true, PlayerSeasonMetric.Group.HITTING,
                 KoreanMlbSeason.Counts::homeRuns),
-        GAMES("games", "경기", "경기", false, PlayerSeasonMetric.Group.HITTING, false, KoreanMlbSeason.Counts::games),
-        STOLEN_BASES("stolenBases", "도루", "개", true, PlayerSeasonMetric.Group.HITTING, true,
+        GAMES("games", "경기", "경기", false, PlayerSeasonMetric.Group.HITTING, KoreanMlbSeason.Counts::games),
+        STOLEN_BASES("stolenBases", "도루", "개", true, PlayerSeasonMetric.Group.HITTING,
                 KoreanMlbSeason.Counts::stolenBases),
-        RBI("rbi", "타점", "개", true, PlayerSeasonMetric.Group.HITTING, false, KoreanMlbSeason.Counts::rbi),
-        WINS("wins", "승", "승", true, PlayerSeasonMetric.Group.PITCHING, true, KoreanMlbSeason.Counts::wins),
-        STRIKEOUTS("strikeouts", "탈삼진", "개", true, PlayerSeasonMetric.Group.PITCHING, true,
+        RBI("rbi", "타점", "개", true, PlayerSeasonMetric.Group.HITTING, KoreanMlbSeason.Counts::rbi),
+        WINS("wins", "승", "승", true, PlayerSeasonMetric.Group.PITCHING, KoreanMlbSeason.Counts::wins),
+        STRIKEOUTS("strikeouts", "탈삼진", "개", true, PlayerSeasonMetric.Group.PITCHING,
                 KoreanMlbSeason.Counts::strikeouts),
-        SAVES("saves", "세이브", "세이브", true, PlayerSeasonMetric.Group.PITCHING, true, KoreanMlbSeason.Counts::saves);
+        SAVES("saves", "세이브", "세이브", true, PlayerSeasonMetric.Group.PITCHING, KoreanMlbSeason.Counts::saves);
 
         final String key;
         /** 화면 이름이자 순위표에서 숫자 뒤에 붙이는 말(336안타, 124승) */
@@ -52,17 +52,15 @@ final class KoreanRecords {
         /** 웹 카드에 같은 이름(key)의 활약 배지가 있는지 */
         final boolean badge;
         final PlayerSeasonMetric.Group group;
-        final boolean singleSeason;
         private final Function<KoreanMlbSeason.Counts, Integer> value;
 
         Stat(String key, String label, String unit, boolean badge, PlayerSeasonMetric.Group group,
-             boolean singleSeason, Function<KoreanMlbSeason.Counts, Integer> value) {
+             Function<KoreanMlbSeason.Counts, Integer> value) {
             this.key = key;
             this.label = label;
             this.unit = unit;
             this.badge = badge;
             this.group = group;
-            this.singleSeason = singleSeason;
             this.value = value;
         }
 
@@ -137,27 +135,17 @@ final class KoreanRecords {
                 .thenComparingInt(RecordNext::toPass));
 
         List<RecordPassed> passed = passed(season, people, seasons, seasonGames, totals);
-
-        List<RecordBest> best = new ArrayList<>();
-        for (Stat stat : Stat.values()) {
-            if (stat.singleSeason) {
-                best.add(new RecordBest(stat.key, stat.label, stat.group.name(), stat.label,
-                        singleSeason(stat, people, seasons)));
-            }
-        }
-        return new Tables(categories, next, passed, best);
+        return new Tables(categories, next, passed);
     }
 
     /**
-     * 역대 기록 표 넷(응답 RecordsResponse가 그대로 품는다). 계산은 응답 타입을 모르고, 응답은 RecordsService가 만든다.
+     * 역대 기록 표 셋(응답 RecordsResponse가 그대로 품는다). 계산은 응답 타입을 모르고, 응답은 RecordsService가 만든다.
      *
-     * @param categories   기록별 통산 순위
-     * @param next         넘을 기록(넘기까지 남은 수가 적은 순)
-     * @param passed       올해 넘은 기록
-     * @param singleSeason 한 시즌 최다
+     * @param categories 기록별 통산 순위
+     * @param next       넘을 기록(넘기까지 남은 수가 적은 순)
+     * @param passed     올해 넘은 기록
      */
-    record Tables(List<RecordCategory> categories, List<RecordNext> next, List<RecordPassed> passed,
-                  List<RecordBest> singleSeason) {
+    record Tables(List<RecordCategory> categories, List<RecordNext> next, List<RecordPassed> passed) {
     }
 
     /**
@@ -284,41 +272,6 @@ final class KoreanRecords {
         result.sort(Comparator.comparing(RecordPassed::dateKst).reversed()
                 .thenComparingInt(p -> Stat.valueOfKey(p.category()).ordinal())
                 .thenComparing(Comparator.comparingInt(RecordPassed::passedValue).reversed()));
-        return result;
-    }
-
-    /** 한 시즌 최다 10위까지(10위와 같은 값이면 함께) */
-    private static List<RecordSeasonRow> singleSeason(Stat stat, List<Person> people,
-                                                                Map<Long, List<SeasonLine>> seasons) {
-        record Row(Person person, int season, int value) {
-        }
-        List<Row> rows = new ArrayList<>();
-        for (Person person : people) {
-            if (person.group() != stat.group) {
-                continue;
-            }
-            for (SeasonLine line : seasons.getOrDefault(person.mlbId(), List.of())) {
-                int value = stat.of(line.counts());
-                if (value > 0) {
-                    rows.add(new Row(person, line.season(), value));
-                }
-            }
-        }
-        rows.sort(Comparator.comparingInt(Row::value).reversed().thenComparingInt(Row::season));
-        List<RecordSeasonRow> result = new ArrayList<>();
-        int rank = 0;
-        for (int i = 0; i < rows.size(); i++) {
-            Row row = rows.get(i);
-            if (i == 0 || row.value() != rows.get(i - 1).value()) {
-                rank = i + 1;
-            }
-            if (rank > 10) {
-                break;
-            }
-            Person p = row.person();
-            result.add(new RecordSeasonRow(rank, p.playerId(), p.mlbId(), p.nameKo(), row.season(),
-                    row.value(), p.active()));
-        }
         return result;
     }
 }
