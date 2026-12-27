@@ -382,8 +382,13 @@ class NewsListApiTest {
             save("김하성", "김하성 FA 소식 " + i, "마이데일리", T0.minusSeconds(180 + 60L * i));
         }
 
-        // when // then
-        assertThat(titles(page(null, null, "FA"))).containsExactly("김하성 FA 시장 1위", "김하성 FA 소식 0", "김하성 FA 소식 1");
+        // when
+        JsonNode found = page(null, null, "FA");
+
+        // then
+        assertThat(titles(found)).containsExactly("김하성 FA 시장 1위", "김하성 FA 소식 0", "김하성 FA 소식 1");
+        // 줄 수는 목록과 따로 세므로(matching) 여기서도 DFA·fans를 빼는지 본다
+        assertThat(queryCount(found)).isEqualTo(3);
 
         // when // then
         // 한글 말은 글자 포함 그대로
