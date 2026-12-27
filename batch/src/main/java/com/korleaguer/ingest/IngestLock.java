@@ -7,7 +7,7 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * 수집은 한 번에 하나만 돈다. 이미 다른 수집이 잡고 있으면 기다리지 않고 IngestAlreadyRunningException을 던진다
  * (관리용 수집 엔드포인트는 409를 주고, 스케줄·시작 수집은 그 차례를 건너뛴다).
- * 잠금은 이 프로세스 메모리에만 있다(서버가 두 대가 되면 깨지는 상태, ARCHITECTURE.md '규모').
+ * 잠금은 이 프로세스 메모리에만 있다(서버가 두 대가 되면 깨지는 상태, ARCHITECTURE-DETAILS.md '규모').
  */
 @Component
 public class IngestLock {
