@@ -68,12 +68,7 @@ public class MinorTeamNames {
      */
     public String moveName(Long teamId, String fullName) {
         String name = name(teamId, null, fullName);
-        String level = levelKo(teamId);
+        String level = teamId == null ? null : levels.get(teamId);
         return name == null || level == null ? name : name + "(" + level + ")";
-    }
-
-    /** yml에 적은 그 팀의 단계 이름(트리플A 등). 모르는 팀이거나 단계를 적지 않았으면 null */
-    public String levelKo(Long teamId) {
-        return teamId == null ? null : levels.get(teamId);
     }
 }

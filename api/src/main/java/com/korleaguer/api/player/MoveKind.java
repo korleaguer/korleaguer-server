@@ -3,7 +3,7 @@ package com.korleaguer.api.player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 이동 기록의 종류. MoveLabels가 MLB 종류 코드(typeCode)와 설명 글로 정한다. 상태를 정하는 곳(이동 연표 띠, 달별 상태)은
+ * 이동 기록의 종류. MoveLabels가 MLB 종류 코드(typeCode)와 설명 글로 정한다. 상태를 정하는 곳(달별 상태)은
  * 화면에 보일 한국어 이름이 아니라 이 종류로 가른다. 이름을 다듬어도 상태 판단이 바뀌지 않게 하려는 것이다.
  * 괄호 안은 그 종류가 나오는 MLB 코드다.
  */
@@ -20,7 +20,7 @@ public enum MoveKind {
     TRADED("트레이드"),
     /** FA 계약(SFA) */
     SIGNED_FREE_AGENT("계약"),
-    /** 그 밖의 계약(SGN). 이동 연표 띠는 SFA만 소속을 바꾸고 SGN은 그대로 두어 따로 둔다 */
+    /** 그 밖의 계약(SGN) */
     SIGNED("계약"),
     /** 선수가 FA를 선택(DFA, "Declared Free Agency") */
     FREE_AGENT("FA 선언"),
