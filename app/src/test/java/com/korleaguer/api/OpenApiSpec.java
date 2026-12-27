@@ -258,7 +258,7 @@ public final class OpenApiSpec {
 
     /**
      * 샘플 데이터로 화면 API를 모두 불러 보고 명세와 다른 곳을 모은다.
-     * 선수마다 선수 페이지·같은 경기·비교를, 기사 목록의 기사마다 기사 페이지를, 최근 경기마다 경기 상세를 부른다.
+     * 선수마다 선수 페이지를, 기사 목록의 기사마다 기사 페이지를, 최근 경기마다 경기 상세를 부른다.
      */
     static List<String> crawl(MockMvc mvc, String specText) throws Exception {
         JsonNode spec = JSON.readTree(specText);
@@ -273,8 +273,6 @@ public final class OpenApiSpec {
             String id = player.path("id").asText();
             ids.add(id);
             call(mvc, spec, "/api/players/{id}", "/api/players/" + id, 200, errors, answered);
-            call(mvc, spec, "/api/players/{id}/same-games", "/api/players/" + id + "/same-games", 200, errors, answered);
-            call(mvc, spec, "/api/players/{id}/compare", "/api/players/" + id + "/compare", 200, errors, answered);
         }
         call(mvc, spec, "/api/my", "/api/my?ids=" + String.join(",", ids) + "&days=30", 200, errors, answered);
         JsonNode news = call(mvc, spec, "/api/news", "/api/news", 200, errors, answered);

@@ -132,7 +132,7 @@ public class GameLineAssembler {
                 .toList();
     }
 
-    /** 뛴 기록 하나를 그 선수의 경기 줄로(같은 경기 맞대결, SameGamesService). 팀은 그 경기에서 뛴 팀이다 */
+    /** 뛴 기록 하나를 그 선수의 경기 줄로(영상 목록, VideosService). 팀은 그 경기에서 뛴 팀이다 */
     public GameLine playedLine(Appearance appearance) {
         return line(appearance.getPlayer(), appearance.getTeam(), appearance.getGame(), appearance);
     }
