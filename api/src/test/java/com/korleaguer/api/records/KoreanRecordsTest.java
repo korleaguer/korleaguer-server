@@ -53,7 +53,7 @@ class KoreanRecordsTest {
     /** 계산 결과 표를 응답으로 싼다(RecordsService와 같다) */
     private static RecordsResponse response(KoreanRecords.Tables tables) {
         return new RecordsResponse("sample", 2026, Instant.parse("2026-11-17T00:00:00Z"), tables.categories(),
-                tables.next(), tables.passed(), tables.singleSeason());
+                tables.next(), tables.passed());
     }
 
     @Test
@@ -189,29 +189,6 @@ class KoreanRecordsTest {
 
         // then
         assertThat(records.passed()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("한 시즌 최다는 선수가 아니라 시즌마다 한 줄씩 매긴다")
-    void singleSeasonListsSeasonsNotPlayers() {
-        // when
-        RecordsResponse records = build(Map.of());
-
-        // then
-        RecordBest hits = records.singleSeason().stream().filter(b -> b.key().equals("hits")).findFirst()
-                .orElseThrow();
-        // 시즌마다 한 줄: 이정후 2025·2026 149안타가 공동 4위로 따로 나온다(먼저 시즌이 앞)
-        assertThat(hits.rows()).extracting(RecordSeasonRow::nameKo, RecordSeasonRow::season,
-                        RecordSeasonRow::rank)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("최지만", 2019, 1),
-                        org.assertj.core.groups.Tuple.tuple("강정호", 2016, 2),
-                        org.assertj.core.groups.Tuple.tuple("최희섭", 2004, 3),
-                        org.assertj.core.groups.Tuple.tuple("이정후", 2025, 4),
-                        org.assertj.core.groups.Tuple.tuple("이정후", 2026, 4),
-                        org.assertj.core.groups.Tuple.tuple("이정후", 2024, 6));
-        // 경기·타점은 한 시즌 최다를 내지 않는다
-        assertThat(records.singleSeason()).extracting(RecordBest::key)
-                .containsExactly("hits", "homeRuns", "stolenBases", "wins", "strikeouts", "saves");
     }
 
     private static KoreanRecords.GameLine game(String date, int hits) {

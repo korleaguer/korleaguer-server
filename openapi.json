@@ -7720,40 +7720,6 @@
           "buzz"
         ]
       },
-      "RecordBest" : {
-        "type" : "object",
-        "properties" : {
-          "key" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "group" : {
-            "type" : "string",
-            "enum" : [
-              "HITTING",
-              "PITCHING"
-            ]
-          },
-          "unit" : {
-            "type" : "string"
-          },
-          "rows" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RecordSeasonRow"
-            }
-          }
-        },
-        "required" : [
-          "key",
-          "label",
-          "group",
-          "unit",
-          "rows"
-        ]
-      },
       "RecordCategory" : {
         "type" : "object",
         "properties" : {
@@ -7981,49 +7947,6 @@
           "passedValue"
         ]
       },
-      "RecordSeasonRow" : {
-        "type" : "object",
-        "properties" : {
-          "rank" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "playerId" : {
-            "type" : [
-              "integer",
-              "null"
-            ],
-            "format" : "int64"
-          },
-          "mlbId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "nameKo" : {
-            "type" : "string"
-          },
-          "season" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "value" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "active" : {
-            "type" : "boolean"
-          }
-        },
-        "required" : [
-          "rank",
-          "playerId",
-          "mlbId",
-          "nameKo",
-          "season",
-          "value",
-          "active"
-        ]
-      },
       "RecordsResponse" : {
         "type" : "object",
         "properties" : {
@@ -8059,12 +7982,6 @@
             "items" : {
               "$ref" : "#/components/schemas/RecordPassed"
             }
-          },
-          "singleSeason" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RecordBest"
-            }
           }
         },
         "required" : [
@@ -8073,8 +7990,7 @@
           "generatedAt",
           "categories",
           "next",
-          "passed",
-          "singleSeason"
+          "passed"
         ]
       },
       "SeasonReport" : {
