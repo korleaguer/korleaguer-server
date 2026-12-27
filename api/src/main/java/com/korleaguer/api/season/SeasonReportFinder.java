@@ -172,40 +172,6 @@ public class SeasonReportFinder {
         return leagues.of(season, levels);
     }
 
-    /**
-     * 이동 연표(PlayerTimelineService)가 선수별 시즌 숫자를 같은 계산으로 내는 재료: 선수별 성적표 입력(기록이 하나도
-     * 없는 선수는 빠진다)과 리그 평균. 기사·'MLB 안 위치'는 읽지 않는다. 재료를 못 읽으면 빈 값이다
-     */
-    public record TimelineMaterials(Map<Long, SeasonReports.Input> inputs, Map<String, LeagueEnv> environments) {
-        static final TimelineMaterials NONE = new TimelineMaterials(Map.of(), Map.of());
-    }
-
-    public TimelineMaterials timelineMaterials(List<Player> players, int season) {
-        if (players.isEmpty()) {
-            return TimelineMaterials.NONE;
-        }
-        List<Long> ids = players.stream().map(Player::getId).toList();
-        SeasonRecords records = reads.read("timeline records", () -> records(ids, season), null);
-        if (records == null) {
-            return TimelineMaterials.NONE;
-        }
-        Map<Long, SeasonReports.Input> inputs = new HashMap<>();
-        for (Player player : players) {
-            try {
-                SeasonReports.Input input = input(player, season, records.openingDay(), records.lastRegularDay(),
-                        records.majors().getOrDefault(player.getId(), List.of()),
-                        records.minors().getOrDefault(player.getId(), List.of()),
-                        records.metricRows().getOrDefault(player.getId(), List.of()));
-                if (input != null) {
-                    inputs.put(player.getId(), input);
-                }
-            } catch (RuntimeException e) {
-                log.warn("timeline material for {} failed, left out", player.getNameKo(), e);
-            }
-        }
-        return new TimelineMaterials(inputs, environments(records, season));
-    }
-
     private List<SeasonReport> reports(List<RosterMember> roster, int season, SeasonRecords records) {
         Map<String, LeagueEnv> environments = environments(records, season);
 

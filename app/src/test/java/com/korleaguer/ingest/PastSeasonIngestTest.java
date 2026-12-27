@@ -1,6 +1,5 @@
 package com.korleaguer.ingest;
 
-import com.korleaguer.api.screen.PlayerTimelineService;
 import com.korleaguer.api.screen.VideosResponse;
 import com.korleaguer.api.screen.VideosService;
 import com.korleaguer.client.MlbBoxscore;
@@ -77,9 +76,6 @@ class PastSeasonIngestTest {
 
     @Autowired
     private VideosService videosService;
-
-    @Autowired
-    private PlayerTimelineService timelines;
 
     @Autowired
     private PastClient client;
@@ -184,8 +180,6 @@ class PastSeasonIngestTest {
         assertThat(teams.findById(114L).orElseThrow().getNameEn()).isEqualTo("Cleveland Guardians");
         // 박스스코어는 이번 시즌 선발·교체(2601)와 기록이 박스스코어에만 있는 지난 포스트시즌(2502)만 받는다
         assertThat(client.takeBoxscoresAsked()).containsExactlyInAnyOrder(2601L, 2502L);
-        // 이동·마이너 기록이 없는 지난 시즌은 연표에서 고를 수 없다
-        assertThat(timelines.timeline(2026).seasons()).containsExactly(2026);
         assertThat(videoGames()).containsExactly(2601L, 2502L, 2501L, 1901L);
 
         // given
