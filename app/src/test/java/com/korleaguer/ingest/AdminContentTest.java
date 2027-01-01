@@ -275,7 +275,7 @@ class AdminContentTest {
         mockMvc.perform(post("/api/admin/content/articles/" + article.getId() + "/resummarize").cookie(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.outcome").value("OFF"))
-                .andExpect(jsonPath("$.reason").value("요약기가 꺼져 있습니다(샘플 모드이거나 AI 키가 없습니다)"))
+                .andExpect(jsonPath("$.reason").value("요약기가 꺼져 있습니다(샘플 모드이거나, AI 키가 없거나, 키가 거절돼 쉬는 중입니다)"))
                 .andExpect(jsonPath("$.article.id").value(article.getId()));
         assertThat(stored(article).getEnrichAttempts()).isZero();
         assertThat(audits.findAll()).extracting(AdminAudit::getDetail).singleElement().asString()

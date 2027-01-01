@@ -8,6 +8,7 @@ import com.korleaguer.support.TeamNames;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -159,11 +160,11 @@ public final class ClaudeDestinationTagger implements DestinationTagger {
     private final String system;
     private final String systemMlb;
 
-    ClaudeDestinationTagger(ClaudeBackend backend, String model) {
+    ClaudeDestinationTagger(ClaudeBackend backend, String model, Clock clock) {
         if (!fitsRecord(model)) {
             throw new IllegalArgumentException("destination model name is too long to record: " + versionOf(model, Kind.MLB));
         }
-        this.claude = new ClaudeMessages(backend, model, "news", "destination tagging is off until restart");
+        this.claude = new ClaudeMessages(backend, model, "news", "destination tagging", clock);
         this.model = model;
         this.system = String.format(Locale.ROOT, SYSTEM, teamTable());
         this.systemMlb = String.format(Locale.ROOT, SYSTEM_MLB, teamTable());

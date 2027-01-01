@@ -2,6 +2,7 @@ package com.korleaguer.news;
 
 import com.anthropic.models.messages.OutputConfig;
 
+import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -9,7 +10,7 @@ import java.util.regex.Pattern;
 /**
  * Claude로 MLB 하이라이트 영어 제목을 한국어 한 줄로 옮긴다(이슈 #199). 뉴스 요약(ClaudeSummarizer)과 같은 방식·모델이다:
  * korleaguer.news.summary-model(기본값은 application.properties), effort low, 생각(thinking) 끔. 제목 한 건에 답이 짧아 아주 싸다
- * (답은 최대 MAX_TOKENS토큰). 자격 증명이 거절되면(401·403) 서버를 다시 띄울 때까지 끈다.
+ * (답은 최대 MAX_TOKENS토큰). 자격 증명이 거절되면(401·403) 한 시간쯤 쉬고 다시 물어본다(ClaudeMessages).
  */
 public final class ClaudeHighlightTitleTranslator implements HighlightTitleTranslator {
 
@@ -51,13 +52,13 @@ public final class ClaudeHighlightTitleTranslator implements HighlightTitleTrans
     private final ClaudeMessages claude;
     private final String model;
 
-    ClaudeHighlightTitleTranslator(ClaudeBackend backend, String model) {
+    ClaudeHighlightTitleTranslator(ClaudeBackend backend, String model, Clock clock) {
         // 판 이름이 DB 칸에 들어가지 않으면 저장할 때마다 실패하고 같은 제목을 계속 다시 옮긴다. 설정(NewsConfig)이 먼저 걸러 끈다
         if (!fitsRecord(model)) {
             throw new IllegalArgumentException("model name is too long to record: " + versionOf(model)
                     + " (up to " + MAX_VERSION + " characters)");
         }
-        this.claude = new ClaudeMessages(backend, model, "highlight titles", "translations are off until restart");
+        this.claude = new ClaudeMessages(backend, model, "highlight titles", "translations", clock);
         this.model = model;
     }
 
