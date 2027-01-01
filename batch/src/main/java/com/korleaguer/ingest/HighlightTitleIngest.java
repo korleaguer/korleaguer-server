@@ -38,7 +38,8 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>옮길 제목을 찾는 길은 둘이다. (1) 경기 상세를 저장할 때 그 상세의 제목을 바로 대기 줄 맨 앞에 넣는다(offer, GameDetailIngest가 부른다).
  *       (2) 이미 저장된 상세(player_game_detail.payload의 JSON)는 서버가 뜬 뒤 한 번만 훑는다: 큰 번호부터 SCAN_PAGE줄씩,
- *       대기 줄에 이번 실행 몫이 찰 때까지만, 한 번 실행에 많아야 SCAN_PAGES_PER_RUN묶음. 끝까지 훑은 뒤에는 저장된 JSON을 다시 읽지 않는다.</li>
+ *       대기 줄에 이번 실행 몫이 찰 때까지만, 한 번 실행에 많아야 SCAN_PAGES_PER_RUN묶음. 끝까지 훑은 뒤에는 저장된 JSON을 다시 읽지 않는다.
+ *       대기 줄에 넣지 못한 제목이 있으면(DB 오류, 번역기가 쉬는 중) 처음부터 다시 훑는다.</li>
  *   <li>대기 줄과 어디까지 훑었는지는 메모리에 둔다(수집은 한 번에 하나만 돈다). 서버를 다시 띄우면 처음부터 다시 훑으므로 밀린 제목이 빠지지 않는다.
  *       이미 옮긴 제목은 번역 표에 있어 다시 옮기지 않는다.</li>
  *   <li>옮기지 않는 제목: 비어 있음, title_en 칸(MAX_TITLE)보다 김, 이미 한글이 들어 있음.</li>
@@ -144,7 +145,12 @@ public class HighlightTitleIngest {
      * AI는 부르지 않는다. 다음 translate가 옮긴다.
      */
     public synchronized void offer(GameDetail detail, Player player) {
-        if (off() || detail.highlights().isEmpty()) {
+        if (detail.highlights().isEmpty()) {
+            return;
+        }
+        if (off()) {
+            // 키가 거절돼 쉬는 중이면 곧 다시 켜질 수 있다. 그때 이 제목을 찾게 저장된 상세를 처음부터 다시 훑는다(이슈 #625)
+            scanAgain();
             return;
         }
         try {
@@ -155,9 +161,13 @@ public class HighlightTitleIngest {
             // 경기 상세 수집을 멈추지 않는다. 이 제목을 놓치지 않게 저장된 상세를 처음부터 다시 훑는다
             log.warn("highlight titles of game {} could not be queued, scanning saved details again",
                     detail.gamePk(), e);
-            scanBefore = Long.MAX_VALUE;
-            scanned = false;
+            scanAgain();
         }
+    }
+
+    private void scanAgain() {
+        scanBefore = Long.MAX_VALUE;
+        scanned = false;
     }
 
     /** 지금까지 옮겨 저장한 제목 수(서버가 뜬 뒤). 수집 기록을 남길지 정할 때 실행 앞뒤로 견준다 */

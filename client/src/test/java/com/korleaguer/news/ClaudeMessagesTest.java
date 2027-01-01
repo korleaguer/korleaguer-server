@@ -59,6 +59,20 @@ class ClaudeMessagesTest {
     }
 
     @Test
+    @DisplayName("거절된 뒤 55분이 되기 직전까지 쉬고, 55분이 되면 다시 켜진다")
+    void theRestEndsExactlyFiftyFiveMinutesAfterTheRejection() {
+        // given
+        backend.failure = rejected();
+        assertThatThrownBy(this::ask).isInstanceOf(Summarizer.Failure.class);
+
+        // when // then
+        clock.now = Instant.parse("2026-12-28T16:55:12.999Z");
+        assertThat(claude.enabled()).isFalse();
+        clock.now = Instant.parse("2026-12-28T16:55:13Z");
+        assertThat(claude.enabled()).isTrue();
+    }
+
+    @Test
     @DisplayName("다시 물었는데 또 거절되면 그때부터 다시 쉬고, 오류 로그(알람)는 처음 한 번만 남긴다")
     void aRepeatedRejectionRestsAgainWithoutAnotherErrorLog() {
         // given
