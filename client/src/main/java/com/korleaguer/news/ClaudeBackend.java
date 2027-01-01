@@ -13,7 +13,7 @@ interface ClaudeBackend {
      * 생각(thinking)은 끄고 한 번 묻는다(ClaudeCli는 끌 수 없는 모델에서 답 길이 상한에 생각용 여유를 더한다).
      *
      * @return 모델이 준 글과, 답을 거절했는지·길이 제한에 잘렸는지
-     * @throws Rejected    자격 증명이 거절됐다. 다시 물어도 같다
+     * @throws Rejected    자격 증명이 거절됐다. 바로 다시 물어도 같다
      * @throws Unavailable 이번에는 답을 받지 못했다. 다음에 다시 물으면 될 수 있다
      */
     ClaudeMessages.Reply ask(String model, String system, long maxTokens, OutputConfig.Effort effort, String userMessage);
@@ -24,7 +24,7 @@ interface ClaudeBackend {
         private final String logged;
 
         /**
-         * @param logged  기능이 꺼질 때 로그에 남길 말(예: "the Claude API rejected ANTHROPIC_API_KEY (401)")
+         * @param logged  기능을 쉬게 할 때 로그에 남길 말(예: "the Claude API rejected ANTHROPIC_API_KEY (401)")
          * @param message 부른 쪽에 넘길 실패 이유
          */
         Rejected(String logged, String message, Throwable cause) {
