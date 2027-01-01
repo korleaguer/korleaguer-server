@@ -4,6 +4,7 @@ import com.anthropic.models.messages.OutputConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ import java.util.stream.Collectors;
  * 뒤에 묻혀(이슈 #561) 2~3문장으로 줄이고 첫 문장에 핵심 소식을 쓰게 했다.
  * 모델은 korleaguer.news.summary-model(기본값은 application.properties. 요약처럼 단순한 일에 가장 싸고 빠른 모델을 쓴다).
  * 깊이 생각할 일이 아니라 effort는 low에 생각(thinking)은 끄고, 답 길이는 1500토큰까지. 기사 한 건에 약 0.001달러 안쪽.
- * 키가 거절되면(401·403) 서버를 다시 띄울 때까지 요약을 끈다(키를 고치면 어차피 다시 띄운다).
+ * 자격 증명이 거절되면(401·403) 한 시간쯤 쉬고 다시 물어본다(ClaudeMessages).
  */
 public final class ClaudeSummarizer implements Summarizer {
 
@@ -116,14 +117,14 @@ public final class ClaudeSummarizer implements Summarizer {
     private final ClaudeMessages claude;
     private final String model;
 
-    ClaudeSummarizer(ClaudeBackend backend, String model) {
+    ClaudeSummarizer(ClaudeBackend backend, String model, Clock clock) {
         // 판 이름이 DB 칸(summary_model)에 들어가지 않으면 저장할 때마다 실패하고 같은 기사를 계속 다시 요약한다.
         // 설정(NewsConfig)이 먼저 걸러 요약만 끄므로 여기까지 오면 코드 실수다
         if (!fitsRecord(model)) {
             throw new IllegalArgumentException("summary model name is too long to record: " + versionOf(model)
                     + " (up to " + MAX_VERSION + " characters)");
         }
-        this.claude = new ClaudeMessages(backend, model, "news", "summaries are off until restart");
+        this.claude = new ClaudeMessages(backend, model, "news", "summaries", clock);
         this.model = model;
     }
 

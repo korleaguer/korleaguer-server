@@ -47,7 +47,7 @@ public class NewsConfig {
     @Bean
     public DestinationTagger destinationTagger(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
                                                @Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                                               NewsProperties properties) {
+                                               NewsProperties properties, Clock clock) {
         String model = properties.summaryModel();
         if (isBlank(token) && isBlank(apiKey)) {
             return DestinationTagger.OFF;
@@ -58,7 +58,7 @@ public class NewsConfig {
         }
         // 요약기와 같은 이유로 오래 기다리지 않는다(30분마다 도는 수집 스레드)
         return backend(token, apiKey, Duration.ofSeconds(30))
-                .<DestinationTagger>map(backend -> new ClaudeDestinationTagger(backend, model))
+                .<DestinationTagger>map(backend -> new ClaudeDestinationTagger(backend, model, clock))
                 .orElse(DestinationTagger.OFF);
     }
 
@@ -66,7 +66,7 @@ public class NewsConfig {
     @Bean
     public StoryNamer storyNamer(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
                                  @Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                                 NewsProperties properties) {
+                                 NewsProperties properties, Clock clock) {
         String model = properties.summaryModel();
         if (isBlank(token) && isBlank(apiKey)) {
             return StoryNamer.OFF;
@@ -77,7 +77,7 @@ public class NewsConfig {
         }
         // 한 번에 40건을 물어 답이 길다(시험에서 길면 80초). 요약기와 같은 60초를 준다(ClaudeCli는 세 배까지 기다린다)
         return backend(token, apiKey, Duration.ofSeconds(60))
-                .<StoryNamer>map(backend -> new ClaudeStoryNamer(backend, model))
+                .<StoryNamer>map(backend -> new ClaudeStoryNamer(backend, model, clock))
                 .orElse(StoryNamer.OFF);
     }
 
@@ -88,7 +88,7 @@ public class NewsConfig {
     @Bean
     public HighlightTitleTranslator highlightTitleTranslator(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
                                                              @Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                                                             NewsProperties properties) {
+                                                             NewsProperties properties, Clock clock) {
         String model = properties.summaryModel();
         if (isBlank(token) && isBlank(apiKey)) {
             return HighlightTitleTranslator.OFF;
@@ -99,7 +99,7 @@ public class NewsConfig {
             return HighlightTitleTranslator.OFF;
         }
         return backend(token, apiKey, Duration.ofSeconds(30))
-                .<HighlightTitleTranslator>map(backend -> new ClaudeHighlightTitleTranslator(backend, model))
+                .<HighlightTitleTranslator>map(backend -> new ClaudeHighlightTitleTranslator(backend, model, clock))
                 .orElse(HighlightTitleTranslator.OFF);
     }
 
@@ -110,7 +110,7 @@ public class NewsConfig {
     @Bean
     public Summarizer summarizer(@Value("${CLAUDE_CODE_OAUTH_TOKEN:}") String token,
                                  @Value("${ANTHROPIC_API_KEY:}") String apiKey,
-                                 NewsProperties properties) {
+                                 NewsProperties properties, Clock clock) {
         String model = properties.summaryModel();
         if (isBlank(token) && isBlank(apiKey)) {
             log.info("news: neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set, article summaries are off");
@@ -128,7 +128,7 @@ public class NewsConfig {
             return Summarizer.OFF;
         }
         log.info("news: article summaries are on, asking through {}", backend.get().getClass().getSimpleName());
-        return new ClaudeSummarizer(backend.get(), model);
+        return new ClaudeSummarizer(backend.get(), model, clock);
     }
 
     /**
