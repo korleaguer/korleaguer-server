@@ -106,7 +106,8 @@ public class GameRecapIngest {
         try {
             recaps.save(row);
         } catch (DataIntegrityViolationException e) {
-            // 배포 중 겹쳐 뜬 다른 서버가 같은 경기를 방금 넣었다. 그쪽이 받은 것을 그대로 둔다
+            // 배포 중 겹쳐 뜬 다른 서버가 같은 경기를 방금 넣었다. 그쪽이 받은 것을 그대로 둔다.
+            // 바깥 트랜잭션이 없어야 잡고 끝난다(DuplicateKeyOutsideTransactionTest)
             log.debug("game recap {} saved by another server", gamePk);
         }
     }
