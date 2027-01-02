@@ -41,7 +41,9 @@ public class MlbAsk {
         /** 지난 포스트시즌 경기 가운데 못 받은 박스스코어(열쇠 없음). 다시 물은 날(이슈 #594) */
         PAST_POSTSEASON_RETRY,
         /** 지난 경기의 공 기록 채우기(열쇠: 경기 번호). 타석별 기록을 받다 실패했거나 받은 기록으로 공 기록을 만들지 못한 시각(이슈 #601) */
-        GAME_TRACK_FAILED
+        GAME_TRACK_FAILED,
+        /** 지난 경기의 하이라이트 채우기(열쇠: 경기 번호). 영상 목록을 받다 실패한 시각(이슈 #629) */
+        GAME_RECAP_FAILED
     }
 
     @Id

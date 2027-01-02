@@ -8,6 +8,7 @@ import com.korleaguer.domain.GameDetail.GameHighlight;
 import com.korleaguer.domain.GameDetail.GamePlay;
 import com.korleaguer.domain.PlayTrack;
 import com.korleaguer.domain.Role;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,6 +27,9 @@ public final class GameDetails {
 
     /** 한 창에 넣는 하이라이트 수(그 선수가 나온 것만이라 보통 0~3개) */
     static final int MAX_HIGHLIGHTS = 6;
+
+    /** 경기 전체 하이라이트 묶음의 MLB 이름 */
+    private static final String RECAP = "Daily Recap";
 
     private static final double KMH_PER_MPH = 1.609344;
     private static final double M_PER_FOOT = 0.3048;
@@ -267,6 +271,20 @@ public final class GameDetails {
                 .filter(h -> h.mp4Url() != null || h.hlsUrl() != null)
                 .limit(MAX_HIGHLIGHTS)
                 .toList();
+    }
+
+    /** 경기 전체 하이라이트(2~4분, MLB 이름 'Daily Recap'). 없거나 틀 주소가 없으면 null(이슈 #629) */
+    static @Nullable GameHighlight recap(@Nullable MlbGameContent content) {
+        if (content == null || content.media() == null || content.media().epgAlternate() == null) {
+            return null;
+        }
+        return content.media().epgAlternate().stream()
+                .filter(epg -> epg != null && RECAP.equals(epg.title()) && epg.items() != null)
+                .flatMap(epg -> epg.items().stream())
+                .filter(Objects::nonNull)
+                .map(GameDetails::toHighlight)
+                .filter(h -> h.mp4Url() != null || h.hlsUrl() != null)
+                .findFirst().orElse(null);
     }
 
     private static GameHighlight toHighlight(MlbGameContent.Item item) {

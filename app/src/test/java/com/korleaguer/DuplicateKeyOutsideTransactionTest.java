@@ -4,12 +4,15 @@ import com.korleaguer.api.game.GameDetailService;
 import com.korleaguer.api.web.BaseballController;
 import com.korleaguer.ingest.AdminController;
 import com.korleaguer.ingest.GameDetailIngest;
+import com.korleaguer.ingest.GameIngest;
+import com.korleaguer.ingest.GameRecapIngest;
 import com.korleaguer.ingest.HighlightTitleIngest;
 import com.korleaguer.ingest.IngestRunner;
 import com.korleaguer.ingest.IngestScheduler;
 import com.korleaguer.ingest.IngestService;
 import com.korleaguer.ingest.NewsCollector;
 import com.korleaguer.ingest.NewsScheduler;
+import com.korleaguer.ingest.PastSeasonRefresher;
 import com.korleaguer.ingest.PhotoScheduler;
 import com.korleaguer.ingest.PhotoStore;
 import com.korleaguer.ingest.StartupIngest;
@@ -29,7 +32,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 키 중복 오류(DataIntegrityViolationException)를 잡아 넘기는 다섯 곳은 바깥 트랜잭션이 없어야 맞다.
+ * 키 중복 오류(DataIntegrityViolationException)를 잡아 넘기는 여섯 곳은 바깥 트랜잭션이 없어야 맞다.
  * <p>
  * 바깥 트랜잭션이 없으면 저장소의 save가 제 트랜잭션에서 끝나므로, 키 중복은 save에서 바로 예외로 나오고 잡으면 끝난다.
  * 바깥 트랜잭션이 있으면 두 가지로 깨진다. 즉시 INSERT하는 엔티티(자동 번호 키)는 실패가 바깥 트랜잭션을 rollback-only로
@@ -53,6 +56,20 @@ class DuplicateKeyOutsideTransactionTest {
                 Arguments.of(HighlightTitleIngest.class, "translate"),
                 // 경기 상세의 '받아 봤음': 배포 중 겹쳐 뜬 옛 서버가 같은 선수·경기의 상세를 먼저 넣을 때
                 Arguments.of(GameDetailIngest.class, "fill"),
+                // 경기 하이라이트: 배포 중 겹쳐 뜬 옛 서버가 같은 경기를 먼저 넣을 때(새 경기는 상세를 받는 refresh·fill이 함께 저장한다)
+                Arguments.of(GameRecapIngest.class, "fill"),
+                Arguments.of(GameRecapIngest.class, "keep"),
+                Arguments.of(GameDetailIngest.class, "refresh"),
+                Arguments.of(GameIngest.class, "refreshGames"),
+                Arguments.of(GameIngest.class, "refreshRecent"),
+                Arguments.of(GameIngest.class, "recheckFinals"),
+                Arguments.of(GameIngest.class, "retryPastPostseason"),
+                Arguments.of(GameIngest.class, "backfillSeason"),
+                Arguments.of(IngestService.class, "ingestGames"),
+                Arguments.of(IngestService.class, "ingestSeason"),
+                Arguments.of(PastSeasonRefresher.class, "refresh"),
+                Arguments.of(AdminController.class, "ingestGames"),
+                Arguments.of(AdminController.class, "ingestSeason"),
                 Arguments.of(IngestService.class, "catchUp"),
                 Arguments.of(IngestRunner.class, "run"),
                 Arguments.of(IngestScheduler.class, "tick"),

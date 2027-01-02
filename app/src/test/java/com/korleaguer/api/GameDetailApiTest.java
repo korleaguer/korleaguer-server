@@ -11,6 +11,8 @@ import com.korleaguer.domain.HighlightTitle;
 import com.korleaguer.domain.HighlightTitleRepository;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
+import com.korleaguer.domain.GameRecap;
+import com.korleaguer.domain.GameRecapRepository;
 import com.korleaguer.domain.PlayerGameTrack;
 import com.korleaguer.domain.PlayerGameTrackRepository;
 import com.korleaguer.ingest.GameDetailIngest;
@@ -38,7 +40,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -69,6 +73,9 @@ class GameDetailApiTest {
     static final long BROKEN_GAME = 1002;
     /** 공 궤적 좌표가 있는 타석별 기록을 주는 경기 */
     static final long TRACKED_GAME = 1003;
+
+    @Autowired
+    private GameRecapRepository recaps;
 
     @Autowired
     private MockMvc mockMvc;
@@ -303,6 +310,41 @@ class GameDetailApiTest {
         assertThat(gameIds).doesNotContain(BROKEN_GAME);
         assertThat(starts).isSortedAccordingTo(Collections.reverseOrder());
         assertThat(fakes.mlbCalls()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("영상 메뉴는 영상이 있는 경기마다 경기 전체 하이라이트를 하나씩 주고, 하이라이트가 없는 경기는 뺀다")
+    void videosCarryOneRecapPerGameWithVideos() throws Exception {
+        // given
+        responseCaches.clearQuietly(ResponseCaches.VIDEOS);
+        GameRecap saved = recaps.findById(1001L).orElseThrow();
+        GameRecap none = new GameRecap(1001);
+        none.update(null, Instant.parse("2026-11-01T11:00:00Z"));
+        recaps.save(none);
+        try {
+            // when
+            String body = mockMvc.perform(get("/api/videos"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.recaps[0].highlight.durationSec").value(191))
+                    .andExpect(jsonPath("$.recaps[0].highlight.title").doesNotExist())
+                    .andReturn().getResponse().getContentAsString();
+
+            // then
+            Set<Long> games = new HashSet<>();
+            for (JsonNode video : json.readTree(body).path("videos")) {
+                games.add(video.at("/game/gameId").asLong());
+            }
+            List<Long> recapGames = new ArrayList<>();
+            for (JsonNode recap : json.readTree(body).path("recaps")) {
+                recapGames.add(recap.path("gameId").asLong());
+            }
+            assertThat(games).contains(1001L);
+            games.remove(1001L);
+            assertThat(recapGames).containsExactlyInAnyOrderElementsOf(games);
+        } finally {
+            recaps.save(saved);
+            responseCaches.clearQuietly(ResponseCaches.VIDEOS);
+        }
     }
 
     @Test

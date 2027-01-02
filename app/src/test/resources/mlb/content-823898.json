@@ -164,5 +164,89 @@
     }
    ]
   }
+ },
+ "media": {
+  "epgAlternate": [
+   {
+    "title": "Extended Highlights",
+    "items": [
+     {
+      "headline": "Condensed Game: SF@LAD - 9/18/26",
+      "date": "2026-09-19T05:31:12.804Z",
+      "duration": "00:11:37",
+      "image": {
+       "cuts": [
+        {
+         "aspectRatio": "16:9",
+         "width": 960,
+         "height": 540,
+         "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_960,h_540,f_jpg,c_fill,g_auto/mlb/hprqrjiuavhdlxlri5ss.jpg",
+         "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_960,h_540,f_jpg,c_fill,g_auto,dpr_2.0/mlb/hprqrjiuavhdlxlri5ss.jpg",
+         "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_960,h_540,f_jpg,c_fill,g_auto,dpr_3.0/mlb/hprqrjiuavhdlxlri5ss.jpg"
+        },
+        {
+         "aspectRatio": "16:9",
+         "width": 640,
+         "height": 360,
+         "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto/mlb/hprqrjiuavhdlxlri5ss.jpg",
+         "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_2.0/mlb/hprqrjiuavhdlxlri5ss.jpg",
+         "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_3.0/mlb/hprqrjiuavhdlxlri5ss.jpg"
+        }
+       ]
+      },
+      "playbacks": [
+       {
+        "name": "hlsCloud",
+        "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-09/18/6870c424-754c2e49-e47d17e6-csvm-diamondgcp-asset.m3u8"
+       },
+       {
+        "name": "mp4Avc",
+        "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-09/18/6870c424-754c2e49-e47d17e6-csvm-diamondgcp-asset_1280x720_59_4000K.mp4"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Daily Recap",
+    "items": [
+     {
+      "headline": "Dodgers' four-homer 8th propels them past Giants",
+      "date": "2026-09-19T06:11:55.135Z",
+      "duration": "00:03:11",
+      "image": {
+       "cuts": [
+        {
+         "aspectRatio": "16:9",
+         "width": 960,
+         "height": 540,
+         "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_960,h_540,f_jpg,c_fill,g_auto/mlb/vvlo8f4zwhe9wkucnvwe.jpg",
+         "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_960,h_540,f_jpg,c_fill,g_auto,dpr_2.0/mlb/vvlo8f4zwhe9wkucnvwe.jpg",
+         "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_960,h_540,f_jpg,c_fill,g_auto,dpr_3.0/mlb/vvlo8f4zwhe9wkucnvwe.jpg"
+        },
+        {
+         "aspectRatio": "16:9",
+         "width": 640,
+         "height": 360,
+         "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto/mlb/vvlo8f4zwhe9wkucnvwe.jpg",
+         "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_2.0/mlb/vvlo8f4zwhe9wkucnvwe.jpg",
+         "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_3.0/mlb/vvlo8f4zwhe9wkucnvwe.jpg"
+        }
+       ]
+      },
+      "playbacks": [
+       {
+        "name": "hlsCloud",
+        "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-09/18/3a79a985-d44c6a75-1e5f3c4a-csvm-diamondgcp-asset.m3u8"
+       },
+       {
+        "name": "mp4Avc",
+        "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-09/18/3a79a985-d44c6a75-1e5f3c4a-csvm-diamondgcp-asset_1280x720_59_4000K.mp4"
+       }
+      ]
+     }
+    ]
+   }
+  ]
  }
 }

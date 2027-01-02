@@ -63,6 +63,7 @@ import java.util.stream.Collectors;
  *       MLB 요청은 늘지 않는다. 상세와 따로 두는 까닭은 PlayerGameTrack 설명에 있다.</li>
  *   <li>공 기록을 저장하기 전에 받아 굳은 상세는 다시 받지 않아 공 기록이 없다. 그런 지난 경기는 타석별 기록만 다시 받아
  *       공 기록 줄을 채운다(fillTracks, 이슈 #601). 다 채우면 이 단계는 MLB를 부르지 않는다.</li>
+ *   <li>같은 영상 목록(content)에 있는 경기 전체 하이라이트도 경기마다 한 줄로 저장한다(GameRecapIngest, 이슈 #629). MLB 요청은 늘지 않는다.</li>
  * </ul>
  * 403/429(MlbBlockedException)는 그대로 던져 그 실행을 멈추게 한다. 다른 오류는 그 경기만 건너뛴다.
  * 채우기에서 실패한 경기는 '받아 봤음'(굳지 않은 available=false)을 남기고 RETRY_AFTER 뒤에 다시 받는다.
@@ -86,6 +87,7 @@ public class GameDetailIngest {
     private final PlayerRepository players;
     private final MlbAskRepository asks;
     private final HighlightTitleIngest highlightTitles;
+    private final GameRecapIngest recaps;
     private final JsonMapper json;
     /**
      * 상세를 저장할 때 쓰는 JSON 쓰기. 타석의 공 기록(track)은 공 기록 표에 따로 두므로 상세 JSON에는 그 자리도 쓰지 않는다.
@@ -97,7 +99,7 @@ public class GameDetailIngest {
     public GameDetailIngest(MlbClient client, AppearanceRepository appearances, MinorGameLogRepository minorGames,
                             PlayerGameDetailRepository details, PlayerGameTrackRepository tracks,
                             PlayerRepository players, MlbAskRepository asks,
-                            HighlightTitleIngest highlightTitles, JsonMapper json, Clock clock) {
+                            HighlightTitleIngest highlightTitles, GameRecapIngest recaps, JsonMapper json, Clock clock) {
         this.client = client;
         this.appearances = appearances;
         this.minorGames = minorGames;
@@ -106,6 +108,7 @@ public class GameDetailIngest {
         this.players = players;
         this.asks = asks;
         this.highlightTitles = highlightTitles;
+        this.recaps = recaps;
         this.json = json;
         this.detailJson = json.rebuild().addMixIn(GameDetail.GamePlay.class, StoredPlay.class).build();
         this.clock = clock;
@@ -325,6 +328,9 @@ public class GameDetailIngest {
         }
         // 진행 중에는 영상 목록을 묻지 않는다(수집 때마다 받으므로 경기당 요청이 두 배가 된다. 하이라이트는 끝난 뒤에 받는다)
         MlbGameContent content = major && isFinal ? client.getGameContent(gamePk) : null;
+        if (content != null) {
+            recaps.keep(gamePk, content, complete, now);
+        }
         int saved = 0;
         for (Player player : targets) {
             Role role = player.role();

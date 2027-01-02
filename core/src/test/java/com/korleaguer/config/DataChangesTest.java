@@ -32,6 +32,7 @@ class DataChangesTest {
             update player_game_track set fetched_at=?,payload=? where id=?; NONE
             insert into highlight_title (created_at,prompt_version,title_en,title_ko) values (?,?,?,?); VIDEOS
             update highlight_title set created_at=?,prompt_version=?,title_ko=? where id=?; VIDEOS
+            insert into game_recap (duration_sec,fetched_at,game_pk) values (?,?,?); VIDEOS
             insert into photo (key) values (?); NONE
             insert into mlb_ask (ask_key,asked_at,subject) values (?,?,?); NONE
             update mlb_ask set ask_key=?,asked_at=?,subject=? where id=?; NONE

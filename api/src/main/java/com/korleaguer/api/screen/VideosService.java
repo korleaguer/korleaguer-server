@@ -10,6 +10,8 @@ import com.korleaguer.config.ResponseCaches;
 import com.korleaguer.domain.Appearance;
 import com.korleaguer.domain.AppearanceRepository;
 import com.korleaguer.domain.GameDetail;
+import com.korleaguer.domain.GameRecap;
+import com.korleaguer.domain.GameRecapRepository;
 import com.korleaguer.domain.Player;
 import com.korleaguer.domain.PlayerGameDetail;
 import com.korleaguer.domain.PlayerGameDetailRepository;
@@ -41,6 +43,7 @@ import java.util.Set;
  *       수집(ingest.PastSeasonRefresher)이 2019 시즌부터 넣는다. 마이너 경기는 영상이 없다.</li>
  *   <li>한국어 제목은 경기 상세처럼 번역 표에서 응답 때 붙인다(아직 없으면 null).</li>
  *   <li>영상 스위치(korleaguer.videos.enabled)를 끄면 빈 목록이다(경기 상세와 같은 스위치).</li>
+ *   <li>영상이 있는 경기의 전체 하이라이트(game_recap)를 경기마다 하나씩 따로 준다(recaps, 이슈 #629).</li>
  *   <li>순서는 장면 종류 순이다(order, 이슈 #566). 시즌 중인지는 홈과 같은 기준(OffSeasonFinder.inSeason)으로 본다.</li>
  * </ul>
  * 응답은 하나라 통째로 캐시한다(ResponseCaches.VIDEOS_CACHE, 데이터가 바뀌면 ResponseCaches가 비운다). 시즌 중인지는 데이터
@@ -59,6 +62,7 @@ public class VideosService {
     private final PlayerRepository players;
     private final AppearanceRepository appearances;
     private final PlayerGameDetailRepository details;
+    private final GameRecapRepository recaps;
     private final GameLineAssembler gameLines;
     private final HighlightTitles highlightTitles;
     private final CurrentSeason currentSeason;
@@ -68,13 +72,15 @@ public class VideosService {
     private final boolean videos;
 
     public VideosService(PlayerRepository players, AppearanceRepository appearances,
-                         PlayerGameDetailRepository details, GameLineAssembler gameLines,
+                         PlayerGameDetailRepository details, GameRecapRepository recaps,
+                         GameLineAssembler gameLines,
                          HighlightTitles highlightTitles, CurrentSeason currentSeason, OffSeasonFinder offSeasons,
                          Clock clock, JsonMapper json,
                          @Value("${korleaguer.videos.enabled:true}") boolean videos) {
         this.players = players;
         this.appearances = appearances;
         this.details = details;
+        this.recaps = recaps;
         this.gameLines = gameLines;
         this.highlightTitles = highlightTitles;
         this.currentSeason = currentSeason;
@@ -88,7 +94,7 @@ public class VideosService {
     public VideosResponse find() {
         int season = currentSeason.current();
         if (!videos) {
-            return new VideosResponse(season, List.of());
+            return new VideosResponse(season, List.of(), List.of());
         }
         List<Long> playerIds = players.findAll().stream().map(Player::getId).toList();
         Map<PlayerGame, Appearance> played = new HashMap<>();
@@ -96,7 +102,7 @@ public class VideosService {
             played.put(new PlayerGame(appearance.getPlayer().getId(), appearance.getGame().getGamePk()), appearance);
         }
         if (played.isEmpty()) {
-            return new VideosResponse(season, List.of());
+            return new VideosResponse(season, List.of(), List.of());
         }
 
         List<Found> found = new ArrayList<>();
@@ -113,7 +119,17 @@ public class VideosService {
         }
         // 장면 종류는 한국어 제목으로 나누므로 제목을 붙인 뒤에 순서를 정한다
         return new VideosResponse(season,
-                order(withKoreanTitles(flatten(found)), season, offSeasons.inSeason(clock.instant())));
+                order(withKoreanTitles(flatten(found)), season, offSeasons.inSeason(clock.instant())), recapsOf(found));
+    }
+
+    /** 영상이 있는 경기들의 전체 하이라이트(이슈 #629). 아직 안 받았거나 MLB에 없는 경기는 뺀다 */
+    private List<VideosResponse.Recap> recapsOf(List<Found> found) {
+        List<Long> gamePks = found.stream().map(f -> f.line().gameId()).distinct().toList();
+        return recaps.findByGamePkIn(gamePks).stream()
+                .filter(GameRecap::hasVideo)
+                .sorted(Comparator.comparingLong(GameRecap::getGamePk).reversed())
+                .map(r -> new VideosResponse.Recap(r.getGamePk(), r.toHighlight()))
+                .toList();
     }
 
     /**

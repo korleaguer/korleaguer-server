@@ -11,7 +11,14 @@ import java.util.List;
  * 시즌이다. 순서는 장면 종류(VideoScene) 순이고, 시즌 중에는 이번 시즌 영상을 경기 날짜순(늦은 날부터)으로 먼저 두고 지난 시즌을
  * 뒤에 잇는다(VideosService.order, 이슈 #566). 영상을 끄면(korleaguer.videos.enabled=false) 빈 목록이다.
  */
-public record VideosResponse(int season, List<Video> videos) {
+public record VideosResponse(int season, List<Video> videos, List<Recap> recaps) {
+
+    /**
+     * 경기 전체 하이라이트 하나(2~4분, 이슈 #629). 웹이 그 경기의 우리 선수 영상 다음에 이어 튼다. 우리 선수 영상이 있는 경기만 담고,
+     * 같은 경기에 우리 선수가 둘이어도 하나다. highlight의 제목은 늘 null이다(MLB 제목은 대개 이긴 팀 이야기인 영어 문장이다)
+     */
+    public record Recap(long gameId, GameDetail.GameHighlight highlight) {
+    }
 
     /**
      * 영상 하나. game은 그 선수의 그 경기 한 줄(선수 이름·사진, 상대, 점수, 한 줄 기록)이고, 영상 아래 정보판에 쓴다.
