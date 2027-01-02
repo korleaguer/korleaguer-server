@@ -58,6 +58,7 @@ class DuplicateKeyOutsideTransactionTest {
                 Arguments.of(GameDetailIngest.class, "fill"),
                 // 경기 하이라이트: 배포 중 겹쳐 뜬 옛 서버가 같은 경기를 먼저 넣을 때(새 경기는 상세를 받는 refresh·fill이 함께 저장한다)
                 Arguments.of(GameRecapIngest.class, "fill"),
+                Arguments.of(GameRecapIngest.class, "keep"),
                 Arguments.of(GameDetailIngest.class, "refresh"),
                 Arguments.of(GameIngest.class, "refreshGames"),
                 Arguments.of(GameIngest.class, "refreshRecent"),

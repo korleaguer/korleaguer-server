@@ -50,7 +50,7 @@ public class GameRecapIngest {
      * 그 전에는 줄을 두지 않아 다음에 받을 때 다시 본다
      * 먼저 받아 둔 하이라이트가 있으면 '없음'으로 덮지 않는다
      */
-    void keep(long gamePk, MlbGameContent content, boolean complete, Instant now) {
+    public void keep(long gamePk, MlbGameContent content, boolean complete, Instant now) {
         GameHighlight video = GameDetails.recap(content);
         if (video != null || (complete && !recaps.existsById(gamePk))) {
             store(gamePk, video, now);
