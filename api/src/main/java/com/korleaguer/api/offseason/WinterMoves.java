@@ -54,10 +54,11 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
      * @param toTeamKo  toTeam의 한글 이름. toTeam이 null이면 null
      * @param photo     선수 사진 주소(없으면 null)
      * @param photoTeam 사진 속 유니폼 팀(사진 원 바탕색, 없으면 null)
+     * @param sentence  무슨 소식인지 말하는 한 문장(그날 기사의 AI 요약에서 고른다). 요약이 없으면 null
      */
     public record Latest(long playerId, String nameKo, @Nullable String photo, @Nullable String photoTeam,
                          MoveKind kind, LocalDate date, @Nullable String team, @Nullable String toTeam,
-                         @Nullable String teamKo, @Nullable String toTeamKo) {
+                         @Nullable String teamKo, @Nullable String toTeamKo, @Nullable String sentence) {
     }
 
     /**
@@ -175,14 +176,34 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                     .toList();
             String toTeam = mostLinked(sameDay, linkedTeams, p.team());
             return new Latest(p.playerId(), p.nameKo(), p.photo(), p.photoTeam(), kind, date, p.team(), toTeam,
-                    korean(p.team()), korean(toTeam));
+                    korean(p.team()), korean(toTeam), sentence(p.nameKo(), sameDay, linkedTeams, toTeam));
         }
         if (signedOn == null || signedOn.isBefore(since)) {
             return null;
         }
         String before = teamBefore(p, signedTeam, signedOn);
+        List<NewsArticle> firstReports = signed.stream()
+                .filter(a -> KoreanTime.kstDate(a.getPublishedAt()).equals(signedOn))
+                .toList();
         return new Latest(p.playerId(), p.nameKo(), p.photo(), p.photoTeam(), MoveKind.SIGNED, signedOn, before, signedTeam,
-                korean(before), korean(signedTeam));
+                korean(before), korean(signedTeam), sentence(p.nameKo(), firstReports, signedTeams, signedTeam));
+    }
+
+    /**
+     * 카드에 보일 한 문장: 그날 기사(늦은 순)의 AI 요약에서 그 선수 이름이 처음 나오는 문장. 여러 선수를 묶은 기사는 첫 문장이
+     * 다른 이야기라('한국인 빅리거 4인방이 …') 이름으로 고른다. 이름이 나오는 문장이 없으면 가장 늦은 요약의 첫 문장이다.
+     * 가는 팀이 있으면 그 팀이 거론된 기사에서만 골라, 카드의 팀과 문장이 다른 팀을 말하지 않게 한다. 요약은 한 줄에 한 문장이다.
+     */
+    private static @Nullable String sentence(String nameKo, List<NewsArticle> sameDay, Function<Long, List<String>> linkedTeams,
+                                             @Nullable String toTeam) {
+        List<String> sentences = sameDay.stream()
+                .filter(a -> a.getSummary() != null && (toTeam == null || linkedTeams.apply(a.getId()).contains(toTeam)))
+                .flatMap(a -> a.getSummary().lines())
+                .map(String::strip)
+                .filter(line -> !line.isEmpty())
+                .toList();
+        return sentences.stream().filter(line -> line.contains(nameKo)).findFirst()
+                .orElse(sentences.isEmpty() ? null : sentences.getFirst());
     }
 
     /**
