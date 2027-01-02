@@ -192,7 +192,8 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
     /**
      * 카드에 보일 한 문장: 그날 기사(늦은 순)의 AI 요약에서 그 선수 이름이 처음 나오는 문장. 여러 선수를 묶은 기사는 첫 문장이
      * 다른 이야기라('한국인 빅리거 4인방이 …') 이름으로 고른다. 이름이 나오는 문장이 없으면 가장 늦은 요약의 첫 문장이다.
-     * 가는 팀이 있으면 그 팀이 거론된 기사에서만 골라, 카드의 팀과 문장이 다른 팀을 말하지 않게 한다. 요약은 한 줄에 한 문장이다.
+     * 가는 팀이 있으면 그 팀이 거론된 기사에서만 고르고, 한 기사가 여러 팀을 거론할 수 있어 그 팀 이름도 함께 나오는 문장이
+     * 먼저다. 카드의 로고와 문장이 서로 다른 팀을 말하지 않게 하려는 것이다. 요약은 한 줄에 한 문장이다.
      */
     private static @Nullable String sentence(String nameKo, List<NewsArticle> sameDay, Function<Long, List<String>> linkedTeams,
                                              @Nullable String toTeam) {
@@ -202,8 +203,11 @@ public record WinterMoves(List<Latest> players, List<Story> stories) {
                 .map(String::strip)
                 .filter(line -> !line.isEmpty())
                 .toList();
-        return sentences.stream().filter(line -> line.contains(nameKo)).findFirst()
-                .orElse(sentences.isEmpty() ? null : sentences.getFirst());
+        List<String> named = sentences.stream().filter(line -> line.contains(nameKo)).toList();
+        return named.stream().filter(line -> TeamNames.searchNames(toTeam).stream().anyMatch(line::contains)).findFirst()
+                .or(() -> named.stream().findFirst())
+                .or(() -> sentences.stream().findFirst())
+                .orElse(null);
     }
 
     /**

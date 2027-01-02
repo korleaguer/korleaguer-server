@@ -248,7 +248,7 @@ class WinterMovesTest {
         // given 텍사스가 둘, 토론토가 하나(가장 늦음)라 카드의 가는 팀은 텍사스
         WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(),
                 summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z", "TOR"), "토론토가 김혜성을 원한다."),
-                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T02:00:00Z", "TEX"), "텍사스가 김혜성을 원한다."),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T02:00:00Z", "TEX"), "김혜성의 트레이드 가능성이 커졌다고 미국 매체가 보도했다."),
                 article(MoveKind.TRADE_RUMOR, "2026-12-06T01:00:00Z", "TEX"));
 
         // when
@@ -257,7 +257,25 @@ class WinterMovesTest {
 
         // then
         assertThat(latest.toTeam()).isEqualTo("TEX");
-        assertThat(latest.sentence()).isEqualTo("텍사스가 김혜성을 원한다.");
+        assertThat(latest.sentence()).isEqualTo("김혜성의 트레이드 가능성이 커졌다고 미국 매체가 보도했다.");
+    }
+
+    @Test
+    @DisplayName("한 기사가 여러 팀을 거론하면 카드에 보이는 팀 이름이 함께 나오는 문장을 고른다")
+    void theSentenceMentionsTheShownTeamWhenAnArticleLinksSeveral() {
+        // given 늦은 기사는 토론토와 텍사스를 함께 거론, 앞선 기사는 텍사스만이라 카드의 가는 팀은 텍사스
+        WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z", "TOR", "TEX"),
+                        "토론토가 김혜성에게 관심을 보인다.\n텍사스도 김혜성의 행선지로 꼽혔다."),
+                article(MoveKind.TRADE_RUMOR, "2026-12-06T02:00:00Z", "TEX"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(kim), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.toTeam()).isEqualTo("TEX");
+        assertThat(latest.sentence()).isEqualTo("텍사스도 김혜성의 행선지로 꼽혔다.");
     }
 
     @Test
@@ -283,7 +301,7 @@ class WinterMovesTest {
     void theSigningSentenceComesFromTheFirstReport() {
         // given
         WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
-                summarized(article(MoveKind.SIGNED, "2026-12-05T03:00:00Z", "DET"), "김하성 계약은 혹평을 받았다."),
+                summarized(article(MoveKind.SIGNED, "2026-12-05T03:00:00Z", "DET"), "디트로이트의 김하성 계약은 혹평을 받았다."),
                 summarized(article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"), "김하성이 디트로이트와 1년 계약했다."));
 
         // when
