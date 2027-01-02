@@ -18,6 +18,9 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +42,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 받은 CLI의 출력이다).
  */
 class ClaudeCliTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-28T16:00:13Z"), ZoneOffset.UTC);
 
     private static final String MODEL = "claude-haiku-5-5";
     private static final String SYSTEM = "기사를 한국어로 요약한다.";
@@ -156,7 +161,7 @@ class ClaudeCliTest {
     @DisplayName("생각만 하다 끝난 답으로는 요약을 만들지 않고, 실패로 넘기지도 않는다")
     void anAnswerThatOnlyThoughtMakesNoSummaryAndIsNotAFailure() {
         // given
-        ClaudeSummarizer summarizer = new ClaudeSummarizer(cli(new Recorded(saved("cut-off-thinking"))), MODEL);
+        ClaudeSummarizer summarizer = new ClaudeSummarizer(cli(new Recorded(saved("cut-off-thinking"))), MODEL, CLOCK);
 
         // when
         // 실패(Summarizer.Failure)로 넘기면 수집이 그 차례를 멈추고 같은 기사를 다음 차례에 또 묻는다
@@ -409,7 +414,7 @@ class ClaudeCliTest {
     void anArticleSummaryIsMadeFromTheCliAnswer() {
         // given
         ClaudeSummarizer summarizer = new ClaudeSummarizer(
-                cli(new Recorded(answer("제목: 노시환 포스팅\n노시환이 포스팅됐다."))), MODEL);
+                cli(new Recorded(answer("제목: 노시환 포스팅\n노시환이 포스팅됐다."))), MODEL, CLOCK);
 
         // when
         Optional<Summarizer.Summary> summary = summarizer.summarize("노시환", "노시환 포스팅", LocalDate.of(2026, 11, 20),
@@ -420,10 +425,10 @@ class ClaudeCliTest {
     }
 
     @Test
-    @DisplayName("로그인 토큰이 거절되면 요약을 실패로 넘기고 서버를 다시 띄울 때까지 끈다")
+    @DisplayName("로그인 토큰이 거절되면 요약을 실패로 넘기고 잠시 쉰다")
     void aRejectedLoginTokenFailsTheSummaryAndTurnsItOff() {
         // given
-        ClaudeSummarizer summarizer = new ClaudeSummarizer(cli(new Recorded(saved("rejected-token"))), MODEL);
+        ClaudeSummarizer summarizer = new ClaudeSummarizer(cli(new Recorded(saved("rejected-token"))), MODEL, CLOCK);
 
         // when // then
         assertThatThrownBy(() -> summarizer.summarize("노시환", "노시환 포스팅", LocalDate.of(2026, 11, 20), "노시환이 포스팅됐다."))
@@ -437,7 +442,7 @@ class ClaudeCliTest {
     void aUsageLimitFailsTheSummaryButKeepsItOn() {
         // given
         ClaudeSummarizer summarizer = new ClaudeSummarizer(
-                cli(new Recorded(failure("rate_limit", 429, "API Error: 429 rate limited"))), MODEL);
+                cli(new Recorded(failure("rate_limit", 429, "API Error: 429 rate limited"))), MODEL, CLOCK);
 
         // when // then
         assertThatThrownBy(() -> summarizer.summarize("노시환", "노시환 포스팅", LocalDate.of(2026, 11, 20), "노시환이 포스팅됐다."))

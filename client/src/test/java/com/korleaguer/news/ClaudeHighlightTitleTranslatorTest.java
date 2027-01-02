@@ -3,11 +3,17 @@ package com.korleaguer.news;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 하이라이트 제목 번역 답 다듬기(API는 부르지 않는다) */
 class ClaudeHighlightTitleTranslatorTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-28T16:00:13Z"), ZoneOffset.UTC);
 
     @Test
     @DisplayName("한국어 한 줄로 온 답은 제목으로 쓴다")
@@ -43,7 +49,7 @@ class ClaudeHighlightTitleTranslatorTest {
     @DisplayName("번역 버전에 모델 이름과 지시문 버전을 적는다")
     void theVersionNamesTheModelAndThePromptEdition() {
         // when // then
-        assertThat(new ClaudeHighlightTitleTranslator(null, "claude-haiku-5-5").version())
+        assertThat(new ClaudeHighlightTitleTranslator(null, "claude-haiku-5-5", CLOCK).version())
                 .isEqualTo("claude-haiku-5-5/" + ClaudeHighlightTitleTranslator.PROMPT_VERSION);
     }
 
@@ -51,7 +57,7 @@ class ClaudeHighlightTitleTranslatorTest {
     @DisplayName("모델 이름이 너무 길면 번역기를 만들지 않는다")
     void aModelNameTooLongToRecordStopsTheStart() {
         // when // then
-        assertThatThrownBy(() -> new ClaudeHighlightTitleTranslator(null, "m".repeat(48)))
+        assertThatThrownBy(() -> new ClaudeHighlightTitleTranslator(null, "m".repeat(48), CLOCK))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("too long");
     }
 

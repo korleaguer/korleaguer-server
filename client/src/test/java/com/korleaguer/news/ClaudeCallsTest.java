@@ -18,6 +18,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalDate;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -35,12 +38,14 @@ import static org.mockito.Mockito.when;
  */
 class ClaudeCallsTest {
 
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-28T16:00:13Z"), ZoneOffset.UTC);
+
     /** 네 기능을 같은 모양으로 부르기 위한 틀 */
     enum Feature {
         SUMMARY("제목: 노시환 포스팅\n노시환이 포스팅됐다.") {
             @Override
             Feature.Caller caller(AnthropicClient client) {
-                ClaudeSummarizer summarizer = new ClaudeSummarizer(new ClaudeApi(client), "claude-haiku-5-5");
+                ClaudeSummarizer summarizer = new ClaudeSummarizer(new ClaudeApi(client), "claude-haiku-5-5", CLOCK);
                 return new Caller(summarizer::enabled,
                         () -> summarizer.summarize("노시환", "노시환 포스팅", LocalDate.of(2026, 11, 20), "노시환이 포스팅됐다."));
             }
@@ -48,7 +53,7 @@ class ClaudeCallsTest {
         DESTINATION("NYM +") {
             @Override
             Feature.Caller caller(AnthropicClient client) {
-                ClaudeDestinationTagger tagger = new ClaudeDestinationTagger(new ClaudeApi(client), "claude-haiku-5-5");
+                ClaudeDestinationTagger tagger = new ClaudeDestinationTagger(new ClaudeApi(client), "claude-haiku-5-5", CLOCK);
                 return new Caller(tagger::enabled,
                         () -> tagger.tag("노시환", DestinationTagger.Kind.POSTING, "노시환 메츠행?", "메츠가 관심을 보였다."));
             }
@@ -56,7 +61,7 @@ class ClaudeCallsTest {
         STORY("1: 토로와 계약 → 다저스 토로 영입") {
             @Override
             Feature.Caller caller(AnthropicClient client) {
-                ClaudeStoryNamer namer = new ClaudeStoryNamer(new ClaudeApi(client), "claude-haiku-5-5");
+                ClaudeStoryNamer namer = new ClaudeStoryNamer(new ClaudeApi(client), "claude-haiku-5-5", CLOCK);
                 return new Caller(namer::enabled, () -> Optional.of(namer.name(List.of(),
                         List.of(new StoryNamer.Headline(List.of("김혜성"), "다저스, 토로 영입")))).filter(named -> !named.isEmpty()));
             }
@@ -64,7 +69,7 @@ class ClaudeCallsTest {
         HIGHLIGHT_TITLE("이정후의 2루타") {
             @Override
             Feature.Caller caller(AnthropicClient client) {
-                ClaudeHighlightTitleTranslator translator = new ClaudeHighlightTitleTranslator(new ClaudeApi(client), "claude-haiku-5-5");
+                ClaudeHighlightTitleTranslator translator = new ClaudeHighlightTitleTranslator(new ClaudeApi(client), "claude-haiku-5-5", CLOCK);
                 return new Caller(translator::enabled,
                         () -> translator.translate("Jung Hoo Lee's double", "이정후", "Jung Hoo Lee"));
             }
@@ -85,7 +90,7 @@ class ClaudeCallsTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Feature.class)
-    @DisplayName("API 키가 거절되면(401) 실패로 넘기고 서버를 다시 띄울 때까지 그 기능을 끈다")
+    @DisplayName("API 키가 거절되면(401) 실패로 넘기고 그 기능을 쉰다")
     void aRejectedKeyFailsAndTurnsTheFeatureOff(Feature feature) {
         // given
         Feature.Caller caller = feature.caller(failingWith(UnauthorizedException.builder()
@@ -99,7 +104,7 @@ class ClaudeCallsTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Feature.class)
-    @DisplayName("권한이 없다는 답(403)도 키 거절로 보고 그 기능을 끈다")
+    @DisplayName("권한이 없다는 답(403)도 키 거절로 보고 그 기능을 쉰다")
     void aForbiddenKeyAlsoTurnsTheFeatureOff(Feature feature) {
         // given
         Feature.Caller caller = feature.caller(failingWith(PermissionDeniedException.builder()
@@ -155,7 +160,7 @@ class ClaudeCallsTest {
         // given
         ClaudeSummarizer summarizer = new ClaudeSummarizer(
                 new ClaudeApi(answering(StopReason.MAX_TOKENS, "제목: 노시환 포스팅", "노시환이 포스팅됐다.", "협상 마감은")),
-                "claude-haiku-5-5");
+                "claude-haiku-5-5", CLOCK);
 
         // when
         Optional<Summarizer.Summary> summary = summarizer.summarize("노시환", "노시환 포스팅", LocalDate.of(2026, 11, 20),

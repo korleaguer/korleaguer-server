@@ -139,7 +139,7 @@ public class NewsEnricher {
      */
     public Tried resummarize(NewsArticle article) {
         if (dataMode == DataMode.SAMPLE || !summarizer.enabled()) {
-            return new Tried(Outcome.OFF, "요약기가 꺼져 있습니다(샘플 모드이거나 AI 키가 없습니다)");
+            return new Tried(Outcome.OFF, "요약기가 꺼져 있습니다(샘플 모드이거나, AI 키가 없거나, 키가 거절돼 쉬는 중입니다)");
         }
         Set<String> aiPublishers = publishers(NewsProperties.Source::ai);
         boolean ai = aiPublishers.contains(article.getPublisher());

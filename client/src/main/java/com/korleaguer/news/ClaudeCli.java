@@ -52,7 +52,7 @@ final class ClaudeCli implements ClaudeBackend {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /** 로그인이 되지 않는 오류 종류(CLI가 답 메시지의 error에 적는다). 다시 물어도 같아서 기능을 끈다 */
+    /** 로그인이 되지 않는 오류 종류(CLI가 답 메시지의 error에 적는다). 바로 다시 물어도 같아서 기능을 잠시 쉰다(ClaudeMessages) */
     private static final Set<String> LOGIN_ERRORS = Set.of("authentication_failed", "oauth_org_not_allowed");
 
     /**

@@ -508,6 +508,27 @@ class HighlightTitleIngestTest {
     }
 
     @Test
+    @DisplayName("번역기가 쉬는 동안 저장된 경기의 제목도 번역기가 다시 켜지면 번역한다")
+    void titlesSavedWhileTheTranslatorRestsAreTranslatedOnceItIsBack() {
+        // given
+        saveDetail(lee, DOUBLE);
+        HighlightTitleIngest ingest = ingest();
+        ingest.translate(10);
+        assertThat(ingest.scanned()).isTrue();
+
+        // when
+        translator.enabled = false;
+        saveDetail(kim, SOLO);
+        ingest.offer(detail(kim, 1, SOLO), kim);
+        assertThat(ingest.translate(10)).isEmpty();
+        translator.enabled = true;
+
+        // then
+        assertThat(ingest.translate(10)).isEqualTo("하이라이트 제목 번역 1개");
+        assertThat(translator.asked).containsExactly(DOUBLE, SOLO);
+    }
+
+    @Test
     @DisplayName("읽을 수 없거나 null로 저장된 경기 기록과 영어 이름을 모르는 선수의 제목은 건너뛴다")
     void aSavedDetailThatCannotBeReadOrWhosePlayerHasNoEnglishNameIsSkipped() {
         // given
@@ -587,10 +608,11 @@ class HighlightTitleIngestTest {
         final Set<String> unusable = new HashSet<>();
         /** AI 서비스가 답하지 못함 */
         boolean fail;
+        boolean enabled = true;
 
         @Override
         public boolean enabled() {
-            return true;
+            return enabled;
         }
 
         @Override

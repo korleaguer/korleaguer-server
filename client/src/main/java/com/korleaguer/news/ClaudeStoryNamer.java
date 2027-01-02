@@ -4,6 +4,7 @@ import com.anthropic.models.messages.OutputConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -87,11 +88,11 @@ public final class ClaudeStoryNamer implements StoryNamer {
     private final ClaudeMessages claude;
     private final String model;
 
-    ClaudeStoryNamer(ClaudeBackend backend, String model) {
+    ClaudeStoryNamer(ClaudeBackend backend, String model, Clock clock) {
         if (!fitsRecord(model)) {
             throw new IllegalArgumentException("story model name is too long to record: " + versionOf(model));
         }
-        this.claude = new ClaudeMessages(backend, model, "news", "story naming is off until restart");
+        this.claude = new ClaudeMessages(backend, model, "news", "story naming", clock);
         this.model = model;
     }
 

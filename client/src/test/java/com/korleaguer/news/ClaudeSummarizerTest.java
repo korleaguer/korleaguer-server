@@ -3,11 +3,17 @@ package com.korleaguer.news;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 요약 답 다듬기(API는 부르지 않는다) */
 class ClaudeSummarizerTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-28T16:00:13Z"), ZoneOffset.UTC);
 
     @Test
     @DisplayName("답에서 제목을 떼어 내고 요약의 빈 줄과 글머리표를 없앤다")
@@ -39,7 +45,7 @@ class ClaudeSummarizerTest {
     @DisplayName("요약 버전에 모델 이름과 지시문 버전을 적는다")
     void theVersionNamesTheModelAndThePromptEdition() {
         // when // then
-        assertThat(new ClaudeSummarizer(null, "claude-haiku-5-5").version()).isEqualTo("claude-haiku-5-5/v6");
+        assertThat(new ClaudeSummarizer(null, "claude-haiku-5-5", CLOCK).version()).isEqualTo("claude-haiku-5-5/v6");
     }
 
     @Test
@@ -81,7 +87,7 @@ class ClaudeSummarizerTest {
     void aModelNameTooLongToRecordStopsTheStart() {
         // when // then
         // summary_model 칸(50자)에 들어가지 않으면 저장할 때마다 실패하고 같은 기사를 계속 다시 요약하게 된다
-        assertThatThrownBy(() -> new ClaudeSummarizer(null, "m".repeat(48)))
+        assertThatThrownBy(() -> new ClaudeSummarizer(null, "m".repeat(48), CLOCK))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("too long");
     }
 
