@@ -97,7 +97,7 @@ public final class AdminIngest {
                          @Schema(allowableValues = {"SEASON_DATES", "LOOK_AHEAD", "KOREAN_RECORDS", "KOREAN_RECORDS_FAILED",
                                  "LEAGUE_AVERAGE_EMPTY", "LEAGUE_AVERAGE_FAILED", "STANDINGS", "TEAM_HITTERS",
                                  "OPENING_GAMES", "PAST_SEASON_FAILED", "PAST_POSTSEASON_RETRY",
-                                 "GAME_TRACK_FAILED"}) String subject,
+                                 "GAME_TRACK_FAILED", "GAME_RECAP_FAILED"}) String subject,
                          @Nullable String askKey, @Nullable Instant askedAt) {
     }
 

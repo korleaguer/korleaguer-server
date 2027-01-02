@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  *       상세 API만 읽는다. 공 기록은 진행 중 경기면 수집 때마다 다시 써서, 세면 그때마다 홈 캐시까지 지워진다).</li>
  *   <li>기사 표(기사 news_article, 행선지로 거론된 구단 news_destination)는 따로 센다(homeVersion).
  *       바뀌면 기사가 나오는 홈·선수 페이지 캐시만 비운다(ResponseCaches.NEWS).</li>
- *   <li>경기 상세(player_game_detail)와 하이라이트 제목 번역(highlight_title)도 따로 센다(videosVersion, 이슈 #516).
+ *   <li>경기 상세(player_game_detail)와 하이라이트 제목 번역(highlight_title), 경기 하이라이트(game_recap)도 따로 센다(videosVersion, 이슈 #516).
  *       영상 메뉴 목록에만 나오고(경기 상세 API는 캐시하지 않는다), 바뀌면 그 캐시만 비운다(ResponseCaches.VIDEOS).
  *       수집이 상세를 받거나 제목을 옮길 때마다 홈 캐시까지 지워지지 않게 나눈다.</li>
  * </ul>
@@ -38,7 +38,7 @@ public class DataChanges implements StatementInspector {
     private static final Set<String> IGNORED_TABLES = Set.of("ingest_log", "photo", "flyway_schema_history", "news_blocked_host",
             "play_clip", "player_game_track", "mlb_ask", "account", "account_player", "app_login_code");
     private static final Set<String> NEWS_TABLES = Set.of("news_article", "news_destination");
-    private static final Set<String> VIDEO_TABLES = Set.of("player_game_detail", "highlight_title");
+    private static final Set<String> VIDEO_TABLES = Set.of("player_game_detail", "highlight_title", "game_recap");
 
     /** 쓴 SQL이 어느 응답을 바꿀 수 있나. HOME은 기사 표(홈과 선수 페이지), VIDEOS는 영상 메뉴 목록이다 */
     enum Scope { NONE, HOME, VIDEOS, ALL }
@@ -53,7 +53,7 @@ public class DataChanges implements StatementInspector {
         return HOME_VERSION.get();
     }
 
-    /** 경기 상세·하이라이트 제목 표(영상 메뉴 목록에만 나온다)를 쓴 횟수 */
+    /** 경기 상세·하이라이트 제목·경기 하이라이트 표(영상 메뉴 목록에만 나온다)를 쓴 횟수 */
     public static long videosVersion() {
         return VIDEOS_VERSION.get();
     }

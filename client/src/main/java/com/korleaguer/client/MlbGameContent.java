@@ -5,11 +5,11 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 
 /**
- * 경기 영상 목록(/api/v1/game/{gamePk}/content)에서 하이라이트만. 영상마다 나온 선수 번호가 keywordsAll(type=player_id)에
+ * 경기 영상 목록(/api/v1/game/{gamePk}/content)에서 하이라이트와 경기 전체 영상(media)만. 하이라이트는 영상마다 나온 선수 번호가 keywordsAll(type=player_id)에
  * 붙어 있어, 우리 선수가 나온 영상만 고를 수 있다. 마이너 경기는 대개 빈 목록이다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record MlbGameContent(Highlights highlights) {
+public record MlbGameContent(Highlights highlights, Media media) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Highlights(HighlightList highlights) {
@@ -17,6 +17,16 @@ public record MlbGameContent(Highlights highlights) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record HighlightList(List<Item> items) {
+    }
+
+    /** epgAlternate: 경기 전체를 줄인 영상 묶음 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Media(List<Epg> epgAlternate) {
+    }
+
+    /** title: 묶음 이름("Daily Recap" = 2~4분 하이라이트, "Extended Highlights" = 10분 안팎) */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Epg(String title, List<Item> items) {
     }
 
     /**

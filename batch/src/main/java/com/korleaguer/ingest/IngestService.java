@@ -36,6 +36,8 @@ public class IngestService {
      * 12분마다 20경기면 한 시간에 100경기라, 처음 채울 천 경기쯤이 반나절이면 끝난다. 다 채우면 이 단계는 MLB를 부르지 않는다
      */
     static final int TRACK_GAMES_PER_RUN = 20;
+    /** 따라잡기 한 번에 경기 하이라이트를 채우는 지난 경기 수(경기당 요청 1번, 공 기록 채우기와 같은 수). 다 채우면 MLB를 부르지 않는다 */
+    static final int RECAP_GAMES_PER_RUN = 20;
     /**
      * 따라잡기 한 번에 하이라이트 제목을 옮기려고 AI를 부르는 횟수. 제목 하나에 1~2초라 보통 20초 안쪽이다
      * (선발·교체 채우기, 경기 상세 채우기와 같은 크기). 그동안 수집 잠금을 잡고 뒤 단계가 기다린다.
@@ -54,6 +56,7 @@ public class IngestService {
     private final PastSeasonRefresher pastSeasonRefresher;
     private final GameIngest gameIngest;
     private final GameDetailIngest gameDetailIngest;
+    private final GameRecapIngest gameRecapIngest;
     private final HighlightTitleIngest highlightTitleIngest;
     private final PlayerRepository players;
     private final PlayerSeasonRepository seasons;
@@ -67,7 +70,8 @@ public class IngestService {
                          LeaguePositionRefresher leaguePositionRefresher, KoreanRecordsRefresher koreanRecordsRefresher,
                          LeagueAverageRefresher leagueAverageRefresher, TeamSeasonRefresher teamSeasonRefresher,
                          PastSeasonRefresher pastSeasonRefresher, GameIngest gameIngest,
-                         GameDetailIngest gameDetailIngest, HighlightTitleIngest highlightTitleIngest,
+                         GameDetailIngest gameDetailIngest, GameRecapIngest gameRecapIngest,
+                         HighlightTitleIngest highlightTitleIngest,
                          PlayerRepository players, PlayerSeasonRepository seasons, RosterProperties roster,
                          CurrentSeason currentSeason, Clock clock, IngestRunner runner) {
         this.writer = writer;
@@ -81,6 +85,7 @@ public class IngestService {
         this.pastSeasonRefresher = pastSeasonRefresher;
         this.gameIngest = gameIngest;
         this.gameDetailIngest = gameDetailIngest;
+        this.gameRecapIngest = gameRecapIngest;
         this.highlightTitleIngest = highlightTitleIngest;
         this.players = players;
         this.seasons = seasons;
@@ -124,6 +129,8 @@ public class IngestService {
      *   <li>경기 상세가 없거나 굳힐 때가 된 끝난 경기(메이저·마이너)를 최근 것부터 조금씩(DETAIL_GAMES_PER_RUN) 받기</li>
      *   <li>굳은 경기 상세는 있는데 공 기록이 없는 지난 경기를 최근 것부터 조금씩(TRACK_GAMES_PER_RUN) 채우기(이슈 #601).
      *       다 채우면 MLB를 부르지 않는다</li>
+     *   <li>우리 선수 영상은 있는데 경기 하이라이트를 아직 안 물은 지난 경기를 조금씩(RECAP_GAMES_PER_RUN) 채우기(GameRecapIngest, 이슈 #629).
+     *       다 채우면 MLB를 부르지 않는다</li>
      *   <li>저장된 경기 상세의 하이라이트 영어 제목 가운데 한국어 번역이 없거나 번역 규칙 판이 낡은 것을 조금씩(TITLES_PER_RUN) 옮기기
      *       (HighlightTitleIngest. MLB가 아니라 AI를 부른다. 실패해도 수집을 멈추지 않는다)</li>
      *   <li>오늘 아직 안 받은 선수의 MLB 안 위치·시즌별 기록(하루 한 번, LeaguePositionRefresher. lookAhead 단계보다도 뒤)</li>
@@ -160,6 +167,7 @@ public class IngestService {
             steps.add(() -> gameIngest.fillLineups(LINEUP_GAMES_PER_RUN));
             steps.add(() -> gameDetailIngest.fill(DETAIL_GAMES_PER_RUN));
             steps.add(() -> gameDetailIngest.fillTracks(TRACK_GAMES_PER_RUN));
+            steps.add(() -> gameRecapIngest.fill(RECAP_GAMES_PER_RUN));
             steps.add(() -> highlightTitleIngest.translate(TITLES_PER_RUN));
             if (lookAhead) {
                 steps.add(gameIngest::lookAhead);

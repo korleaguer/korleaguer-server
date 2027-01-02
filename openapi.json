@@ -3361,7 +3361,8 @@
               "OPENING_GAMES",
               "PAST_SEASON_FAILED",
               "PAST_POSTSEASON_RETRY",
-              "GAME_TRACK_FAILED"
+              "GAME_TRACK_FAILED",
+              "GAME_RECAP_FAILED"
             ]
           },
           "askKey" : {
@@ -8543,11 +8544,34 @@
             "items" : {
               "$ref" : "#/components/schemas/VideosResponseVideo"
             }
+          },
+          "recaps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/VideosResponseRecap"
+            }
           }
         },
         "required" : [
           "season",
-          "videos"
+          "videos",
+          "recaps"
+        ]
+      },
+      "VideosResponseRecap" : {
+        "type" : "object",
+        "properties" : {
+          "gameId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "highlight" : {
+            "$ref" : "#/components/schemas/GameDetailGameHighlight"
+          }
+        },
+        "required" : [
+          "gameId",
+          "highlight"
         ]
       },
       "VideosResponseVideo" : {

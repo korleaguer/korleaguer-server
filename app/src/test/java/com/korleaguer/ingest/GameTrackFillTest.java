@@ -97,6 +97,9 @@ class GameTrackFillTest {
     private HighlightTitleIngest highlightTitles;
 
     @Autowired
+    private GameRecapIngest gameRecaps;
+
+    @Autowired
     private JsonMapper appJson;
 
     private final JsonMapper json = JsonMapper.builder().build();
@@ -389,7 +392,7 @@ class GameTrackFillTest {
             return details.save(saving.<PlayerGameDetail>getArgument(0));
         }).doAnswer(delegatesTo(details)).when(racing).save(any());
         GameDetailIngest overlapping = new GameDetailIngest(client, appearances, minorGames, racing, trackRows, players,
-                asks, highlightTitles, appJson, clock);
+                asks, highlightTitles, gameRecaps, appJson, clock);
 
         // when
         String message = overlapping.fill(10);

@@ -44,7 +44,7 @@ class GameDetailVideosOffTest {
     private GameDetailIngest gameDetailIngest;
 
     @Test
-    @DisplayName("영상을 끄면 타석 기록은 남고 하이라이트와 공 영상은 나오지 않는다")
+    @DisplayName("영상을 끄면 타석 기록은 남고 하이라이트와 공 영상, 경기 전체 하이라이트는 나오지 않는다")
     void noVideosWhenSwitchedOff() throws Exception {
         // given
         // 수집은 스위치와 상관없이 받아 두고(다시 켜면 바로 보이게), 읽을 때 비운다
@@ -62,6 +62,9 @@ class GameDetailVideosOffTest {
         assertThat(playId).isNotBlank();
         mockMvc.perform(get("/api/players/1/games/1001/clips/" + playId))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/videos"))
+                .andExpect(jsonPath("$.videos", hasSize(0)))
+                .andExpect(jsonPath("$.recaps", hasSize(0)));
     }
 
     @TestConfiguration
