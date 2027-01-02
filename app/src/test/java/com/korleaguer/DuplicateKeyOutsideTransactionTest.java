@@ -4,6 +4,7 @@ import com.korleaguer.api.game.GameDetailService;
 import com.korleaguer.api.web.BaseballController;
 import com.korleaguer.ingest.AdminController;
 import com.korleaguer.ingest.GameDetailIngest;
+import com.korleaguer.ingest.GameIngest;
 import com.korleaguer.ingest.GameRecapIngest;
 import com.korleaguer.ingest.HighlightTitleIngest;
 import com.korleaguer.ingest.IngestRunner;
@@ -11,6 +12,7 @@ import com.korleaguer.ingest.IngestScheduler;
 import com.korleaguer.ingest.IngestService;
 import com.korleaguer.ingest.NewsCollector;
 import com.korleaguer.ingest.NewsScheduler;
+import com.korleaguer.ingest.PastSeasonRefresher;
 import com.korleaguer.ingest.PhotoScheduler;
 import com.korleaguer.ingest.PhotoStore;
 import com.korleaguer.ingest.StartupIngest;
@@ -57,6 +59,16 @@ class DuplicateKeyOutsideTransactionTest {
                 // 경기 하이라이트: 배포 중 겹쳐 뜬 옛 서버가 같은 경기를 먼저 넣을 때(새 경기는 상세를 받는 refresh·fill이 함께 저장한다)
                 Arguments.of(GameRecapIngest.class, "fill"),
                 Arguments.of(GameDetailIngest.class, "refresh"),
+                Arguments.of(GameIngest.class, "refreshGames"),
+                Arguments.of(GameIngest.class, "refreshRecent"),
+                Arguments.of(GameIngest.class, "recheckFinals"),
+                Arguments.of(GameIngest.class, "retryPastPostseason"),
+                Arguments.of(GameIngest.class, "backfillSeason"),
+                Arguments.of(IngestService.class, "ingestGames"),
+                Arguments.of(IngestService.class, "ingestSeason"),
+                Arguments.of(PastSeasonRefresher.class, "refresh"),
+                Arguments.of(AdminController.class, "ingestGames"),
+                Arguments.of(AdminController.class, "ingestSeason"),
                 Arguments.of(IngestService.class, "catchUp"),
                 Arguments.of(IngestRunner.class, "run"),
                 Arguments.of(IngestScheduler.class, "tick"),
