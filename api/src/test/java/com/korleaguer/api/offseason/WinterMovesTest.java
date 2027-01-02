@@ -45,7 +45,7 @@ class WinterMovesTest {
 
         // then
         assertThat(moves.players()).containsExactly(new WinterMoves.Latest(2, "김혜성", null, null,
-                MoveKind.TRADE_RUMOR, LocalDate.parse("2026-12-06"), "LAD", "TEX", "LA 다저스", "텍사스"));
+                MoveKind.TRADE_RUMOR, LocalDate.parse("2026-12-06"), "LAD", "TEX", "LA 다저스", "텍사스", null));
     }
 
     @Test
@@ -225,6 +225,94 @@ class WinterMovesTest {
     }
 
     @Test
+    @DisplayName("카드 문장은 그날 가장 늦은 기사의 요약에서 그 선수 이름이 처음 나오는 문장이다")
+    void theSentenceNamesThePlayer() {
+        // given 12월 6일 기사 둘(늦은 것은 여러 선수를 묶어 첫 문장에 이름이 없음), 12월 5일 기사
+        WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z"),
+                        "한국인 빅리거 4인방이 반전을 준비하고 있다.\n김혜성은 로스터에서 밀려났다.\n김혜성은 트레이드될 수 있다."),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T01:00:00Z"), "김혜성이 트레이드 후보로 꼽혔다."),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-05T01:00:00Z"), "김혜성이 어제 거론됐다."));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(kim), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.sentence()).isEqualTo("김혜성은 로스터에서 밀려났다.");
+    }
+
+    @Test
+    @DisplayName("카드 문장은 카드에 보이는 가는 팀이 거론된 기사에서 고른다")
+    void theSentenceIsAboutTheShownTeam() {
+        // given 텍사스가 둘, 토론토가 하나(가장 늦음)라 카드의 가는 팀은 텍사스
+        WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z", "TOR"), "토론토가 김혜성을 원한다."),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T02:00:00Z", "TEX"), "김혜성의 트레이드 가능성이 커졌다고 미국 매체가 보도했다."),
+                article(MoveKind.TRADE_RUMOR, "2026-12-06T01:00:00Z", "TEX"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(kim), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.toTeam()).isEqualTo("TEX");
+        assertThat(latest.sentence()).isEqualTo("김혜성의 트레이드 가능성이 커졌다고 미국 매체가 보도했다.");
+    }
+
+    @Test
+    @DisplayName("한 기사가 여러 팀을 거론하면 카드에 보이는 팀 이름이 함께 나오는 문장을 고른다")
+    void theSentenceMentionsTheShownTeamWhenAnArticleLinksSeveral() {
+        // given 늦은 기사는 토론토와 텍사스를 함께 거론, 앞선 기사는 텍사스만이라 카드의 가는 팀은 텍사스
+        WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z", "TOR", "TEX"),
+                        "토론토가 김혜성에게 관심을 보인다.\n텍사스도 김혜성의 행선지로 꼽혔다."),
+                article(MoveKind.TRADE_RUMOR, "2026-12-06T02:00:00Z", "TEX"));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(kim), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.toTeam()).isEqualTo("TEX");
+        assertThat(latest.sentence()).isEqualTo("텍사스도 김혜성의 행선지로 꼽혔다.");
+    }
+
+    @Test
+    @DisplayName("요약에 선수 이름이 없으면 첫 문장을, 그날 기사에 요약이 없으면 문장을 비운다")
+    void theSentenceFallsBackToTheFirstOneOrNothing() {
+        // given 이정후: 이름 없는 요약. 김혜성: 그날 기사는 요약이 없고 전날 기사에만 있음
+        WinterMoves.PlayerNews lee = player(1, "이정후", "SF", List.of(),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-06T03:00:00Z"), "샌프란시스코가 외야를 정리한다.\n선발이 필요하다."));
+        WinterMoves.PlayerNews kim = player(2, "김혜성", "LAD", List.of(),
+                article(MoveKind.TRADE_RUMOR, "2026-12-05T03:00:00Z"),
+                summarized(article(MoveKind.TRADE_RUMOR, "2026-12-04T03:00:00Z"), "김혜성이 거론됐다."));
+
+        // when
+        WinterMoves moves = WinterMoves.of(List.of(lee, kim), id -> linked.getOrDefault(id, List.of()), NOW);
+
+        // then
+        assertThat(moves.players()).extracting(WinterMoves.Latest::nameKo, WinterMoves.Latest::sentence)
+                .containsExactly(tuple("이정후", "샌프란시스코가 외야를 정리한다."), tuple("김혜성", null));
+    }
+
+    @Test
+    @DisplayName("계약 문장은 뒤에 이어진 평가 기사가 아니라 처음 보도한 날 기사에서 고른다")
+    void theSigningSentenceComesFromTheFirstReport() {
+        // given
+        WinterMoves.PlayerNews ha = player(3, "김하성", "DET", HA_MOVES,
+                summarized(article(MoveKind.SIGNED, "2026-12-05T03:00:00Z", "DET"), "디트로이트의 김하성 계약은 혹평을 받았다."),
+                summarized(article(MoveKind.SIGNED, "2026-11-25T03:00:00Z", "DET"), "김하성이 디트로이트와 1년 계약했다."));
+
+        // when
+        WinterMoves.Latest latest = WinterMoves.of(List.of(ha), id -> linked.getOrDefault(id, List.of()), NOW)
+                .players().getFirst();
+
+        // then
+        assertThat(latest.sentence()).isEqualTo("김하성이 디트로이트와 1년 계약했다.");
+    }
+
+    @Test
     @DisplayName("카드는 소식이 늦은 선수부터 둔다")
     void ordersPlayersByTheirLatestNews() {
         // given
@@ -359,6 +447,11 @@ class WinterMovesTest {
 
         // then
         assertThat(moves.players()).hasSize(shown ? 1 : 0);
+    }
+
+    private static NewsArticle summarized(NewsArticle article, String summary) {
+        ReflectionTestUtils.setField(article, "summary", summary);
+        return article;
     }
 
     private WinterMoves.PlayerNews player(long id, String name, String team, List<WinterMoves.Moved> moves, NewsArticle... news) {
