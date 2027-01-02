@@ -8681,6 +8681,12 @@
               "string",
               "null"
             ]
+          },
+          "sentence" : {
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -8693,7 +8699,8 @@
           "team",
           "toTeam",
           "teamKo",
-          "toTeamKo"
+          "toTeamKo",
+          "sentence"
         ]
       },
       "WinterMovesStory" : {
