@@ -259,4 +259,17 @@ class GameRecapIngestTest {
         // then
         assertThat(recaps.findById(7001L).orElseThrow().hasVideo()).isFalse();
     }
+
+    @Test
+    @DisplayName("먼저 받아 둔 하이라이트는 굳을 때 받은 영상 목록에 없어도 지우지 않는다")
+    void savedRecapIsNotReplacedByNone() {
+        // given
+        gameRecapIngest.keep(7001L, client.getGameContent(7001L), false, START);
+
+        // when
+        gameRecapIngest.keep(7001L, new MlbGameContent(null, null), true, START);
+
+        // then
+        assertThat(recaps.findById(7001L).orElseThrow().toHighlight().durationSec()).isEqualTo(RECAP_SEC);
+    }
 }
